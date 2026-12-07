@@ -83,9 +83,15 @@ function loadState() {
   return { trips: [t], currentTripId: t.id, mode: 'auto' };
 }
 let state = loadState();
-function save() {
+function store() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
   catch (e) { toast('Le téléphone est plein : exportez une sauvegarde.'); }
+}
+function save() {
+  const t = state.trips.find((x) => x.id === state.currentTripId);
+  if (t) t.updatedAt = Date.now();   // sert à la synchro : la version la plus récente d'un voyage gagne
+  store();
+  scheduleSync();
 }
 const trip = () => state.trips.find((t) => t.id === state.currentTripId) || state.trips[0];
 const placeById = (id) => trip().places.find((p) => p.id === id);
@@ -680,12 +686,13 @@ function openTrips() {
     if (act === 'rename') {
       setTimeout(() => openModal(`<h2>Renommer</h2><label>Nom<input type="text" name="n" value="${esc(t.name)}" required></label>
         <div class="modal-actions"><button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">OK</button></div>`,
-      (v2, f2) => { t.name = f2.n.trim() || t.name; save(); renderAll(); }), 50);
+      (v2, f2) => { t.name = f2.n.trim() || t.name; t.updatedAt = Date.now(); store(); scheduleSync(); renderAll(); }), 50);
     }
     if (act === 'del') {
       setTimeout(async () => {
         if (await ask('Supprimer « ' + t.name + ' » ?', 'Tous ses lieux et jours seront effacés de ce téléphone.', 'Supprimer', true)) {
           state.trips = state.trips.filter((x) => x !== t);
+          (state.deleted ||= {})[t.id] = Date.now();
           if (!state.trips.length) state.trips.push(newTrip('Mon voyage'));
           if (state.currentTripId === t.id) state.currentTripId = state.trips[0].id;
           save(); routeLayer.clearLayers(); renderAll();
@@ -1042,6 +1049,7 @@ function renderMore() {
     <h3>Voyages d'exemple</h3>
     <p class="muted">Pour essayer l'app : un voyage au Japon et un en Chine, avec des temples connus déjà répartis par jour.</p>
     <button class="btn light" id="examplesBtn">Ajouter les exemples</button>
+    ${syncSection()}
     <h3>Sauvegarde</h3>
     <p class="muted">Les données restent <b>uniquement sur ce téléphone</b>. Exportez régulièrement une sauvegarde (fichier) pour ne rien perdre ou pour l'envoyer sur un autre appareil.</p>
     <div class="row wrap">
@@ -1055,6 +1063,7 @@ function renderMore() {
     🇨🇳 Avant un voyage en Chine : ouvrez l'appli et parcourez la carte autour de vos lieux <b>avant de partir</b>, elle garde la carte en mémoire pour l'utiliser hors ligne.</p>`;
   $('#tripsBtn', el).addEventListener('click', openTrips);
   $('#examplesBtn', el).addEventListener('click', loadExamples);
+  bindSync(el);
   $('#installBtn', el)?.addEventListener('click', async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; renderMore(); });
   $('#exportBtn', el).addEventListener('click', exportData);
   $('#importBtn', el).addEventListener('click', () => $('#importFile').click());
@@ -1110,9 +1119,108 @@ function loadExamples() {
   toast('Deux voyages d\'exemple ajoutés. Changez de voyage en touchant le titre en haut.', 5000);
 }
 
+/* ================= synchro entre appareils (Firebase Firestore, offre gratuite, via son API REST) ================= */
+// Ces deux valeurs sont publiques par conception ; la sécurité vient du code de synchro, long et secret.
+const FIREBASE = { apiKey: '', projectId: '' };
+const syncReady = () => !!(FIREBASE.apiKey && FIREBASE.projectId);
+const syncUrl = (code) => `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/sync/${encodeURIComponent(code)}?key=${FIREBASE.apiKey}`;
+let syncTimer = null, syncing = false, syncInfo = { at: 0, error: '' };
+function newSyncCode() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const r = crypto.getRandomValues(new Uint8Array(24));
+  return [...r].map((x) => abc[x % abc.length]).join('').match(/.{4}/g).join('-');
+}
+function scheduleSync() {
+  if (!state.syncCode || !syncReady()) return;
+  clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 3000);
+}
+function mergeStates(local, remote) {
+  const deleted = { ...(remote.deleted || {}) };
+  for (const [k, v] of Object.entries(local.deleted || {})) deleted[k] = Math.max(v, deleted[k] || 0);
+  const byId = {};
+  for (const t of [...(remote.trips || []), ...local.trips]) {
+    const cur = byId[t.id];
+    if (!cur || (t.updatedAt || 0) > (cur.updatedAt || 0)) byId[t.id] = t;
+  }
+  const trips = Object.values(byId).filter((t) => !(deleted[t.id] && deleted[t.id] >= (t.updatedAt || 0)));
+  // un voyage vide jamais utilisé (le « Mon voyage » de départ) disparaît s'il y en a d'autres
+  const used = trips.filter((t) => t.places.length || t.days.length);
+  if (used.length) return { trips: used, deleted };
+  return { trips, deleted };
+}
+async function syncNow(manual = false) {
+  if (!state.syncCode || !syncReady() || syncing) return;
+  if (!navigator.onLine) { syncInfo.error = 'hors ligne'; if (manual) toast('Pas de réseau : la synchro se fera plus tard'); return; }
+  syncing = true;
+  try {
+    const url = syncUrl(state.syncCode);
+    let remote = { trips: [], deleted: {} };
+    const r = await fetch(url);
+    if (r.ok) { const j = await r.json(); remote = JSON.parse(j.fields?.data?.stringValue || '{}'); remote.trips ||= []; }
+    else if (r.status !== 404) throw new Error('HTTP ' + r.status);
+    const merged = mergeStates(state, remote);
+    const before = JSON.stringify(state.trips);
+    state.trips = merged.trips.length ? merged.trips : state.trips;
+    state.deleted = merged.deleted;
+    if (!state.trips.find((t) => t.id === state.currentTripId)) state.currentTripId = state.trips[0]?.id;
+    store();
+    const payload = JSON.stringify({ trips: state.trips, deleted: state.deleted });
+    if (payload !== JSON.stringify({ trips: remote.trips, deleted: remote.deleted || {} })) {
+      const w = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields: { data: { stringValue: payload }, updatedAt: { integerValue: String(Date.now()) } } }) });
+      if (!w.ok) throw new Error('HTTP ' + w.status);
+    }
+    syncInfo = { at: Date.now(), error: '' };
+    if (JSON.stringify(state.trips) !== before) renderAll();
+    if (manual) toast('Synchronisé');
+  } catch (e) {
+    syncInfo.error = 'échec (' + e.message + ')';
+    if (manual) toast('La synchro a échoué, nouvel essai plus tard');
+  } finally {
+    syncing = false;
+    if (currentTab === 'more') renderMore();
+  }
+}
+window.addEventListener('online', () => syncNow());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+function syncSection() {
+  if (!syncReady()) return '';
+  if (!state.syncCode) return `<h3>Synchroniser mes appareils</h3>
+    <p class="muted">Pour retrouver les mêmes voyages sur le téléphone et sur l'ordinateur, et les garder à l'abri si le téléphone est perdu.</p>
+    <div class="row wrap"><button class="btn" id="syncOn">Activer sur cet appareil</button><button class="btn light" id="syncJoin">J'ai déjà un code</button></div>`;
+  const when = syncInfo.at ? 'Dernière synchro à ' + new Date(syncInfo.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Pas encore synchronisé';
+  return `<h3>Synchroniser mes appareils</h3>
+    <p class="muted">Code de synchro de cet appareil. Tapez-le sur l'autre appareil (Plus, puis « J'ai déjà un code »). Gardez-le pour vous : il donne accès à vos voyages.</p>
+    <div class="sync-code">${esc(state.syncCode)}</div>
+    <p class="muted" style="margin:4px 0 8px">${esc(when)}${syncInfo.error ? ', dernière tentative : ' + esc(syncInfo.error) : ''}.</p>
+    <div class="row wrap"><button class="btn" id="syncNowBtn">Synchroniser maintenant</button><button class="btn light" id="syncCopy">Copier le code</button><button class="btn danger" id="syncOff">Arrêter sur cet appareil</button></div>`;
+}
+function bindSync(el) {
+  $('#syncOn', el)?.addEventListener('click', () => { state.syncCode = newSyncCode(); store(); renderMore(); syncNow(true); });
+  $('#syncJoin', el)?.addEventListener('click', () => openModal(`<h2>Code de synchro</h2>
+    <label>Code affiché sur l'autre appareil<input type="text" name="code" required autocomplete="off" autocapitalize="none" placeholder="abcd-efgh-…"></label>
+    <p class="muted" style="margin:0">Les voyages des deux appareils seront réunis.</p>
+    <div class="modal-actions"><button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Relier</button></div>`,
+  (v, fd) => {
+    const code = (fd.code || '').trim().toLowerCase().replace(/\s+/g, '');
+    if (code.length < 24) { toast('Ce code est trop court'); return false; }
+    state.syncCode = code; store(); renderMore(); syncNow(true);
+  }));
+  $('#syncNowBtn', el)?.addEventListener('click', () => syncNow(true));
+  $('#syncCopy', el)?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(state.syncCode); toast('Code copié'); } catch (e) { toast(state.syncCode, 8000); }
+  });
+  $('#syncOff', el)?.addEventListener('click', async () => {
+    if (await ask('Arrêter la synchro ici ?', 'Les voyages restent sur cet appareil, mais ne seront plus mis à jour avec les autres.', 'Arrêter', true)) {
+      state.syncCode = null; store(); renderMore();
+    }
+  });
+}
+
 /* ================= start ================= */
 setSheet('half');
 renderAll();
+setTimeout(() => syncNow(), 1500);
 setTimeout(() => fitAll(), 200);
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});

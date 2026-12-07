@@ -198,7 +198,7 @@ dialog::backdrop { background: rgba(62,42,63,.35); backdrop-filter: blur(2px); }
   border-radius: var(--blob); background: radial-gradient(ellipse at 30% 40%, #fbf1c8, #f7e3a6); box-shadow: 0 6px 18px rgba(62,42,63,.2); }
 
 .install-card { border-radius: var(--blob); padding: 14px 16px; margin: 8px 0 12px; background: radial-gradient(ellipse at 15% 20%, rgba(207,233,217,.95), rgba(199,225,242,.75) 80%); }
-.install-card b { font-family: var(--hand); font-size: 24px; }
+.install-card > b:first-child { font-family: var(--hand); font-size: 24px; }
 .leaflet-top.leaflet-right { top: calc(112px + var(--safe-top)); }
 
 @media (prefers-reduced-motion: reduce) { .sheet, .fab { transition: none; } }
@@ -247,3 +247,5 @@ dialog::backdrop { background: rgba(62,42,63,.35); backdrop-filter: blur(2px); }
 .step-leg { grid-column: 1 / -1; padding-left: 40px; min-height: 0; }
 .step-leg:empty { display: none; }
 .step-leg::before { left: 26px; }
+
+.sync-code { font-family: var(--hand); font-weight: 700; font-size: 26px; letter-spacing: .5px; padding: 6px 12px; background: var(--brush) left bottom / 100% 9px no-repeat; user-select: all; word-break: break-all; }
