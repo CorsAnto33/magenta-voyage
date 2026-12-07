@@ -602,13 +602,13 @@ function modeChips(onChange) {
   setTimeout(() => $$('[data-mode]').forEach((b) => b.addEventListener('click', () => { state.mode = b.dataset.mode; save(); onChange(); })), 0);
   return html;
 }
-function placeRow(p, extraRight = '') {
+function placeRow(p, extraRight = '', showDay = true) {
   const label = p.dayId ? placesOfDay(p.dayId).indexOf(p) + 1 : '';
   const d = p.dayId && dayById(p.dayId);
   return `<div class="place ${p.done ? 'done' : ''}" data-pid="${p.id}">
     <div class="dot${p.dayId ? '' : ' none'}" style="${p.dayId ? 'background:' + dayColor(p.dayId) : ''}">${label}</div>
     <div class="info" data-focus="${p.id}"><div class="name">${esc(p.name)}</div>
-      <div class="sub">${esc([d ? dayTitle(d) : 'pas encore placé', p.city].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', '))}</div></div>
+      <div class="sub">${esc([showDay ? (d ? dayTitle(d) : 'pas encore placé') : '', p.city || p.country].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', '))}</div></div>
     ${extraRight}
     <button class="icon-btn" data-edit="${p.id}" aria-label="Modifier">${icon('pencil')}</button>
   </div>`;
@@ -657,7 +657,7 @@ function renderPlan() {
         <div class="day-body">${list.length ? list.map((p, i) => (i ? `<div class="leg" data-leg="${d.id}:${i - 1}">⏳ calcul…</div>` : '') +
           placeRow(p, `<span class="arr" data-arr="${p.id}"></span><div class="order-btns">
             <button class="icon-btn" data-up="${p.id}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
-            <button class="icon-btn" data-down="${p.id}" aria-label="Descendre" ${i === list.length - 1 ? 'disabled' : ''}>${icon('down')}</button></div>`)).join('')
+            <button class="icon-btn" data-down="${p.id}" aria-label="Descendre" ${i === list.length - 1 ? 'disabled' : ''}>${icon('down')}</button></div>`, false)).join('')
           : '<div class="muted" style="padding:6px 0">Rien de prévu ce jour-là. Choisissez un lieu dans « À placer » plus bas.</div>'}
           <div class="day-total" data-total="${d.id}"></div>
         </div></div>`;
