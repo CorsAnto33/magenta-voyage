@@ -613,13 +613,14 @@ function editCheck(x = null) {
 
 /* ================= carte : les hôtels ================= */
 let stayMarkers = {};
+const ptok = (name, fallback) => (typeof tok === 'function' && tok(name)) || fallback;
 const HOUSE = 'M6 20 L6 11 L3.5 11 L17 2.5 L30.5 11 L28 11 L28 20 Z';
 function stayIcon() {
   return L.divIcon({ className: '', iconSize: [34, 30], iconAnchor: [17, 26], popupAnchor: [0, -24],
     html: `<div class="wc-stay"><svg viewBox="0 0 34 30" width="34" height="30">
-      <path d="${HOUSE}" fill="#bda6e6" fill-opacity=".9" stroke="#bda6e6" stroke-width="2.5" filter="url(#wc-edge)"/>
-      <path d="${HOUSE}" fill="none" stroke="#3e2a3f" stroke-opacity=".35" stroke-width="1.3" filter="url(#wc-edge)"/>
-      <path d="M14 20v-5.5h6V20" fill="none" stroke="#3e2a3f" stroke-opacity=".55" stroke-width="1.4"/></svg></div>` });
+      <path d="${HOUSE}" fill="${ptok('day-5', '#bda6e6')}" fill-opacity=".9" stroke="${ptok('day-5', '#bda6e6')}" stroke-width="2.5" filter="url(#wc-edge)"/>
+      <path d="${HOUSE}" fill="none" stroke="${ptok('ink', '#3e2a3f')}" stroke-opacity=".35" stroke-width="1.3" filter="url(#wc-edge)"/>
+      <path d="M14 20v-5.5h6V20" fill="none" stroke="${ptok('ink', '#3e2a3f')}" stroke-opacity=".55" stroke-width="1.4"/></svg></div>` });
 }
 function drawStays() {
   stayMarkers = {};
