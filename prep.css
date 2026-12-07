@@ -1,0 +1,105 @@
+/* Onglet « Préparer » : budget, hébergements, avant de partir. Même carnet aquarelle que style.css. */
+
+/* cinq onglets ou plus : l'écriture à la main se resserre un peu sur téléphone */
+@media (max-width: 480px) {
+  .tabs:has(button:nth-child(5)) { padding-left: 4px; padding-right: 4px; gap: 0; }
+  .tabs:has(button:nth-child(5)) button { font-size: 20px; }
+  .tabs:has(button:nth-child(6)) button { font-size: 18px; }
+}
+
+.prep-nav { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 8px 0 4px; }
+.prep-nav .mode { font-family: var(--hand); font-size: 22px; padding-bottom: 8px; }
+
+/* ---------- voyageurs ---------- */
+.prep-people { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; color: var(--ink-soft); font-size: 13px; font-weight: 600; }
+.prep-people .ic { color: var(--magenta); }
+
+/* ---------- total du voyage ---------- */
+.budget-total { border-radius: var(--blob); padding: 14px 16px 12px; margin: 10px 0 6px;
+  background: radial-gradient(ellipse at 20% 25%, rgba(247,234,176,.95), rgba(251,220,198,.65) 60%, rgba(244,198,215,.45)); }
+.budget-total .big { font-family: var(--hand); font-weight: 700; font-size: 44px; line-height: 1; }
+.budget-total > div { margin-top: 2px; }
+.cat-bars { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+.cat-row { display: grid; grid-template-columns: minmax(0, 9.5em) 1fr auto; align-items: center; gap: 8px; font-size: 12.5px; }
+.cat-name { color: var(--ink-soft); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cat-bar { height: 10px; }
+.cat-bar i { display: block; height: 100%; border-radius: 6px 3px 7px 2px; opacity: .85; filter: url(#wc-edge); }
+.cat-val { font-weight: 700; white-space: nowrap; }
+/* une couleur de lavis par catégorie */
+.c-transport { background: #8fbde3; }
+.c-hotel { background: #bda6e6; }
+.c-entree { background: #ee9cc0; }
+.c-repas { background: #f5b88a; }
+.c-achats { background: #93d0ad; }
+.c-autre { background: #d8c07f; }
+
+/* ---------- dépenses jour par jour ---------- */
+.budget-day { position: relative; margin: 4px 0 14px; padding: 2px 0 2px 14px; }
+.budget-day::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 6px; border-radius: 6px 3px 7px 2px; background: var(--day, var(--ink-faint)); opacity: .75; }
+.bd-head { display: flex; align-items: baseline; gap: 8px; font-family: var(--hand); font-weight: 700; font-size: 22px; line-height: 1.1; padding: 2px 0 4px; }
+.bd-head small { font-family: var(--text); font-weight: 600; font-size: 12px; color: var(--ink-soft); }
+.bd-head b { font-size: 22px; }
+.exp-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 2px; border: 0; border-bottom: 1px dashed rgba(62,42,63,.1); background: none; text-align: left; }
+.exp-row:last-child { border-bottom: 0; }
+.exp-cat { width: 10px; height: 26px; flex: none; border-radius: 5px 2px 6px 2px; opacity: .85; }
+.exp-label { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exp-row small { display: block; color: var(--ink-soft); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exp-amt { text-align: right; font-family: var(--hand); font-weight: 700; font-size: 21px; line-height: 1; white-space: nowrap; }
+.exp-amt small { font-family: var(--text); font-size: 11px; font-weight: 600; margin-top: 2px; }
+.per-row { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px dashed rgba(62,42,63,.1); }
+.per-row:last-child { border-bottom: 0; }
+
+/* ---------- convertisseur ---------- */
+.conv { display: flex; gap: 8px; }
+.conv input { width: 9em; font-family: var(--hand); font-weight: 700; font-size: 24px; padding: 2px 10px; }
+.conv-out { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 6px; font-family: var(--hand); font-size: 22px; }
+
+/* ---------- saisie d'une dépense ---------- */
+.amount-line { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 4px 12px; }
+.amount-line .amount { width: 6.5em; border: 0; border-bottom: 2px solid var(--ink-faint); border-radius: 0; background: transparent; padding: 0 2px;
+  font-family: var(--hand); font-weight: 700; font-size: 44px; line-height: 1.1; color: var(--ink); }
+.amount-line .amount:focus { outline: none; border-bottom-color: var(--magenta); }
+.amount-line .pick .mode { font-size: 17px; }
+.amount-eur { min-height: 1em; margin-top: -6px; }
+.pick { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.pick .mode { padding: 4px 1px 8px; }
+.field { display: flex; flex-direction: column; gap: 0; }
+.field-label { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.receipt img { display: block; max-width: 100%; max-height: 220px; border-radius: 8px 5px 9px 4px; margin-bottom: 2px; }
+.photo-btn { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important; cursor: pointer; color: var(--magenta) !important; font-weight: 700 !important; }
+.photo-btn .ic { color: var(--magenta); }
+
+/* ---------- hébergements ---------- */
+.stay { display: flex; gap: 10px; align-items: flex-start; padding: 10px 2px; border-bottom: 1px dashed rgba(62,42,63,.1); }
+.stay .info { cursor: pointer; }
+.stay .name { font-family: var(--hand); font-weight: 700; font-size: 23px; line-height: 1.1; }
+.stay .sub { color: var(--ink-soft); font-size: 12.5px; }
+.stay .sub b { color: var(--ink); }
+.stay-ic { flex: none; width: 34px; height: 30px; display: grid; place-items: center; margin-top: 2px; color: var(--ink);
+  background: radial-gradient(ellipse at 40% 45%, rgba(189,166,230,.85), rgba(189,166,230,.35) 70%, transparent 72%); }
+.stay-missing { margin: 10px 0 0; padding: 6px 10px; border-left: 3px solid #f0a296; background: rgba(251,220,198,.4); font-size: 13px; }
+.stay-results button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px dashed #eadfe6; background: transparent; padding: 8px 4px; font-weight: 700; color: var(--ink); }
+.stay-results small { display: block; color: var(--ink-soft); font-weight: 400; font-size: 12px; }
+.wc-stay { width: 34px; height: 30px; }
+.wc-stay svg { overflow: visible; }
+
+/* ---------- planning : hôtel du matin et du soir ---------- */
+.leg.prep-hotel { gap: 6px; color: var(--ink-soft); }
+.leg.prep-hotel .ic { width: 17px; height: 17px; flex: none; color: #8a72bf; }
+.leg.prep-hotel.start::before { top: 50%; }
+.leg.prep-hotel.end::before { bottom: 50%; }
+.prep-day-money { display: block; border: 0; background: none; padding: 4px 0 0; font-size: 13px; color: var(--ink-soft); text-align: left; }
+.prep-day-money b { color: var(--ink); }
+
+/* ---------- avant de partir ---------- */
+.tpl-row { gap: 6px; margin: 8px 0; }
+.check-progress { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; }
+.check-progress .hand { font-family: var(--hand); font-weight: 700; font-size: 24px; }
+.check-bar { flex: 1; min-width: 80px; height: 9px; border-radius: 6px 3px 7px 2px; background: rgba(62,42,63,.08); overflow: hidden; }
+.check-bar i { display: block; height: 100%; background: #93d0ad; filter: url(#wc-edge); }
+.check { display: flex; align-items: center; gap: 6px; border-bottom: 1px dashed rgba(62,42,63,.08); }
+.check label { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; cursor: pointer; font-size: 14.5px; }
+.check input { appearance: none; -webkit-appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border: 1.8px solid var(--ink-soft);
+  border-radius: 4px 7px 3px 6px / 6px 3px 7px 4px; background: rgba(255,255,255,.6); cursor: pointer; }
+.check input:checked { border-color: var(--magenta); background: no-repeat center / 120% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 12.5 C7 14.5 8.5 16.5 10 19 C12.5 12.5 16 7.5 21 3.5' fill='none' stroke='%23c45a8c' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), rgba(255,255,255,.6); }
+.check.done span { color: var(--ink-soft); text-decoration: line-through; text-decoration-color: rgba(196,90,140,.6); }
