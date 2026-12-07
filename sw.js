@@ -1,5 +1,5 @@
 /* Service worker : l'appli fonctionne hors ligne, et les morceaux de carte déjà vus restent disponibles. */
-const VERSION = 'mv-v3';
+const VERSION = 'mv-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
@@ -30,7 +30,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // tuiles de carte : cache d'abord (hors ligne), sinon réseau
-  if (/tile\.openstreetmap\.org$|basemaps\.cartocdn\.com$/.test(url.hostname)) {
+  if (/tile\.openstreetmap\.org$/.test(url.hostname)) {
     e.respondWith(caches.open(TILES).then(async (c) => {
       const hit = await c.match(req);
       if (hit) return hit;

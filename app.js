@@ -257,9 +257,11 @@ async function reverse(lat, lon) {
 
 /* ================= map ================= */
 const map = L.map('map', { zoomControl: false, worldCopyJump: true, tapHold: true }).setView([46.6, 2.4], 5);
+// une seule source gratuite et sans clé (OpenStreetMap) ; la version « Aquarelle » est la même carte, adoucie en CSS
+const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const baseLayers = {
-  'Détaillée': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
-  'Aquarelle': L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }),
+  'Aquarelle': L.tileLayer(OSM_URL, { maxZoom: 19, attribution: '© OpenStreetMap', className: 'wc-tiles' }),
+  'Détaillée': L.tileLayer(OSM_URL, { maxZoom: 19, attribution: '© OpenStreetMap' }),
 };
 (baseLayers[localStorage.getItem('mv.layer')] || baseLayers.Aquarelle).addTo(map);
 L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map);

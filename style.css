@@ -47,7 +47,7 @@ a { color: var(--magenta); }
 /* ---------- la carte peinte ---------- */
 #map { position: fixed; inset: 0; z-index: 0; background: var(--grain), var(--paper-2); }
 .leaflet-container { font-family: var(--text); }
-.leaflet-tile-pane { opacity: .86; filter: saturate(.55) sepia(.18) hue-rotate(-12deg) brightness(1.07) contrast(.9); }
+.wc-tiles { opacity: .82; filter: saturate(.5) sepia(.2) hue-rotate(-14deg) brightness(1.1) contrast(.82); }
 
 .leaflet-overlay-pane path.wc-route { filter: url(#wc-stroke); }
 .leaflet-control-attribution { background: rgba(253,251,249,.75) !important; color: var(--ink-soft); font-size: 10px; }
