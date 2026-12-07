@@ -157,7 +157,7 @@ async function routeTransit(a, b) {
   const key = ck('train', a, b);
   if (routeCache[key]) return routeCache[key];
   const q = 'fromPlace=' + a.lat.toFixed(6) + ',' + a.lon.toFixed(6) + '&toPlace=' + b.lat.toFixed(6) + ',' + b.lon.toFixed(6) +
-    '&numItineraries=3&maxTransfers=6';
+    '&numItineraries=3&maxPreTransitTime=1800&maxPostTransitTime=1800';
   for (const v of ['v5', 'v4']) {
     try {
       const j = await fetchJSON(TRANSITOUS + v + '/plan?' + q, 20000);
