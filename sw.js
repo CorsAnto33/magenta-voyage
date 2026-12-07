@@ -1,6 +1,6 @@
 /* Service worker : l'appli fonctionne hors ligne, et les morceaux de carte déjà vus restent disponibles. */
-const VERSION = 'mv-v24';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'info.js', 'manifest.webmanifest',
+const VERSION = 'mv-v25';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'info.js', 'info.css', 'manifest.webmanifest',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
   'fonts/caveat-latin-600-normal.woff2', 'fonts/caveat-latin-700-normal.woff2', 'fonts/nunito-latin-400-normal.woff2',
