@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Charte graphique · Magenta Voyage</title>
+  <link rel="icon" href="icons/favicon.png">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Page d'aperçu : tout vient de tokens.css et style.css, comme dans l'app. */
+    html, body { height: auto; overflow: auto; }
+    body { background: var(--grain), var(--paper); }
+    main { max-width: 860px; margin: 0 auto; padding: var(--space-11) var(--space-8) 80px; }
+    h1 { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: 52px; line-height: 1; margin: 0 0 var(--space-3); }
+    h2 { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xl); margin: 46px 0 var(--space-2); padding-bottom: var(--space-2); background: var(--brush) left bottom / 140px 9px no-repeat; }
+    .lead { color: var(--c-text-soft); max-width: 60ch; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-6); margin-top: var(--space-6); }
+    .sw { border-radius: var(--radius-blob); overflow: hidden; background: var(--wash-card); box-shadow: var(--shadow-sm); }
+    .sw i { display: block; height: 64px; }
+    .sw div { padding: var(--space-3) var(--space-5) var(--space-4); font-size: var(--text-xs); color: var(--c-text-soft); }
+    .sw b { display: block; color: var(--c-text); font-size: var(--text-sm); }
+    .days { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-top: var(--space-6); }
+    .days figure { margin: 0; text-align: center; font-size: var(--text-xs); color: var(--c-text-soft); }
+    .days .dot { margin: 0 auto var(--space-1); }
+    .spec { display: grid; grid-template-columns: 150px 1fr; gap: var(--space-4) var(--space-8); align-items: baseline; margin-top: var(--space-6); }
+    .spec code { font-size: var(--text-xs); color: var(--c-text-soft); }
+    .shape { height: 70px; background: var(--wash-sky); display: grid; place-items: end start; padding: var(--space-3) var(--space-5); font-size: var(--text-xs); }
+    .shadow { height: 70px; background: var(--paper); border-radius: var(--radius-blob); display: grid; place-items: end start; padding: var(--space-3) var(--space-5); font-size: var(--text-xs); }
+    .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-6); margin-top: var(--space-6); }
+    .icons figure { margin: 0; text-align: center; font-size: var(--text-xs); color: var(--c-text-soft); }
+    .icons .ic { width: 28px; height: 28px; display: block; margin: 0 auto var(--space-2); color: var(--c-text); }
+    .demo { margin-top: var(--space-6); padding: var(--space-8); border-radius: var(--radius-blob); background: var(--wash-sheet), var(--grain), var(--paper); box-shadow: var(--shadow-md); }
+    .demo + .demo { margin-top: var(--space-8); }
+    .row + .row { margin-top: var(--space-5); }
+    .rules { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); margin-top: var(--space-6); }
+    .rules ul { margin: var(--space-2) 0 0; padding-left: var(--space-9); line-height: var(--leading-loose); }
+    .rules h3 { margin-top: 0; }
+    @media (max-width: 600px) { .rules, .spec { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div id="sprite" hidden></div>
+<main>
+  <h1>Charte graphique</h1>
+  <p class="lead">Un carnet de voyage peint à l'aquarelle. Toutes les valeurs de cette page sont lues dans <code>tokens.css</code> : si on y change une couleur, elle change ici et dans toute l'app. Les règles détaillées sont dans <code>DESIGN.md</code>.</p>
+
+  <h2>L'esprit</h2>
+  <div class="rules">
+    <div><h3>On fait</h3><ul>
+      <li>des arrondis irréguliers, coin par coin</li>
+      <li>un souligné au pinceau pour ce qui est choisi</li>
+      <li>titres et chiffres écrits à la main</li>
+      <li>des pictos au trait fin, couleur encre</li>
+      <li>des lavis pastel et des ombres prune</li>
+      <li>des phrases simples et naturelles</li>
+    </ul></div>
+    <div><h3>On ne fait pas</h3><ul>
+      <li>de pilules ni de pastilles derrière les onglets</li>
+      <li>d'emojis dans l'interface</li>
+      <li>de gros boutons à dégradé vif</li>
+      <li>d'ombres noires</li>
+      <li>de texte en pastel (illisible)</li>
+      <li>de MAJUSCULES ni de points d'exclamation</li>
+    </ul></div>
+  </div>
+
+  <h2>Encre et papier</h2>
+  <div class="grid" data-swatches="paper paper-2 ink ink-soft ink-quiet ink-faint magenta magenta-brush brick line"></div>
+
+  <h2>Lavis pastel</h2>
+  <div class="grid" data-swatches="rose lavender sky mint peach butter butter-light butter-deep"></div>
+
+  <h2>Teintes des jours</h2>
+  <p class="muted">Jour 1, jour 2… puis on reboucle. Gris rosé : lieu pas encore placé.</p>
+  <div class="days" id="days"></div>
+
+  <h2>Lavis composés</h2>
+  <div class="grid" data-washes="wash-tape wash-label wash-tape-mint wash-sky wash-mint wash-butter wash-current wash-note"></div>
+
+  <h2>Typographie</h2>
+  <div class="spec">
+    <code>--hand-display 40</code><span style="font-family:var(--font-hand);font-weight:700;font-size:var(--hand-display);line-height:1">1 h 25</span>
+    <code>--hand-xl 30</code><span style="font-family:var(--font-hand);font-weight:700;font-size:var(--hand-xl)">Mes voyages</span>
+    <code>--hand-lg 26</code><span style="font-family:var(--font-hand);font-weight:700;font-size:var(--hand-lg)">Jour 2 · Kyoto</span>
+    <code>--hand-md 23</code><span style="font-family:var(--font-hand);font-weight:700;font-size:var(--hand-md)">Planning</span>
+    <code>--hand-sm 20</code><span style="font-family:var(--font-hand);font-weight:700;font-size:var(--hand-sm)">14 h 07</span>
+    <code>--hand-xs 18</code><span style="font-family:var(--font-hand);font-weight:700;font-size:var(--hand-xs)">Étape 3</span>
+    <code>--text-lg 16</code><span style="font-size:var(--text-lg)">Ajouter un lieu, une adresse…</span>
+    <code>--text-base 15</code><span style="font-size:var(--text-base)">Environ <b>1 h 07</b> de trajet et <b>5 h 30</b> de visites.</span>
+    <code>--text-md 14</code><span style="font-size:var(--text-md)">Temple du Ciel, visite 2 h</span>
+    <code>--text-sm 13</code><span class="muted">Les voyages des deux appareils seront réunis.</span>
+    <code>--text-xs 12</code><span style="font-size:var(--text-xs);color:var(--c-text-soft)">Pékin · 7 lieux · 4 jours</span>
+    <code>--text-2xs 11</code><span style="font-size:var(--text-2xs);color:var(--c-text-faint)">Photo : Wikimedia Commons</span>
+  </div>
+
+  <h2>Formes</h2>
+  <div class="grid" data-radii="radius-blob radius-dialog radius-field radius-btn radius-photo radius-thumb radius-pebble radius-drop"></div>
+
+  <h2>Ombres</h2>
+  <div class="grid">
+    <div class="shadow" style="box-shadow:var(--shadow-sm)">--shadow-sm</div>
+    <div class="shadow" style="box-shadow:var(--shadow-md)">--shadow-md</div>
+    <div class="shadow" style="box-shadow:var(--shadow-lg)">--shadow-lg</div>
+  </div>
+
+  <h2>Pictos</h2>
+  <p class="muted">Dessinés une seule fois dans index.html. Changer un dessin là-bas le change partout.</p>
+  <div class="icons" id="icons"></div>
+
+  <h2>Composants</h2>
+  <div class="demo">
+    <button class="trip-btn">Japon, printemps 2027 <span class="caret">▾</span></button>
+    <nav class="tabs" style="margin-top:var(--space-6)"><button class="active">Lieux</button><button>Planning</button><button>Trajets</button><button>Plus</button></nav>
+    <div class="modes"><span class="modes-label">Se déplacer</span><button class="mode active">Pied + train</button><button class="mode">Train</button><button class="mode">À pied</button></div>
+    <div class="row wrap"><button class="btn">Créer le voyage</button><button class="btn ghost">Fermer</button><button class="btn small">Ouvrir</button><button class="btn danger">Supprimer</button><button class="text-link">Voir plus de photos</button></div>
+    <div class="row"><button class="add-link">+ ajouter un jour</button></div>
+    <div class="row"><input type="text" placeholder="ex. Japon 2027"><select><option>Jour 1</option></select><button class="fab" style="position:static">#</button></div>
+  </div>
+  <div class="demo">
+    <div class="day" style="--day:var(--day-2)">
+      <div class="day-head"><div class="title">Jour 1 · Asakusa<small>lun. 14 déc., départ à 9 h</small></div></div>
+      <div class="place"><div class="dot" style="background:var(--day-2)">1</div><div class="info"><div class="name">Sensō-ji</div><div class="sub">Tokyo</div></div><span class="arr">9 h</span></div>
+      <div class="leg"><span>environ <b>12 min</b> à pied, 900 m</span></div>
+      <div class="place done"><div class="dot" style="background:var(--day-2)">2</div><div class="info"><div class="name">Tokyo Skytree</div><div class="sub">Sumida</div></div><span class="arr">11 h 15</span></div>
+      <div class="place"><div class="dot none"></div><div class="info"><div class="name">Musée Ghibli</div><div class="sub">Pas encore placé</div></div></div>
+    </div>
+    <div class="result-card"><div class="big">1 h 25</div>en train, 62 km</div>
+    <div class="install-card"><b>Installer l'app</b><br>Ajoutez-la à l'écran d'accueil pour l'ouvrir sans réseau.</div>
+    <div class="place-note">Réserver le créneau de 10 h, il part vite.</div>
+    <div class="empty-state"><span class="hand">Où part-on ?</span>Cherchez un lieu ou une adresse dans la barre en haut.</div>
+    <div class="toast" style="position:static;transform:rotate(-1deg);display:inline-block">Lieu ajouté au jour 2</div>
+  </div>
+</main>
+<script>
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n) => css.getPropertyValue('--' + n).trim();
+  const card = (bg, name, val) => `<div class="sw"><i style="background:${bg}"></i><div><b>--${name}</b>${val}</div></div>`;
+  document.querySelectorAll('[data-swatches]').forEach((g) => { g.innerHTML = g.dataset.swatches.split(' ').map((n) => card(`var(--${n})`, n, tok(n))).join(''); });
+  document.querySelectorAll('[data-washes]').forEach((g) => { g.innerHTML = g.dataset.washes.split(' ').map((n) => card(`var(--${n})`, n, '')).join(''); });
+  document.querySelectorAll('[data-radii]').forEach((g) => { g.innerHTML = g.dataset.radii.split(' ').map((n) => `<div class="shape" style="border-radius:var(--${n})">--${n}</div>`).join(''); });
+  const days = [];
+  for (let i = 1; tok('day-' + i); i++) days.push(`<figure><div class="place"><div class="dot" style="background:var(--day-${i})">${i}</div></div>--day-${i}<br>${tok('day-' + i)}</figure>`);
+  days.push(`<figure><div class="place"><div class="dot" style="background:var(--day-none)"></div></div>--day-none<br>${tok('day-none')}</figure>`);
+  document.getElementById('days').innerHTML = days.join('');
+  // pictos : copiés depuis index.html (une seule source)
+  fetch('index.html').then((r) => r.text()).then((html) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const svg = doc.querySelector('svg');
+    document.getElementById('sprite').append(document.importNode(svg, true));
+    document.getElementById('icons').innerHTML = [...svg.querySelectorAll('symbol')].map((s) => {
+      const n = s.id.replace(/^i-/, '');
+      return `<figure><svg class="ic"><use href="#${s.id}"/></svg>${n}</figure>`;
+    }).join('');
+    document.querySelector('.fab').innerHTML = '<svg class="ic"><use href="#i-locate"/></svg>';
+  });
+</script>
+</body>
+</html>
