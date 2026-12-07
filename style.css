@@ -249,3 +249,7 @@ dialog::backdrop { background: rgba(62,42,63,.35); backdrop-filter: blur(2px); }
 .step-leg::before { left: 26px; }
 
 .sync-code { font-family: var(--hand); font-weight: 700; font-size: 26px; letter-spacing: .5px; padding: 6px 12px; background: var(--brush) left bottom / 100% 9px no-repeat; user-select: all; word-break: break-all; }
+
+.install-hint { align-self: flex-start; border: 0; padding: 3px 12px 4px; font-family: var(--hand); font-weight: 700; font-size: 20px; color: var(--ink);
+  background: linear-gradient(100deg, rgba(207,233,217,.95), rgba(199,225,242,.92)); transform: rotate(.8deg); filter: drop-shadow(0 2px 2px rgba(62,42,63,.15)); }
+.install-hint .x { margin-left: 8px; padding: 0 4px; color: var(--ink-soft); }

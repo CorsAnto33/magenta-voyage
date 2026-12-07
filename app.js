@@ -1035,15 +1035,31 @@ function renderTimes() {
 }
 
 let deferredInstall = null;
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (currentTab === 'more') renderMore(); });
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); deferredInstall = e;
+  if (currentTab === 'more') renderMore();
+  if (!localStorage.getItem('mv.installHint')) $('#installHint').hidden = false;
+});
+window.addEventListener('appinstalled', () => { deferredInstall = null; $('#installHint').hidden = true; toast('Application installée'); });
+// consignes d'installation selon le navigateur, quand il ne propose pas lui-même le bouton
+function installHelp() {
+  const ua = navigator.userAgent;
+  if (/iphone|ipad|ipod/i.test(ua)) {
+    const where = /EdgiOS|CriOS|FxiOS/.test(ua) ? 'le bouton <b>Partager</b> (le carré avec une flèche)' : 'le bouton <b>Partager</b> en bas de Safari';
+    return `Touchez ${where}, puis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.`;
+  }
+  if (/EdgA/.test(ua)) return `Dans Edge, touchez le menu <b>⋯</b> en bas de l'écran, faites glisser la liste vers la gauche si besoin, puis touchez <b>Ajouter au téléphone</b> (ou <b>Ajouter à l'écran d'accueil</b>).<br><br>Si ce choix n'apparaît pas, ouvrez ce lien dans Chrome : menu <b>⋮</b>, puis <b>Ajouter à l'écran d'accueil</b>, puis <b>Installer</b>.`;
+  if (/SamsungBrowser/.test(ua)) return `Dans Samsung Internet, touchez le menu <b>≡</b>, puis <b>Ajouter la page à</b>, puis <b>Écran d'accueil</b>.`;
+  if (/Firefox/.test(ua) && /Android/.test(ua)) return `Dans Firefox, touchez le menu <b>⋮</b>, puis <b>Installer</b> (ou <b>Ajouter à l'écran d'accueil</b>).`;
+  if (/Android/.test(ua)) return `Dans Chrome, touchez le menu <b>⋮</b>, puis <b>Ajouter à l'écran d'accueil</b>, puis <b>Installer</b>.`;
+  return `Sur ordinateur, cliquez sur l'icône d'installation à droite de la barre d'adresse (un écran avec une flèche), ou dans le menu du navigateur : <b>Applications</b>, puis <b>Installer cette application</b>.`;
+}
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 function renderMore() {
   const el = $('#tab-more');
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   el.innerHTML = (isStandalone() ? '' : `<div class="install-card"><b>Installer l'application</b><br>
-      ${deferredInstall ? '<button class="btn small" id="installBtn" style="margin-top:8px">Installer sur ce téléphone</button>'
-        : ios ? 'Dans Safari, touchez <b>Partager</b>, puis <b>Sur l\'écran d\'accueil</b>.'
-          : 'Dans Chrome : menu <b>⋮</b> puis <b>« Installer l\'application »</b> ou « Ajouter à l\'écran d\'accueil ».'}</div>`) + `
+      ${deferredInstall ? '<button class="btn small" id="installBtn" style="margin-top:8px">Installer sur cet appareil</button>' : installHelp()}</div>`) + `
     <h3>Mes voyages</h3>
     <button class="btn ghost" id="tripsBtn">Gérer mes voyages (${state.trips.length})</button>
     <h3>Voyages d'exemple</h3>
@@ -1218,6 +1234,12 @@ function bindSync(el) {
     }
   });
 }
+
+$('#installHint').addEventListener('click', async (e) => {
+  if (e.target.closest('.x')) { localStorage.setItem('mv.installHint', '1'); $('#installHint').hidden = true; return; }
+  if (!deferredInstall) return;
+  deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; $('#installHint').hidden = true;
+});
 
 /* ================= start ================= */
 setSheet('half');
