@@ -1,13 +1,13 @@
 /* Service worker : l'appli fonctionne hors ligne, et les morceaux de carte déjà vus restent disponibles. */
-const VERSION = 'mv-v23';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
+const VERSION = 'mv-v24';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'info.js', 'manifest.webmanifest',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
   'fonts/caveat-latin-600-normal.woff2', 'fonts/caveat-latin-700-normal.woff2', 'fonts/nunito-latin-400-normal.woff2',
   'fonts/nunito-latin-600-normal.woff2', 'fonts/nunito-latin-700-normal.woff2', 'fonts/nunito-latin-800-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png', 'icons/apple-touch-icon.png'];
 const TILES = 'mv-tiles';
-const MAX_TILES = 4000;
+const MAX_TILES = 10000;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
