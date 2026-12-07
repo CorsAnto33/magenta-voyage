@@ -551,23 +551,41 @@ map.on('click', () => { $('#searchResults').hidden = true; });
 
 /* ================= sheet & tabs ================= */
 let currentTab = 'places';
+// hauteurs du volet calculées sur la partie vraiment visible de l'écran (la barre d'adresse du navigateur
+// mange une partie de 100vh sur Android) : en plein écran, le volet s'arrête juste sous la recherche.
+function sizeSheet() {
+  const vh = window.visualViewport?.height || window.innerHeight;
+  const topBottom = $('.search').getBoundingClientRect().bottom + 10;
+  const root = document.documentElement.style;
+  root.setProperty('--sheet-full', Math.max(240, vh - topBottom) + 'px');
+  root.setProperty('--sheet-half', Math.round(vh * 0.46) + 'px');
+}
 function setSheet(s) {
+  sizeSheet();
   $('#sheet').dataset.state = s;
   const base = { min: 'var(--sheet-min)', half: 'var(--sheet-half)', full: 'var(--sheet-full)' }[s];
   document.documentElement.style.setProperty('--fab-base', base);
   $$('.fab').forEach((f) => (f.style.display = s === 'full' && innerWidth < 900 ? 'none' : ''));
 }
+window.addEventListener('resize', () => sizeSheet());
+window.visualViewport?.addEventListener('resize', () => sizeSheet());
 $('#sheetHandle').addEventListener('click', () => {
-  const s = $('#sheet').dataset.state; setSheet(s === 'min' ? 'half' : s === 'half' ? 'full' : 'min');
+  const s = $('#sheet').dataset.state; setSheet(s === 'min' ? 'half' : s === 'half' ? 'full' : 'half');
 });
-let touchY = null;
-$('#sheetHandle').addEventListener('touchstart', (e) => (touchY = e.touches[0].clientY), { passive: true });
-$('#sheetHandle').addEventListener('touchend', (e) => {
-  if (touchY == null) return; const dy = e.changedTouches[0].clientY - touchY; touchY = null;
-  const s = $('#sheet').dataset.state;
-  if (dy < -30) { e.preventDefault(); setSheet(s === 'min' ? 'half' : 'full'); }
-  else if (dy > 30) { e.preventDefault(); setSheet(s === 'full' ? 'half' : 'min'); }
-});
+// glisser vers le haut ou le bas sur la poignée OU sur les onglets
+let touchY = null, touchX = null;
+for (const el of [$('#sheetHandle'), $('.tabs')]) {
+  el.addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; touchX = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener('touchend', (e) => {
+    if (touchY == null) return;
+    const dy = e.changedTouches[0].clientY - touchY, dx = e.changedTouches[0].clientX - touchX; touchY = null;
+    if (Math.abs(dy) < 30 || Math.abs(dx) > Math.abs(dy)) return;
+    e.preventDefault();
+    const s = $('#sheet').dataset.state;
+    if (dy < 0) setSheet(s === 'min' ? 'half' : 'full');
+    else setSheet(s === 'full' ? 'half' : 'min');
+  });
+}
 function showTab(name) {
   currentTab = name;
   $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
