@@ -1,5 +1,5 @@
 /* Service worker : l'appli fonctionne hors ligne, et les morceaux de carte déjà vus restent disponibles. */
-const VERSION = 'mv-v5';
+const VERSION = 'mv-v6';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (e) => {
   }
   // fichiers de l'appli : réseau d'abord (mises à jour), sinon cache
   if (url.origin === self.location.origin) {
-    e.respondWith(fetch(req).then((res) => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then((res) => {  // no-cache : toujours la dernière version publiée
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('index.html'))));
