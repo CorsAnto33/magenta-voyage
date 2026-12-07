@@ -6,7 +6,7 @@
    Rien ne change tant que GOOGLE_CLIENT_ID est vide. */
 
 // ID client OAuth « Application Web » créé par Anthony dans Google Cloud (projet magenta-voyage-20092). Public par conception.
-const GOOGLE_CLIENT_ID = '';
+const GOOGLE_CLIENT_ID = '223951448757-igd5odt2t15icja8lhqb7mrt93kte311.apps.googleusercontent.com';
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DRIVE_KEY = 'mv.drive.v1';
 const DRIVE_API = 'https://www.googleapis.com/drive/v3/';
