@@ -230,7 +230,11 @@ async function routeFromOne(src, targets, mode) {
 /* ================= geocoding ================= */
 function placeFromNominatim(r) {
   const a = r.address || {};
-  const name = r.name || (r.display_name || '').split(',')[0] || 'Lieu';
+  const nd = r.namedetails || {};
+  // en Chine / au Japon le nom local est en caractères : on préfère le nom français ou anglais, avec le nom local entre parenthèses
+  const intl = nd['name:fr'] || nd['name:en'];
+  const local = r.name || (r.display_name || '').split(',')[0] || 'Lieu';
+  const name = intl && intl !== local ? intl + ' (' + local + ')' : local;
   return {
     name, address: r.display_name || '', lat: +r.lat, lon: +r.lon,
     country: a.country || '', cc: (a.country_code || '').toUpperCase(),
@@ -239,12 +243,12 @@ function placeFromNominatim(r) {
 }
 async function geocode(q) {
   const c = map.getCenter();
-  const url = NOMINATIM + 'search?format=jsonv2&addressdetails=1&limit=8&accept-language=fr&q=' + encodeURIComponent(q) +
+  const url = NOMINATIM + 'search?format=jsonv2&addressdetails=1&namedetails=1&limit=8&accept-language=fr&q=' + encodeURIComponent(q) +
     '&viewbox=' + [c.lng - 5, c.lat + 5, c.lng + 5, c.lat - 5].map((x) => x.toFixed(3)).join(',');
   return (await fetchJSON(url)).map(placeFromNominatim);
 }
 async function reverse(lat, lon) {
-  const url = NOMINATIM + 'reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=fr&lat=' + lat + '&lon=' + lon;
+  const url = NOMINATIM + 'reverse?format=jsonv2&addressdetails=1&namedetails=1&zoom=18&accept-language=fr&lat=' + lat + '&lon=' + lon;
   const r = await fetchJSON(url);
   if (r.error) throw new Error(r.error);
   return placeFromNominatim(r);
