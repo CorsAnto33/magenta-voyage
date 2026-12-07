@@ -452,7 +452,7 @@ function addDay() {
 }
 
 /* ================= photos (Wikipedia + Wikimedia Commons, gratuits, sans clé) ================= */
-const PHOTO_KEY = 'mv.photos.v3';
+const PHOTO_KEY = 'mv.photos.v4';
 // jeton client Mapillary (gratuit, prévu pour être public dans une app)
 const MAPILLARY_TOKEN = 'MLY|29860133336957777|37a8f582aac09125f7beb16d8deab96d';
 let photoCache = {};
@@ -468,13 +468,21 @@ async function photosFor(p) {
   // Wikipédia, Commons et Mapillary interrogés en même temps
   const results = await Promise.allSettled([
     (async () => {
-    // on élargit le cercle tant qu'on ne trouve rien (utile à la campagne, en Chine par exemple)
+    // d'abord l'article qui porte le nom du lieu (temples, musées connus…), s'il est bien au même endroit (moins de 2 km)
+    const props = '&prop=pageimages|extracts|info|coordinates&inprop=url&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=640';
+    const near = (x) => { const c0 = x.coordinates?.[0]; return c0 && haversine(p, { lat: c0.lat, lon: c0.lon }) < 2000; };
     let pages = [];
-    for (const radius of [400, 2000, 10000]) {
-      const w = await fetchJSON('https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord=' + coord +
-        '&ggsradius=' + radius + '&ggslimit=5&prop=pageimages|extracts|info|coordinates&inprop=url&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=640');
-      pages = Object.values(w.query?.pages || {}).filter((x) => x.thumbnail);
+    if (p.name && !/^\d/.test(p.name)) {
+      const base = p.name.replace(/\s*\(.*\)\s*$/, '');
+      const w0 = await fetchJSON('https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&gsrsearch=' + encodeURIComponent(base) + props);
+      pages = Object.values(w0.query?.pages || {}).filter((x) => x.thumbnail && near(x));
+    }
+    // sinon l'article le plus proche, dans un rayon d'1 km au plus
+    for (const radius of [400, 1000]) {
       if (pages.length) break;
+      const w = await fetchJSON('https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord=' + coord +
+        '&ggsradius=' + radius + '&ggslimit=5' + props);
+      pages = Object.values(w.query?.pages || {}).filter((x) => x.thumbnail);
     }
     pages = pages
       .sort((a, b) => haversine(p, { lat: a.coordinates?.[0]?.lat ?? p.lat, lon: a.coordinates?.[0]?.lon ?? p.lon }) - haversine(p, { lat: b.coordinates?.[0]?.lat ?? p.lat, lon: b.coordinates?.[0]?.lon ?? p.lon }));
@@ -485,7 +493,7 @@ async function photosFor(p) {
     }
     })(),
     (async () => {
-    for (const radius of [250, 1500, 8000]) {
+    for (const radius of [250, 800]) {
       const c = await fetchJSON('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggsnamespace=6&ggscoord=' + coord +
         '&ggsradius=' + radius + '&ggslimit=16&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=480', 25000);
       out.photos = Object.values(c.query?.pages || {})
@@ -540,7 +548,7 @@ async function fillPhotos(box, p) {
   }
   box.innerHTML = streetHtml +
     (r.wiki ? `<figure class="wiki"><img src="${esc(r.wiki.img)}" alt="${esc(r.wiki.title)}" loading="lazy">
-      <figcaption>${r.wiki.dist > 600 ? `<b>${esc(r.wiki.title)}</b>, à ${fmtDist(r.wiki.dist)}. ` : ''}${esc(r.wiki.text)} <a href="${esc(r.wiki.url)}" target="_blank" rel="noopener">Lire sur Wikipédia</a></figcaption></figure>` : '') +
+      <figcaption>${r.wiki.dist > 500 ? `<b>${esc(r.wiki.title)}</b>, à ${fmtDist(r.wiki.dist)}. ` : ''}${esc(r.wiki.text)} <a href="${esc(r.wiki.url)}" target="_blank" rel="noopener">Lire sur Wikipédia</a></figcaption></figure>` : '') +
     (r.photos.length ? `<div class="strip">${r.photos.map((ph) => `<a href="${esc(ph.page)}" target="_blank" rel="noopener" title="${esc(ph.by + (ph.lic ? ', ' + ph.lic : ''))}"><img src="${esc(ph.src)}" alt="" loading="lazy"></a>`).join('')}</div>
       <div class="credit">Photos de Wikimedia Commons ${r.photoRadius > 250 ? 'dans un rayon de ' + fmtDist(r.photoRadius) : 'autour du lieu'}. Touchez une photo pour voir son auteur et sa licence.</div>` : '') + sv;
 }
