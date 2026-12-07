@@ -425,24 +425,24 @@ async function photosFor(p) {
   const key = p.lat.toFixed(4) + ',' + p.lon.toFixed(4);
   if (photoCache[key]) return photoCache[key];
   const coord = p.lat + '|' + p.lon;
-  const out = { wiki: null, photos: [] };
+  const out = { wiki: null, photos: [] }; let failed = false;
   try {
     const w = await fetchJSON('https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord=' + coord +
       '&ggsradius=400&ggslimit=5&prop=pageimages|extracts|info|coordinates&inprop=url&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=640');
     const pages = Object.values(w.query?.pages || {}).filter((x) => x.thumbnail)
       .sort((a, b) => haversine(p, { lat: a.coordinates?.[0]?.lat ?? p.lat, lon: a.coordinates?.[0]?.lon ?? p.lon }) - haversine(p, { lat: b.coordinates?.[0]?.lat ?? p.lat, lon: b.coordinates?.[0]?.lon ?? p.lon }));
     if (pages[0]) out.wiki = { title: pages[0].title, img: pages[0].thumbnail.source, text: pages[0].extract || '', url: pages[0].fullurl };
-  } catch (e) { /* pas de Wikipédia : on continue */ }
+  } catch (e) { failed = true; }
   try {
     const c = await fetchJSON('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggsnamespace=6&ggscoord=' + coord +
-      '&ggsradius=250&ggslimit=16&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=480');
+      '&ggsradius=250&ggslimit=16&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=480', 25000);
     out.photos = Object.values(c.query?.pages || {})
       .map((x) => ({ x, i: x.imageinfo?.[0] }))
       .filter(({ i }) => i && /jpeg|png|webp/.test(i.mime || '') && i.thumburl)
       .slice(0, 12)
       .map(({ i }) => ({ src: i.thumburl, page: i.descriptionurl, by: stripTags(i.extmetadata?.Artist?.value).slice(0, 60), lic: i.extmetadata?.LicenseShortName?.value || '' }));
-  } catch (e) { /* pas de Commons */ }
-  if (out.wiki || out.photos.length) {
+  } catch (e) { failed = true; }
+  if (!failed) {  // on ne garde en mémoire que les recherches complètes
     photoCache[key] = out;
     const keys = Object.keys(photoCache); if (keys.length > 400) delete photoCache[keys[0]];
     try { localStorage.setItem(PHOTO_KEY, JSON.stringify(photoCache)); } catch (e) { /* plein */ }
@@ -486,7 +486,7 @@ function ask(title, text, okLabel = 'Oui', danger = false) {
   });
 }
 function dayOptions(selected) {
-  return `<option value="">— Non planifié —</option>` + trip().days.map((d) =>
+  return `<option value="">Pas encore placé</option>` + trip().days.map((d) =>
     `<option value="${d.id}" ${d.id === selected ? 'selected' : ''}>${esc(dayTitle(d))}${d.date ? ' (' + esc(fmtDate(d.date)) + ')' : ''}</option>`).join('') +
     `<option value="__new">Nouveau jour</option>`;
 }
