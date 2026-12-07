@@ -929,7 +929,7 @@ function editLeg(a, b, l) {
   });
 }
 
-let selectedFrom = null, selA = null, selB = null, timesToken = 0;
+let selectedFrom = null, steps = [null, null], timesToken = 0;
 function placeSelect(name, selected) {
   return `<select name="${name}" class="grow"><option value="">Choisir un lieu…</option>${trip().places.map((p) =>
     `<option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
@@ -938,29 +938,78 @@ function renderTimes() {
   const el = $('#tab-times'); const t = trip(); const token = ++timesToken;
   if (t.places.length < 2) { el.innerHTML = '<div class="empty-state">Ajoutez au moins 2 lieux pour comparer les temps de trajet.</div>'; return; }
   el.innerHTML = modeChips(renderTimes) + `
-    <h3>D'un lieu à un autre</h3>
-    <div class="row">${placeSelect('a', selA)}</div>
-    <div class="row" style="margin:6px 0"><button class="icon-btn" id="swapBtn" aria-label="Inverser départ et arrivée">${icon('swap')}</button>${placeSelect('b', selB)}</div>
+    <h3>Itinéraire en plusieurs étapes</h3>
+    <div id="steps">${steps.map((id, i) => `<div class="step-row" data-i="${i}">
+        <span class="step-n">${i === 0 ? 'départ' : i === steps.length - 1 ? 'arrivée' : 'étape ' + i}</span>
+        ${placeSelect('step' + i, id)}
+        <span class="order-btns">
+          <button class="icon-btn" data-sup="${i}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
+          <button class="icon-btn" data-sdown="${i}" aria-label="Descendre" ${i === steps.length - 1 ? 'disabled' : ''}>${icon('down')}</button>
+          <button class="icon-btn" data-sdel="${i}" aria-label="Retirer cette étape" ${steps.length <= 2 ? 'disabled' : ''}>${icon('trash')}</button>
+        </span>
+        <div class="leg step-leg" data-sleg="${i}"></div>
+      </div>`).join('')}</div>
+    <div class="row wrap" style="gap:4px 16px">
+      <button class="add-link" id="addStep">+ ajouter une étape</button>
+      <button class="text-link" id="optSteps">Ordre le plus court</button>
+    </div>
     <div id="abResult"></div>
     <h3>Depuis un lieu vers tous les autres</h3>
     <div class="row">${placeSelect('from', selectedFrom)}</div>
     <div id="fromList" class="from-list"></div>
     <p class="muted note">« Pied + train » marche sous 1,5 km et prend le train au-delà. Les horaires de train viennent de Transitous quand ils existent. Sinon, comme en Chine, la durée est estimée d'après la distance. L'avion compte 2 h d'aéroport en plus du vol. Le crayon permet de mettre la durée exacte de votre billet.</p>`;
-  const [sa, sb, sf] = ['a', 'b', 'from'].map((n) => $(`select[name="${n}"]`, el));
-  const doAB = async () => {
-    selA = sa.value || null; selB = sb.value || null;
-    const box = $('#abResult', el); const a = placeById(selA), b = placeById(selB);
-    if (!a || !b || a === b) { box.innerHTML = ''; return; }
-    box.innerHTML = '<div class="result-card">⏳ Calcul…</div>';
-    const r = await legsFor([a, b], state.mode, true);
+  const sf = $('select[name="from"]', el);
+  // on oublie les étapes qui n'existent plus (lieu supprimé, autre voyage)
+  steps = steps.map((id) => (id && placeById(id) ? id : null));
+  const doSteps = async () => {
+    const box = $('#abResult', el);
+    $$('[data-sleg]', el).forEach((x) => (x.innerHTML = ''));
+    const pts = steps.map(placeById);
+    const filled = pts.map((x, i) => ({ x, i })).filter((o) => o.x);
+    if (filled.length < 2) { box.innerHTML = '<div class="muted">Choisissez au moins un départ et une arrivée.</div>'; return; }
+    box.innerHTML = '<div class="muted">Calcul…</div>';
+    const list = filled.map((o) => o.x);
+    const r = await legsFor(list, state.mode, true);
     if (token !== timesToken) return;
-    const l = r.legs[0];
-    box.innerHTML = `<div class="result-card"><div class="big">${l.approx ? '≈ ' : ''}${fmtDur(l.dur)}</div>
-      <div>${l.how || MODES[state.mode].how}, ${fmtDist(l.dist)}${legNote(l)}</div><div class="muted">${esc(a.name)} → ${esc(b.name)}</div>
-      <div class="popup-actions"><button class="text-link" id="abEdit">Corriger la durée</button></div></div>`;
-    $('#abEdit', box).addEventListener('click', () => editLeg(a, b, l));
-    drawRoute([a, b], r.geom, '#c45a8c', !r.geom);
+    let total = 0, dist = 0, approx = false;
+    r.legs.forEach((l, k) => {
+      total += l.dur; dist += l.dist || 0; approx ||= !!l.approx;
+      const legEl = $(`[data-sleg="${filled[k].i}"]`, el);
+      if (legEl) {
+        legEl.innerHTML = `<span>${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b> ${l.how || MODES[state.mode].how} jusqu'à ${esc(list[k + 1].name)}, ${fmtDist(l.dist)}${legNote(l)}</span><button class="leg-edit" aria-label="Corriger la durée">${icon('pencil')}</button>`;
+        legEl.querySelector('button').addEventListener('click', () => editLeg(list[k], list[k + 1], l));
+      }
+    });
+    const stay = list.slice(1, -1).reduce((a, x) => a + (x.duration || 0) * 60, 0);
+    box.innerHTML = `<div class="result-card"><div class="big">${approx ? '≈ ' : ''}${fmtDur(total)}</div>
+      <div>de trajet pour ${list.length - 1} tronçon${list.length > 2 ? 's' : ''}, ${fmtDist(dist)}</div>
+      ${stay ? `<div class="muted">Avec les visites prévues aux étapes : ${fmtDur(total + stay)}</div>` : ''}
+      <div class="popup-actions"><button class="text-link" id="stepsToDay">Faire un jour de ce trajet</button></div></div>`;
+    $('#stepsToDay', box).addEventListener('click', () => {
+      const d = addDay();
+      list.forEach((x, k) => { const old = x.dayId; x.dayId = d.id; x.order = k; if (old && old !== d.id) renumber(old); });
+      save(); renderAll(); toast('Étapes placées dans le ' + dayTitle(d));
+    });
+    drawRoute(list, r.geom, '#c45a8c', !r.geom);
   };
+  steps.forEach((_, i) => $(`select[name="step${i}"]`, el).addEventListener('change', (e) => { steps[i] = e.target.value || null; doSteps(); }));
+  const move = (i, j) => { [steps[i], steps[j]] = [steps[j], steps[i]]; renderTimes(); };
+  $$('[data-sup]', el).forEach((b) => b.addEventListener('click', () => move(+b.dataset.sup, +b.dataset.sup - 1)));
+  $$('[data-sdown]', el).forEach((b) => b.addEventListener('click', () => move(+b.dataset.sdown, +b.dataset.sdown + 1)));
+  $$('[data-sdel]', el).forEach((b) => b.addEventListener('click', () => { steps.splice(+b.dataset.sdel, 1); renderTimes(); }));
+  $('#addStep', el).addEventListener('click', () => { steps.push(null); renderTimes(); });
+  $('#optSteps', el).addEventListener('click', () => {
+    // le départ reste le même ; on enchaîne ensuite le lieu le plus proche à chaque fois
+    const ids = steps.filter((id) => id && placeById(id));
+    if (ids.length < 3) return toast('Il faut au moins 3 étapes pour changer l\'ordre');
+    const res = [ids[0]]; const rest = ids.slice(1);
+    while (rest.length) {
+      const last = placeById(res[res.length - 1]);
+      let bi = 0; rest.forEach((id, k) => { if (haversine(last, placeById(id)) < haversine(last, placeById(rest[bi]))) bi = k; });
+      res.push(rest.splice(bi, 1)[0]);
+    }
+    steps = res; renderTimes(); toast('Étapes remises dans l\'ordre le plus court');
+  });
   const doFrom = async () => {
     selectedFrom = sf.value || null; renderMarkers();
     const box = $('#fromList', el); const src = placeById(selectedFrom);
@@ -973,9 +1022,8 @@ function renderTimes() {
     box.innerHTML = rows.map(({ p, r }) => placeRow(p, `<span class="time">${r.approx ? '≈ ' : ''}${fmtDur(r.dur)}<br><small class="muted">${fmtDist(r.dist)}</small></span>`)).join('');
     bindRows(box);
   };
-  sa.addEventListener('change', doAB); sb.addEventListener('change', doAB); sf.addEventListener('change', doFrom);
-  $('#swapBtn', el).addEventListener('click', () => { [sa.value, sb.value] = [sb.value, sa.value]; doAB(); });
-  if (selA && selB) doAB();
+  sf.addEventListener('change', doFrom);
+  doSteps();
   if (selectedFrom) doFrom();
 }
 
