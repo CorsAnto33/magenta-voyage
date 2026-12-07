@@ -5,9 +5,14 @@
 
 const STORE_KEY = 'mv.data.v1';
 const CACHE_KEY = 'mv.routes.v1';
-// lavis aquarelle : assez soutenus pour se lire sur la carte, assez doux pour l'encre prune par-dessus
-const COLORS = ['#ee9cc0', '#8fbde3', '#93d0ad', '#f5b88a', '#bda6e6', '#86cbc6', '#f0a296', '#d8c07f', '#a3aee8', '#c3d784', '#e3a6d6', '#8ccfe6'];
-const UNPLANNED = '#cfc5cd';
+// Couleurs lues dans tokens.css (charte : DESIGN.md). Ne jamais écrire de couleur en dur ici :
+// tok('ink'), tok('day-3'), tok('magenta')…
+const ROOT_STYLE = getComputedStyle(document.documentElement);
+const tok = (name) => ROOT_STYLE.getPropertyValue('--' + name).trim();
+// teintes des jours : --day-1, --day-2… autant qu'il y en a dans tokens.css
+const COLORS = [];
+for (let i = 1; tok('day-' + i); i++) COLORS.push(tok('day-' + i));
+const UNPLANNED = tok('day-none');
 const OSRM = 'https://routing.openstreetmap.de/';
 const MODES = {
   auto:  { label: 'Pied + train', how: '', auto: true },
@@ -305,15 +310,15 @@ function pinIcon(color, label, selected, done) {
     className: '', iconSize: [38, 44], iconAnchor: [19, 42], popupAnchor: [0, -36],
     html: `<div class="wc-pin${selected ? ' selected' : ''}${done ? ' done' : ''}"><svg viewBox="0 0 38 44" width="38" height="44">
       <path d="${DROP}" fill="${color}" fill-opacity=".9" stroke="${color}" stroke-width="2.5" stroke-opacity=".9" filter="url(#wc-edge)"/>
-      <ellipse cx="11" cy="10" rx="5" ry="3.5" fill="#fff" fill-opacity=".4" filter="url(#wc-edge)"/>
-      <path d="${DROP}" fill="none" stroke="#3e2a3f" stroke-opacity=".18" stroke-width="1.2" filter="url(#wc-edge)"/>
+      <ellipse cx="11" cy="10" rx="5" ry="3.5" fill="${tok('shine')}" fill-opacity=".4" filter="url(#wc-edge)"/>
+      <path d="${DROP}" fill="none" stroke="${tok('ink')}" stroke-opacity=".18" stroke-width="1.2" filter="url(#wc-edge)"/>
     </svg><span class="num">${esc(label)}</span></div>`,
   });
 }
 function popupHtml(p) {
   const d = p.dayId && dayById(p.dayId);
   return `<div class="pop-photo" data-pp="${p.id}" data-act="view" data-id="${p.id}"></div><b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Pas encore placé')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
-    (p.note ? `<div style="margin-top:4px">${esc(p.note)}</div>` : '') +
+    (p.note ? `<div style="margin-top:var(--space-2)">${esc(p.note)}</div>` : '') +
     `<div class="popup-actions">
       <button class="btn small" data-act="view" data-id="${p.id}">Voir la fiche</button>
       <button class="btn small light" data-act="edit" data-id="${p.id}">Modifier</button>
@@ -377,7 +382,7 @@ map.on('contextmenu', async (e) => {
   const { lat, lng } = e.latlng;
   if (tempMarker) tempMarker.remove();
   tempPlace = { name: 'Point sur la carte', address: '', lat, lon: lng, country: '', cc: '', city: '' };
-  tempMarker = L.marker([lat, lng], { icon: pinIcon('#fbdcc6', '+') }).addTo(map)
+  tempMarker = L.marker([lat, lng], { icon: pinIcon(tok('pin-new'), '+') }).addTo(map)
     .bindPopup(tempPopup()).openPopup();
   tempMarker.on('popupclose', () => setTimeout(() => { if (tempMarker && !tempMarker.isPopupOpen()) { tempMarker.remove(); tempMarker = null; } }, 300));
   try {
@@ -592,7 +597,7 @@ function showPlace(p) {
   const facts = [d ? dayTitle(d) + (d.date ? ', ' + fmtDate(d.date) : '') : 'Pas encore placé dans un jour',
     p.duration ? 'visite prévue : ' + fmtDur(p.duration * 60) : '', p.done ? 'déjà visité' : ''].filter(Boolean);
   openModal(`<h2>${esc(p.name)}</h2>
-    <p class="muted" style="margin:-4px 0 0">${esc(facts.join(' – '))}</p>
+    <p class="muted" style="margin:calc(-1 * var(--space-2)) 0 0">${esc(facts.join(' – '))}</p>
     <div class="photos" id="placePhotos"></div>
     ${p.note ? `<div class="place-note">${esc(p.note)}</div>` : ''}
     <p class="muted" style="margin:0">${esc(p.address)}</p>
@@ -616,7 +621,7 @@ function editPlace(p) {
     <label>Jour de visite<select name="dayId">${dayOptions(p.dayId)}</select></label>
     <label>Durée de la visite (minutes)<input type="number" name="duration" min="0" step="5" value="${p.duration ?? 60}"></label>
     <label>Notes (horaires, prix, réservation…)<textarea name="note">${esc(p.note)}</textarea></label>
-    <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="done" ${p.done ? 'checked' : ''}> Déjà visité</label>
+    <label style="flex-direction:row;align-items:center;gap:var(--space-4)"><input type="checkbox" name="done" ${p.done ? 'checked' : ''}> Déjà visité</label>
     <p class="muted" style="margin:0">${esc(p.address)}</p>
     <div class="modal-actions">
       <button class="btn danger" value="delete" formnovalidate>Supprimer</button>
@@ -774,7 +779,7 @@ $('#locateBtn').addEventListener('click', () => {
   if (!navigator.geolocation) return toast('Position non disponible');
   navigator.geolocation.getCurrentPosition((pos) => {
     const ll = [pos.coords.latitude, pos.coords.longitude];
-    L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1e88e5', fillOpacity: 1 }).addTo(routeLayer);
+    L.circleMarker(ll, { radius: 8, color: tok('shine'), weight: 3, fillColor: tok('gps'), fillOpacity: 1 }).addTo(routeLayer);
     map.flyTo(ll, 15);
   }, () => toast('Impossible d\'obtenir votre position'), { enableHighAccuracy: true, timeout: 10000 });
 });
@@ -850,7 +855,7 @@ function renderPlan() {
           placeRow(p, `<span class="arr" data-arr="${p.id}"></span><div class="order-btns">
             <button class="icon-btn" data-up="${p.id}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
             <button class="icon-btn" data-down="${p.id}" aria-label="Descendre" ${i === list.length - 1 ? 'disabled' : ''}>${icon('down')}</button></div>`, false)).join('')
-          : '<div class="muted" style="padding:6px 0">Rien de prévu ce jour-là. Choisissez un lieu dans « À placer » plus bas.</div>'}
+          : '<div class="muted" style="padding:var(--space-3) 0">Rien de prévu ce jour-là. Choisissez un lieu dans « À placer » plus bas.</div>'}
           <div class="day-total" data-total="${d.id}"></div>
         </div></div>`;
     }).join('') +
@@ -956,7 +961,7 @@ function renderTimes() {
         </span>
         <div class="leg step-leg" data-sleg="${i}"></div>
       </div>`).join('')}</div>
-    <div class="row wrap" style="gap:4px 16px">
+    <div class="row wrap" style="gap:var(--space-2) var(--space-8)">
       <button class="add-link" id="addStep">+ ajouter une étape</button>
       <button class="text-link" id="optSteps">Ordre le plus court</button>
     </div>
@@ -997,7 +1002,7 @@ function renderTimes() {
       list.forEach((x, k) => { const old = x.dayId; x.dayId = d.id; x.order = k; if (old && old !== d.id) renumber(old); });
       save(); renderAll(); toast('Étapes placées dans le ' + dayTitle(d));
     });
-    drawRoute(list, r.geom, '#c45a8c', !r.geom);
+    drawRoute(list, r.geom, tok('route-free'), !r.geom);
   };
   steps.forEach((_, i) => $(`select[name="step${i}"]`, el).addEventListener('change', (e) => { steps[i] = e.target.value || null; doSteps(); }));
   const move = (i, j) => { [steps[i], steps[j]] = [steps[j], steps[i]]; renderTimes(); };
@@ -1059,7 +1064,7 @@ function renderMore() {
   const el = $('#tab-more');
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   el.innerHTML = (isStandalone() ? '' : `<div class="install-card"><b>Installer l'application</b><br>
-      ${deferredInstall ? '<button class="btn small" id="installBtn" style="margin-top:8px">Installer sur cet appareil</button>' : installHelp()}</div>`) + `
+      ${deferredInstall ? '<button class="btn small" id="installBtn" style="margin-top:var(--space-4)">Installer sur cet appareil</button>' : installHelp()}</div>`) + `
     <h3>Mes voyages</h3>
     <button class="btn ghost" id="tripsBtn">Gérer mes voyages (${state.trips.length})</button>
     <h3>Voyages d'exemple</h3>
@@ -1210,7 +1215,7 @@ function syncSection() {
   return `<h3>Synchroniser mes appareils</h3>
     <p class="muted">Code de synchro de cet appareil. Tapez-le sur l'autre appareil (Plus, puis « J'ai déjà un code »). Gardez-le pour vous : il donne accès à vos voyages.</p>
     <div class="sync-code">${esc(state.syncCode)}</div>
-    <p class="muted" style="margin:4px 0 8px">${esc(when)}${syncInfo.error ? ', dernière tentative : ' + esc(syncInfo.error) : ''}.</p>
+    <p class="muted" style="margin:var(--space-2) 0 var(--space-4)">${esc(when)}${syncInfo.error ? ', dernière tentative : ' + esc(syncInfo.error) : ''}.</p>
     <div class="row wrap"><button class="btn" id="syncNowBtn">Synchroniser maintenant</button><button class="btn light" id="syncCopy">Copier le code</button><button class="btn danger" id="syncOff">Arrêter sur cet appareil</button></div>`;
 }
 function bindSync(el) {

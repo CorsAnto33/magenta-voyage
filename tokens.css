@@ -1,0 +1,205 @@
+/* =====================================================================
+   Magenta Voyage — tokens de la charte graphique (design system)
+   ---------------------------------------------------------------------
+   C'est LE seul endroit où l'on choisit une couleur, une police, une
+   taille, un espacement, un arrondi, une ombre ou une texture.
+   style.css et app.js ne font que lire ces variables.
+   Mode d'emploi et règles : DESIGN.md · aperçu visuel : design.html
+   ===================================================================== */
+
+/* ---------- polices (auto-hébergées, aucune requête externe) ---------- */
+@font-face { font-family: "Caveat"; src: url(fonts/caveat-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Caveat"; src: url(fonts/caveat-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(fonts/nunito-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(fonts/nunito-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(fonts/nunito-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url(fonts/nunito-latin-800-normal.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+
+:root {
+  /* =========== 1. PALETTE DE BASE ===========
+     Chaque couleur existe en hex (usage direct) et en canaux RGB
+     (pour la transparence : rgb(var(--ink-rgb) / .2)). Changer l'une,
+     c'est changer l'autre : garder les deux en accord. */
+
+  /* papier */
+  --paper: #fdfbf9;            --paper-rgb: 253 251 249;
+  --paper-2: #f8f3f2;          /* papier un peu plus foncé (fond de carte, cadres photo) */
+  /* encre prune (textes, traits) */
+  --ink: #3e2a3f;              --ink-rgb: 62 42 63;
+  --ink-soft: #7a6879;         /* texte secondaire */
+  --ink-quiet: #9a8b98;        /* onglet / mode non choisi */
+  --ink-faint: #b8abb6;        /* placeholder, pointillés, crédits */
+  /* accent */
+  --magenta: #c45a8c;          --magenta-rgb: 196 90 140;
+  --magenta-brush: #e58fb4;    /* trait du pinceau (copié dans --brush plus bas) */
+  /* lavis pastel */
+  --rose: #f4c6d7;             --rose-rgb: 244 198 215;
+  --lavender: #d9cdf0;         --lavender-rgb: 217 205 240;
+  --sky: #c7e1f2;              --sky-rgb: 199 225 242;
+  --mint: #cfe9d9;             --mint-rgb: 207 233 217;
+  --peach: #fbdcc6;            --peach-rgb: 251 220 198;
+  --butter: #f7eab0;           --butter-rgb: 247 234 176;
+  --butter-light: #fbf1c8;
+  --butter-deep: #f7e3a6;
+  /* utilitaires */
+  --brick: #9b3a33;            /* suppression, erreur */
+  --line: #eadfe6;             /* bord des champs, séparateurs pleins */
+  --shine: #ffffff;            /* reflet blanc sur les gouttes */
+  --gps: #1e88e5;              /* point « ma position » (seul bleu franc, convention GPS) */
+  /* Couleur de la barre du téléphone : à recopier À LA MAIN dans
+     index.html (<meta name="theme-color">) et manifest.webmanifest. */
+  --theme: #f7d6e3;
+
+  /* =========== 2. TEINTES DES JOURS ===========
+     Jour 1 = --day-1, jour 13 repart à --day-1. Lues par app.js
+     (épingles, pastille du lieu, trait du trajet, liseré du jour).
+     Assez soutenues pour se lire sur la carte, assez douces pour
+     l'encre prune par-dessus. On peut en ajouter (--day-13…). */
+  --day-1: #ee9cc0;  --day-2: #8fbde3;  --day-3: #93d0ad;  --day-4: #f5b88a;
+  --day-5: #bda6e6;  --day-6: #86cbc6;  --day-7: #f0a296;  --day-8: #d8c07f;
+  --day-9: #a3aee8;  --day-10: #c3d784; --day-11: #e3a6d6; --day-12: #8ccfe6;
+  --day-none: #cfc5cd;          /* lieu pas encore placé dans un jour */
+  --pin-new: var(--peach);      /* épingle temporaire « + » */
+  --route-free: var(--magenta); /* trait d'un itinéraire hors planning */
+
+  /* =========== 3. RÔLES (à utiliser dans le CSS) =========== */
+  --c-bg: var(--paper);
+  --c-surface: var(--paper);
+  --c-text: var(--ink);
+  --c-text-soft: var(--ink-soft);
+  --c-text-quiet: var(--ink-quiet);
+  --c-text-faint: var(--ink-faint);
+  --c-accent: var(--magenta);
+  --c-danger: var(--brick);
+  --c-field-border: var(--line);
+  --c-field-bg: rgb(255 255 255 / .7);
+  --c-rule: rgb(var(--ink-rgb) / .1);          /* pointillés entre lignes */
+  --c-rule-strong: rgb(var(--ink-rgb) / .35);  /* contour bouton secondaire */
+  --c-handle: rgb(var(--ink-rgb) / .18);
+  --c-backdrop: rgb(var(--ink-rgb) / .35);
+
+  /* lavis (fonds peints) */
+  --wash-tape: linear-gradient(100deg, rgb(var(--butter-rgb) / .95), rgb(var(--peach-rgb) / .92) 60%, rgb(var(--rose-rgb) / .9));
+  --wash-label: linear-gradient(100deg, rgb(var(--butter-rgb) / .95), rgb(var(--rose-rgb) / .92));
+  --wash-tape-mint: linear-gradient(100deg, rgb(var(--mint-rgb) / .95), rgb(var(--sky-rgb) / .92));
+  --wash-sky: radial-gradient(ellipse at 25% 30%, rgb(var(--sky-rgb) / .95), rgb(var(--lavender-rgb) / .7) 75%);
+  --wash-mint: radial-gradient(ellipse at 15% 20%, rgb(var(--mint-rgb) / .95), rgb(var(--sky-rgb) / .75) 80%);
+  --wash-butter: radial-gradient(ellipse at 30% 40%, var(--butter-light), var(--butter-deep));
+  --wash-current: radial-gradient(ellipse at 20% 40%, rgb(var(--butter-rgb) / .85), rgb(var(--peach-rgb) / .5));
+  --wash-note: rgb(var(--butter-rgb) / .35);
+  --wash-card: rgb(255 255 255 / .55);
+  --wash-sheet:
+    radial-gradient(60% 40% at 0% 0%, rgb(var(--rose-rgb) / .55), transparent 70%),
+    radial-gradient(50% 35% at 100% 4%, rgb(var(--sky-rgb) / .6), transparent 70%);
+  --wash-dialog: radial-gradient(70% 30% at 0% 0%, rgb(var(--rose-rgb) / .5), transparent 70%);
+
+  /* =========== 4. TYPOGRAPHIE ===========
+     Deux voix : la main (Caveat) pour titres, chiffres clés, onglets ;
+     le texte (Nunito) pour tout ce qui se lit en phrases. */
+  --font-hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+  --font-text: "Nunito", -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* tailles manuscrites (Caveat paraît petite : on la prend grande) */
+  --hand-xs: 18px;    /* numéro d'étape, « voir la carte » */
+  --hand-sm: 20px;    /* étiquettes, numéro d'épingle, heures */
+  --hand-md: 23px;    /* onglets, résumé, nom de voyage dans une liste */
+  --hand-lg: 26px;    /* titres de section (h3), titre de jour, ruban */
+  --hand-xl: 30px;    /* titre de fenêtre, état vide */
+  --hand-display: 40px; /* grosse durée d'un trajet */
+
+  /* tailles texte */
+  --text-2xs: 11px;   /* crédits, attribution */
+  --text-xs: 12px;    /* sous-lignes, compteurs */
+  --text-sm: 13px;    /* texte discret, petits boutons */
+  --text-md: 14px;    /* popups, notes */
+  --text-base: 15px;  /* corps */
+  --text-lg: 16px;    /* champs de saisie (16 px évite le zoom auto sur iPhone) */
+
+  --weight-regular: 400;
+  --weight-semi: 600;
+  --weight-bold: 700;
+
+  --leading-tight: 1.05;
+  --leading-snug: 1.2;
+  --leading-body: 1.45;
+  --leading-loose: 1.6;
+
+  /* =========== 5. ESPACEMENTS ===========
+     Échelle de 2 en 2 jusqu'à 18, puis plus large. */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 16px;
+  --space-9: 18px;
+  --space-10: 22px;
+  --space-11: 28px;
+
+  /* =========== 6. FORMES : arrondis irréguliers « faits main » ===========
+     Jamais de rond parfait ni de pilule (999px) : chaque coin diffère. */
+  --radius-blob: 22px 16px 20px 14px / 16px 22px 14px 20px;  /* cartes, popups, recherche, toast */
+  --radius-dialog: 26px 18px 24px 16px / 18px 26px 16px 24px;
+  --radius-field: 12px 10px 13px 9px;   /* champs, listes */
+  --radius-btn: 7px 5px 8px 4px;        /* boutons */
+  --radius-photo: 10px 6px 12px 5px;
+  --radius-photo-sm: 8px 5px 9px 4px;
+  --radius-thumb: 6px 4px 7px 3px;
+  --radius-stroke: 6px 3px 7px 2px;     /* liseré de couleur du jour */
+  --radius-pebble: 48% 52% 45% 55% / 55% 45% 55% 45%;  /* boutons flottants */
+  --radius-drop: 52% 48% 55% 45% / 48% 55% 45% 52%;    /* goutte de couleur d'un lieu */
+  --radius-icon-btn: 8px;
+  --blob: var(--radius-blob); /* ancien nom, gardé pour compatibilité */
+
+  --border: 1.5px;          /* épaisseur des contours */
+  --border-dashed: 1px dashed var(--c-rule);
+
+  /* =========== 7. OMBRES (encre prune, jamais noires) =========== */
+  --shadow-sm: 0 3px 12px rgb(var(--ink-rgb) / .18);   /* boutons flottants, contrôles carte */
+  --shadow-md: 0 6px 20px rgb(var(--ink-rgb) / .2);    /* popups, résultats, toast */
+  --shadow-lg: 0 16px 48px rgb(var(--ink-rgb) / .35);  /* fenêtres */
+  --shadow-sheet: drop-shadow(0 -4px 14px rgb(var(--ink-rgb) / .16));
+  --shadow-tape: drop-shadow(0 2px 2px rgb(var(--ink-rgb) / .15)); /* ruban adhésif */
+
+  /* =========== 8. TEXTURES ===========
+     Les couleurs dans les data-URI ne peuvent pas lire les variables :
+     grain = canaux .42/.30/.38 (prune) ; pinceau = %23e58fb4 (--magenta-brush). */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .38 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  --deckle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 18' preserveAspectRatio='none'%3E%3Cpath d='M0 10 C18 6 34 12 52 8 S92 4 118 9 S160 13 186 7 S228 3 254 9 S298 12 324 7 S370 4 400 9 V18 H0Z'/%3E%3C/svg%3E");
+  --brush: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M3 8 C 20 4, 38 9, 55 6 S 85 4, 97 7' fill='none' stroke='%23e58fb4' stroke-width='4.5' stroke-linecap='round' opacity='.85'/%3E%3C/svg%3E");
+  --tape-edge: polygon(0 8%, 3% 0, 6% 9%, 9% 1%, 100% 0, 97% 12%, 100% 26%, 97% 44%, 100% 62%, 97% 80%, 100% 100%, 8% 100%, 5% 91%, 2% 100%, 0 90%, 3% 70%, 0 50%, 3% 30%);
+  --map-tiles-filter: saturate(.48) sepia(.2) hue-rotate(-14deg) brightness(1.13) contrast(.78);
+
+  /* =========== 9. PICTOS =========== (dessins : <symbol id="i-…"> dans index.html) */
+  --icon-size: 20px;
+  --icon-size-sm: 15px;
+  --icon-stroke: 1.6;
+  --tap-size: 36px;       /* zone de toucher minimale d'un bouton-picto */
+  --fab-size: 46px;
+
+  /* =========== 10. MOUVEMENT =========== */
+  --dur-fast: .25s;
+  --dur-sheet: .3s;
+  --ease-paper: cubic-bezier(.3, .7, .2, 1);
+  --press-scale: .96;
+
+  /* =========== 11. MISE EN PAGE ET PLANS =========== */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --sheet-max: 720px;
+  --sheet-desktop-width: 420px; /* bascule ordinateur à 900px (dans les @media de style.css) */
+  --sheet-half: 46dvh;
+  --sheet-full: calc(100dvh - 130px - var(--safe-top));
+  --sheet-min: 100px;
+  --z-map: 0;
+  --z-fab: 900;
+  --z-sheet: 950;
+  --z-topbar: 1000;
+  --z-toast: 2000;
+
+  /* anciens noms (gardés pour le code existant) */
+  --hand: var(--font-hand);
+  --text: var(--font-text);
+}
