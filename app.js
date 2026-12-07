@@ -51,7 +51,7 @@ function hhmm(totalMin) {
   const m = ((Math.round(totalMin) % 1440) + 1440) % 1440;
   return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 }
-function frHour(totalMin) { const [h, m] = hhmm(totalMin).split(':'); return (+h) + ' h' + (m !== '00' ? ' ' + m : ''); }
+function frHour(totalMin) { const [h, m] = hhmm(totalMin).split(':'); return (+h) + '\u00a0h' + (m !== '00' ? '\u00a0' + m : ''); }
 function parseHHMM(s) { const [h, m] = String(s || '09:00').split(':').map(Number); return (h || 0) * 60 + (m || 0); }
 function fmtDate(iso) {
   if (!iso) return '';
