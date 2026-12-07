@@ -1121,7 +1121,7 @@ function loadExamples() {
 
 /* ================= synchro entre appareils (Firebase Firestore, offre gratuite, via son API REST) ================= */
 // Ces deux valeurs sont publiques par conception ; la sécurité vient du code de synchro, long et secret.
-const FIREBASE = { apiKey: '', projectId: '' };
+const FIREBASE = { apiKey: 'AIzaSyCTuGrvpq0haHW8YBFidI4kwggzJ_In6vI', projectId: 'magenta-voyage-20092' };
 const syncReady = () => !!(FIREBASE.apiKey && FIREBASE.projectId);
 const syncUrl = (code) => `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/sync/${encodeURIComponent(code)}?key=${FIREBASE.apiKey}`;
 let syncTimer = null, syncing = false, syncInfo = { at: 0, error: '' };
