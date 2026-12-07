@@ -1051,7 +1051,9 @@ function renderMore() {
     <button class="btn light" id="examplesBtn">Ajouter les exemples</button>
     ${syncSection()}
     <h3>Sauvegarde</h3>
-    <p class="muted">Les données restent <b>uniquement sur ce téléphone</b>. Exportez régulièrement une sauvegarde (fichier) pour ne rien perdre ou pour l'envoyer sur un autre appareil.</p>
+    <p class="muted">${state.syncCode
+      ? 'La synchro garde déjà une copie de vos voyages en ligne. Un fichier de sauvegarde reste utile pour en garder une version à vous.'
+      : 'Sans synchro, les voyages restent <b>uniquement sur cet appareil</b>. Exportez de temps en temps une sauvegarde (fichier) pour ne rien perdre.'}</p>
     <div class="row wrap">
       <button class="btn" id="exportBtn">Exporter une sauvegarde</button>
       <button class="btn light" id="importBtn">Importer</button>
