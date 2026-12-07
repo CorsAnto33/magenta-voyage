@@ -166,8 +166,8 @@ async function openWorldMap() {
   const style = (f) => {
     const cc = f.properties.a2, s = st[cc];
     if (s === 'visited') return { fillColor: hashColor(cc), fillOpacity: 0.85, color: hashColor(cc), weight: 1.2, opacity: 0.9, className: 'wc-wash' };
-    if (s === 'planned') return { fillColor: '#fff', fillOpacity: 0.7, color: '#c45a8c', weight: 1.3, dashArray: '3 4', opacity: 0.8 };
-    return { fillColor: '#fff', fillOpacity: 0.55, color: '#bfaebb', weight: 0.6, opacity: 0.9 };
+    if (s === 'planned') return { fillColor: tok('paper'), fillOpacity: 0.7, color: tok('magenta'), weight: 1.3, dashArray: '3 4', opacity: 0.8 };
+    return { fillColor: tok('paper'), fillOpacity: 0.55, color: tok('ink-faint'), weight: 0.6, opacity: 0.9 };
   };
   const layer = L.geoJSON(geo, { style, onEachFeature: (f, l) => {
     l.on('click', () => {

@@ -2,6 +2,9 @@
 /* Page de lecture seule d'un planning partagé : voir.html#CODE */
 const FB = { apiKey: 'AIzaSyCTuGrvpq0haHW8YBFidI4kwggzJ_In6vI', projectId: 'magenta-voyage-20092' };
 const $ = (s) => document.querySelector(s);
+// couleurs de la charte (tokens.css), comme tok() dans app.js
+const ROOT_STYLE = getComputedStyle(document.documentElement);
+const tok = (name) => ROOT_STYLE.getPropertyValue('--' + name).trim();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function fmtDur(sec) {
   const m = Math.round(sec / 60); if (m < 60) return m + ' min';
@@ -66,7 +69,7 @@ function render(s) {
       markers[di + ':' + i] = L.marker([p.lat, p.lon], { icon: pin(d.color, i + 1), title: p.name }).bindPopup(`<b>${esc(p.name)}</b><br><span class="muted">${esc(d.title)}, ${frHour(p.at)}</span>`).addTo(map);
     });
   });
-  (s.other || []).forEach((p) => { pts.push([p.lat, p.lon]); L.marker([p.lat, p.lon], { icon: pin('#cfc5cd', ''), title: p.name }).bindPopup(`<b>${esc(p.name)}</b>`).addTo(map); });
+  (s.other || []).forEach((p) => { pts.push([p.lat, p.lon]); L.marker([p.lat, p.lon], { icon: pin(tok('day-none'), ''), title: p.name }).bindPopup(`<b>${esc(p.name)}</b>`).addTo(map); });
   if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 }); else map.setView([30, 20], 2);
   document.querySelectorAll('.place[data-d]').forEach((el) => el.addEventListener('click', () => {
     const m = markers[el.dataset.d + ':' + el.dataset.i]; if (!m) return;
