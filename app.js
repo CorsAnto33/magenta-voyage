@@ -244,6 +244,25 @@ function placeFromNominatim(r) {
     city: a.city || a.town || a.village || a.municipality || a.county || '',
   };
 }
+async function geocodeFR(q) {
+  // base nationale des adresses (IGN / Géoplateforme) : gratuite, sans clé, précise au numéro de rue
+  const j = await fetchJSON('https://data.geopf.fr/geocodage/search?limit=6&q=' + encodeURIComponent(q), 8000);
+  return (j.features || []).filter((f) => f.properties.score > 0.45).map((f) => {
+    const pr = f.properties;
+    return { name: pr.type === 'municipality' ? pr.city : pr.name, address: pr.label,
+      lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], country: 'France', cc: 'FR', city: pr.city || '', precise: pr.type === 'housenumber' };
+  });
+}
+async function geocodeAll(q) {
+  const [fr, osm] = await Promise.allSettled([geocodeFR(q), geocode(q)]);
+  const a = fr.status === 'fulfilled' ? fr.value : [], b = osm.status === 'fulfilled' ? osm.value : [];
+  if (fr.status === 'rejected' && osm.status === 'rejected') throw new Error('offline');
+  // un numéro dans la recherche : les adresses exactes françaises passent devant
+  const first = /\d/.test(q) ? [...a.filter((x) => x.precise), ...b, ...a.filter((x) => !x.precise)] : [...b, ...a];
+  const out = [];
+  for (const r of first) if (!out.some((o) => haversine(o, r) < 40)) out.push(r);
+  return out.slice(0, 8);
+}
 async function geocode(q) {
   const c = map.getCenter();
   const url = NOMINATIM + 'search?format=jsonv2&addressdetails=1&namedetails=1&limit=8&accept-language=fr&q=' + encodeURIComponent(q) +
@@ -292,7 +311,7 @@ function popupHtml(p) {
     `<div class="popup-actions">
       <button class="btn small" data-act="edit" data-id="${p.id}">Modifier</button>
       <button class="btn small light" data-act="from" data-id="${p.id}">Temps depuis ici</button>
-      <a class="text-link" target="_blank" rel="noopener" href="${streetViewUrl(p)}">Vue de la rue</a>
+      <button class="text-link" data-act="move" data-id="${p.id}">Déplacer le point</button>
     </div>`;
 }
 function renderMarkers() {
@@ -303,7 +322,7 @@ function renderMarkers() {
     m.bindPopup(() => popupHtml(p), { maxWidth: 260, minWidth: 220 });
     m.on('popupopen', async () => {
       const r = await photosFor(p);
-      const img = r.wiki?.img || r.photos[0]?.src;
+      const img = r.wiki?.img || r.photos[0]?.src || r.street?.[0]?.small;
       const box = document.querySelector(`.pop-photo[data-pp="${p.id}"]`);
       if (img && box) { box.innerHTML = `<img src="${esc(img)}" alt="" loading="lazy">`; m.getPopup().update(); }
     });
@@ -339,6 +358,7 @@ document.addEventListener('click', (e) => {
   const p = placeById(b.dataset.id); if (!p) return;
   map.closePopup();
   if (b.dataset.act === 'edit') editPlace(p);
+  if (b.dataset.act === 'move') startMove(p);
   if (b.dataset.act === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
   if (b.dataset.act === 'add-temp') addTempPlace();
 });
@@ -374,6 +394,19 @@ function addTempPlace() {
   setTimeout(() => markerById[p.id]?.openPopup(), 100);
 }
 // placeById('__temp') n'existe pas : le gestionnaire générique l'ignore, celui-ci s'en charge.
+
+function startMove(p) {
+  const m = markerById[p.id]; if (!m) return;
+  m.dragging.enable();
+  m.getElement()?.classList.add('moving');
+  toast('Faites glisser le point à la bonne place', 4000);
+  m.once('dragend', async () => {
+    m.dragging.disable(); m.getElement()?.classList.remove('moving');
+    const ll = m.getLatLng(); p.lat = ll.lat; p.lon = ll.lng;
+    save(); renderAll(); toast('Point déplacé');
+    try { const r = await reverse(ll.lat, ll.lng); p.address = r.address; p.city ||= r.city; p.country ||= r.country; p.cc ||= r.cc; save(); } catch (e) { /* adresse inchangée */ }
+  });
+}
 
 /* ================= actions ================= */
 function addPlace(data, dayId = null) {
@@ -417,15 +450,19 @@ function addDay() {
 }
 
 /* ================= photos (Wikipedia + Wikimedia Commons, gratuits, sans clé) ================= */
-const PHOTO_KEY = 'mv.photos.v1';
+const PHOTO_KEY = 'mv.photos.v2';
+// jeton client Mapillary (gratuit, prévu pour être public dans une app)
+const MAPILLARY_TOKEN = 'MLY|29860133336957777|37a8f582aac09125f7beb16d8deab96d';
 let photoCache = {};
 try { photoCache = JSON.parse(localStorage.getItem(PHOTO_KEY)) || {}; } catch (e) { photoCache = {}; }
 const stripTags = (h) => { const d = document.createElement('div'); d.innerHTML = h || ''; return (d.textContent || '').trim(); };
 async function photosFor(p) {
   const key = p.lat.toFixed(4) + ',' + p.lon.toFixed(4);
-  if (photoCache[key]) return photoCache[key];
+  const old = photoCache[key];
+  // les liens des vues Mapillary expirent : on rafraîchit après 3 jours quand il y a du réseau
+  if (old && (Date.now() - (old.t || 0) < 3 * 86400000 || !navigator.onLine)) return old;
   const coord = p.lat + '|' + p.lon;
-  const out = { wiki: null, photos: [] }; let failed = false;
+  const out = { wiki: null, photos: [], street: [] }; let failed = false;
   try {
     const w = await fetchJSON('https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord=' + coord +
       '&ggsradius=400&ggslimit=5&prop=pageimages|extracts|info|coordinates&inprop=url&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=640');
@@ -442,7 +479,18 @@ async function photosFor(p) {
       .slice(0, 12)
       .map(({ i }) => ({ src: i.thumburl, page: i.descriptionurl, by: stripTags(i.extmetadata?.Artist?.value).slice(0, 60), lic: i.extmetadata?.LicenseShortName?.value || '' }));
   } catch (e) { failed = true; }
+  try {
+    const d = 0.0012; // environ 130 m autour du lieu
+    const m = await fetchJSON('https://graph.mapillary.com/images?access_token=' + encodeURIComponent(MAPILLARY_TOKEN) +
+      '&fields=id,thumb_256_url,thumb_1024_url,captured_at,is_pano,geometry&limit=40&bbox=' + [p.lon - d, p.lat - d, p.lon + d, p.lat + d].join(','), 20000);
+    out.street = (m.data || []).filter((x) => x.thumb_256_url && x.geometry)
+      .map((x) => ({ id: x.id, small: x.thumb_256_url, big: x.thumb_1024_url, pano: !!x.is_pano, year: x.captured_at ? new Date(x.captured_at).getFullYear() : '',
+        dist: haversine(p, { lat: x.geometry.coordinates[1], lon: x.geometry.coordinates[0] }) }))
+      .sort((a, b) => a.dist - b.dist).slice(0, 10);
+  } catch (e) { failed = true; }
+  if (failed && old) return old;
   if (!failed) {  // on ne garde en mémoire que les recherches complètes
+    out.t = Date.now();
     photoCache[key] = out;
     const keys = Object.keys(photoCache); if (keys.length > 400) delete photoCache[keys[0]];
     try { localStorage.setItem(PHOTO_KEY, JSON.stringify(photoCache)); } catch (e) { /* plein */ }
@@ -454,9 +502,16 @@ async function fillPhotos(box, p) {
   box.innerHTML = '<div class="muted">Recherche de photos…</div>';
   const r = await photosFor(p);
   if (!box.isConnected) return;
-  const sv = `<a class="text-link" href="${streetViewUrl(p)}" target="_blank" rel="noopener">Vue de la rue (Google Street View)</a>`;
-  if (!r.wiki && !r.photos.length) { box.innerHTML = `<div class="muted">Pas de photo trouvée autour de ce lieu.</div>${sv}`; return; }
-  box.innerHTML =
+  const sv = `<a class="text-link" href="${streetViewUrl(p)}" target="_blank" rel="noopener">Ouvrir dans Google Street View</a>`;
+  const st = r.street || [];
+  const streetHtml = st.length ? `<div class="street">
+      <a class="street-main" href="https://www.mapillary.com/app/?pKey=${esc(st[0].id)}&focus=photo" target="_blank" rel="noopener">
+        <img src="${esc(st[0].big || st[0].small)}" alt="Vue de la rue près du lieu" loading="lazy">
+        <span>Se promener dans la rue${st[0].year ? ' (photo de ' + st[0].year + ')' : ''}</span></a>
+      ${st.length > 1 ? `<div class="strip">${st.slice(1).map((x) => `<a href="https://www.mapillary.com/app/?pKey=${esc(x.id)}&focus=photo" target="_blank" rel="noopener" title="${x.year || ''}"><img src="${esc(x.small)}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}
+      <div class="credit">Vues de la rue Mapillary, prises par des voyageurs (licence CC BY-SA).</div></div>` : '';
+  if (!r.wiki && !r.photos.length && !st.length) { box.innerHTML = `<div class="muted">Pas de photo trouvée autour de ce lieu.</div>${sv}`; return; }
+  box.innerHTML = streetHtml +
     (r.wiki ? `<figure class="wiki"><img src="${esc(r.wiki.img)}" alt="${esc(r.wiki.title)}" loading="lazy">
       <figcaption>${esc(r.wiki.text)} <a href="${esc(r.wiki.url)}" target="_blank" rel="noopener">Lire sur Wikipédia</a></figcaption></figure>` : '') +
     (r.photos.length ? `<div class="strip">${r.photos.map((ph) => `<a href="${esc(ph.page)}" target="_blank" rel="noopener" title="${esc(ph.by + (ph.lic ? ', ' + ph.lic : ''))}"><img src="${esc(ph.src)}" alt="" loading="lazy"></a>`).join('')}</div>
@@ -590,7 +645,7 @@ $('#searchForm').addEventListener('submit', async (e) => {
   if (!q) { box.hidden = true; return; }
   box.hidden = false; box.innerHTML = '<div class="empty">Recherche…</div>';
   try {
-    const res = await geocode(q);
+    const res = await geocodeAll(q);
     if (!res.length) { box.innerHTML = '<div class="empty">Aucun résultat. Essayez « nom, ville » ou appuyez longuement sur la carte.</div>'; return; }
     box.innerHTML = res.map((r, i) => `<button type="button" data-i="${i}">${flag(r.cc)} ${esc(r.name)}<small>${esc(r.address)}</small></button>`).join('');
     $$('button', box).forEach((b) => b.addEventListener('click', () => {
