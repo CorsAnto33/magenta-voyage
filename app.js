@@ -249,6 +249,7 @@ function placeFromNominatim(r) {
     name, address: r.display_name || '', lat: +r.lat, lon: +r.lon,
     country: a.country || '', cc: (a.country_code || '').toUpperCase(),
     city: a.city || a.town || a.village || a.municipality || a.county || '',
+    local: nd.name || r.name || '', osm: r.osm_type && r.osm_id ? r.osm_type + '/' + r.osm_id : '',
   };
 }
 async function geocodeFR(q) {
@@ -594,6 +595,7 @@ function showPlace(p) {
     p.duration ? 'visite prévue : ' + fmtDur(p.duration * 60) : '', p.done ? 'déjà visité' : ''].filter(Boolean);
   openModal(`<h2>${esc(p.name)}</h2>
     <p class="muted" style="margin:-4px 0 0">${esc(facts.join(' – '))}</p>
+    <div class="place-info" id="placeInfo"></div>
     <div class="photos" id="placePhotos"></div>
     <div id="placeJournal"></div>
     ${p.note ? `<div class="place-note">${esc(p.note)}</div>` : ''}
@@ -611,6 +613,7 @@ function showPlace(p) {
   });
   fillPhotos($('#placePhotos'), p);
   window.mvJournalBox?.(p, $('#placeJournal'));
+  window.MVInfo?.fillPlace($('#placeInfo'), p);
 }
 
 function editPlace(p) {
@@ -846,7 +849,7 @@ function renderPlan() {
       const list = placesOfDay(d.id);
       return `<div class="day" data-day="${d.id}" style="--day:${dayColor(d.id)}">
         <div class="day-head"><span class="swatch" style="background:${dayColor(d.id)}"></span>
-          <div class="title">${esc(dayTitle(d))}<small>${d.date ? esc(fmtDate(d.date)) + ', ' : ''}départ à ${esc(frHour(parseHHMM(d.start)))}</small></div>
+          <div class="title">${esc(dayTitle(d))}<small>${d.date ? esc(fmtDate(d.date)) + ', ' : ''}départ à ${esc(frHour(parseHHMM(d.start)))}</small><span class="day-weather" data-wx="${d.id}"></span></div>
           <button class="icon-btn" data-show="${d.id}" aria-label="Voir la journée sur la carte" title="Voir sur la carte">${icon('map')}</button>
           <button class="icon-btn" data-optim="${d.id}" aria-label="Ordre le plus court" title="Ordre le plus court">${icon('route')}</button>
           <button class="icon-btn" data-editday="${d.id}" aria-label="Modifier le jour" title="Modifier le jour">${icon('pencil')}</button>
@@ -884,16 +887,19 @@ function renderPlan() {
     const r = await legsFor(list, state.mode, true);
     drawRoute(list, r.geom, dayColor(d.id), !r.geom);
   }));
+  window.MVInfo?.fillWeather(el);
   // calcul des trajets jour par jour
   t.days.forEach(async (d) => {
     const list = placesOfDay(d.id); const totalEl = $(`[data-total="${d.id}"]`, el);
     const visit = list.reduce((s, p) => s + (p.duration || 0) * 60, 0);
     const setArrivals = (legs) => {
-      let tmin = parseHHMM(d.start);
+      let tmin = parseHHMM(d.start); const arrivals = {};
       list.forEach((p, i) => {
         const a = $(`[data-arr="${p.id}"]`, el); if (a) a.textContent = frHour(tmin);
+        arrivals[p.id] = tmin;
         tmin += (p.duration || 0) + (legs[i] ? legs[i].dur / 60 : 0);
       });
+      window.MVInfo?.checkDay(el, d, list, arrivals);  // fermetures et horaires d'ouverture
       return tmin;
     };
     if (list.length < 2) {
@@ -1035,6 +1041,8 @@ function renderTimes() {
     bindRows(box);
   };
   sf.addEventListener('change', doFrom);
+  el.insertAdjacentHTML('beforeend', '<div id="trainInfo"></div>');
+  window.MVInfo?.fillTrains($('#trainInfo', el));
   doSteps();
   if (selectedFrom) doFrom();
 }
@@ -1071,6 +1079,7 @@ function renderMore() {
     <p class="muted">Pour essayer l'app : un voyage au Japon et un en Chine, avec des temples connus déjà répartis par jour.</p>
     <button class="btn light" id="examplesBtn">Ajouter les exemples</button>
     ${syncSection()}
+    <div id="offlineBox"></div>
     <h3>Sauvegarde</h3>
     <p class="muted">${state.syncCode
       ? 'La synchro garde déjà une copie de vos voyages en ligne. Un fichier de sauvegarde reste utile pour en garder une version à vous.'
@@ -1082,11 +1091,11 @@ function renderMore() {
     </div>
     <h3>À propos</h3>
     <p class="muted">Pour poser un point sans adresse, appuyez longuement sur la carte. Le bouton en forme de chemin, sur un jour, remet les visites dans l'ordre le plus court.<br><br>
-    Gratuit, sans compte. Carte © contributeurs OpenStreetMap · recherche Nominatim · itinéraires OSRM (routing.openstreetmap.de) · horaires de train <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a>.<br><br>
-    🇨🇳 Avant un voyage en Chine : ouvrez l'appli et parcourez la carte autour de vos lieux <b>avant de partir</b>, elle garde la carte en mémoire pour l'utiliser hors ligne.</p>`;
+    Gratuit, sans compte. Carte © contributeurs OpenStreetMap · recherche Nominatim · itinéraires OSRM (routing.openstreetmap.de) · horaires de train <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a> · horaires d'ouverture OpenStreetMap (Overpass) · météo <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>`;
   $('#tripsBtn', el).addEventListener('click', openTrips);
   $('#examplesBtn', el).addEventListener('click', loadExamples);
   bindSync(el);
+  window.MVInfo?.fillOffline($('#offlineBox', el));
   $('#installBtn', el)?.addEventListener('click', async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; renderMore(); });
   $('#exportBtn', el).addEventListener('click', exportData);
   $('#importBtn', el).addEventListener('click', () => $('#importFile').click());
