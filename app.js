@@ -287,12 +287,12 @@ function pinIcon(color, label, selected, done) {
 }
 function popupHtml(p) {
   const d = p.dayId && dayById(p.dayId);
-  return `<b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Pas encore placé')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
+  return `<div class="pop-photo" data-pp="${p.id}"></div><b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Pas encore placé')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
     (p.note ? `<div style="margin-top:4px">${esc(p.note)}</div>` : '') +
     `<div class="popup-actions">
       <button class="btn small" data-act="edit" data-id="${p.id}">Modifier</button>
       <button class="btn small light" data-act="from" data-id="${p.id}">Temps depuis ici</button>
-      <a class="text-link" target="_blank" rel="noopener" href="https://www.openstreetmap.org/directions?to=${p.lat},${p.lon}">Itinéraire</a>
+      <a class="text-link" target="_blank" rel="noopener" href="${streetViewUrl(p)}">Vue de la rue</a>
     </div>`;
 }
 function renderMarkers() {
@@ -300,7 +300,13 @@ function renderMarkers() {
   for (const p of trip().places) {
     const label = p.dayId ? String(placesOfDay(p.dayId).indexOf(p) + 1) : '';
     const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId), label, p.id === selectedFrom, p.done), title: p.name });
-    m.bindPopup(() => popupHtml(p));
+    m.bindPopup(() => popupHtml(p), { maxWidth: 260, minWidth: 220 });
+    m.on('popupopen', async () => {
+      const r = await photosFor(p);
+      const img = r.wiki?.img || r.photos[0]?.src;
+      const box = document.querySelector(`.pop-photo[data-pp="${p.id}"]`);
+      if (img && box) { box.innerHTML = `<img src="${esc(img)}" alt="" loading="lazy">`; m.getPopup().update(); }
+    });
     m.addTo(markersLayer); markerById[p.id] = m;
   }
 }
@@ -410,6 +416,53 @@ function addDay() {
   t.days.push(d); save(); renderAll(); return d;
 }
 
+/* ================= photos (Wikipedia + Wikimedia Commons, gratuits, sans clé) ================= */
+const PHOTO_KEY = 'mv.photos.v1';
+let photoCache = {};
+try { photoCache = JSON.parse(localStorage.getItem(PHOTO_KEY)) || {}; } catch (e) { photoCache = {}; }
+const stripTags = (h) => { const d = document.createElement('div'); d.innerHTML = h || ''; return (d.textContent || '').trim(); };
+async function photosFor(p) {
+  const key = p.lat.toFixed(4) + ',' + p.lon.toFixed(4);
+  if (photoCache[key]) return photoCache[key];
+  const coord = p.lat + '|' + p.lon;
+  const out = { wiki: null, photos: [] };
+  try {
+    const w = await fetchJSON('https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord=' + coord +
+      '&ggsradius=400&ggslimit=5&prop=pageimages|extracts|info|coordinates&inprop=url&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=640');
+    const pages = Object.values(w.query?.pages || {}).filter((x) => x.thumbnail)
+      .sort((a, b) => haversine(p, { lat: a.coordinates?.[0]?.lat ?? p.lat, lon: a.coordinates?.[0]?.lon ?? p.lon }) - haversine(p, { lat: b.coordinates?.[0]?.lat ?? p.lat, lon: b.coordinates?.[0]?.lon ?? p.lon }));
+    if (pages[0]) out.wiki = { title: pages[0].title, img: pages[0].thumbnail.source, text: pages[0].extract || '', url: pages[0].fullurl };
+  } catch (e) { /* pas de Wikipédia : on continue */ }
+  try {
+    const c = await fetchJSON('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggsnamespace=6&ggscoord=' + coord +
+      '&ggsradius=250&ggslimit=16&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=480');
+    out.photos = Object.values(c.query?.pages || {})
+      .map((x) => ({ x, i: x.imageinfo?.[0] }))
+      .filter(({ i }) => i && /jpeg|png|webp/.test(i.mime || '') && i.thumburl)
+      .slice(0, 12)
+      .map(({ i }) => ({ src: i.thumburl, page: i.descriptionurl, by: stripTags(i.extmetadata?.Artist?.value).slice(0, 60), lic: i.extmetadata?.LicenseShortName?.value || '' }));
+  } catch (e) { /* pas de Commons */ }
+  if (out.wiki || out.photos.length) {
+    photoCache[key] = out;
+    const keys = Object.keys(photoCache); if (keys.length > 400) delete photoCache[keys[0]];
+    try { localStorage.setItem(PHOTO_KEY, JSON.stringify(photoCache)); } catch (e) { /* plein */ }
+  }
+  return out;
+}
+const streetViewUrl = (p) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lon}`;
+async function fillPhotos(box, p) {
+  box.innerHTML = '<div class="muted">Recherche de photos…</div>';
+  const r = await photosFor(p);
+  if (!box.isConnected) return;
+  const sv = `<a class="text-link" href="${streetViewUrl(p)}" target="_blank" rel="noopener">Vue de la rue (Google Street View)</a>`;
+  if (!r.wiki && !r.photos.length) { box.innerHTML = `<div class="muted">Pas de photo trouvée autour de ce lieu.</div>${sv}`; return; }
+  box.innerHTML =
+    (r.wiki ? `<figure class="wiki"><img src="${esc(r.wiki.img)}" alt="${esc(r.wiki.title)}" loading="lazy">
+      <figcaption>${esc(r.wiki.text)} <a href="${esc(r.wiki.url)}" target="_blank" rel="noopener">Lire sur Wikipédia</a></figcaption></figure>` : '') +
+    (r.photos.length ? `<div class="strip">${r.photos.map((ph) => `<a href="${esc(ph.page)}" target="_blank" rel="noopener" title="${esc(ph.by + (ph.lic ? ', ' + ph.lic : ''))}"><img src="${esc(ph.src)}" alt="" loading="lazy"></a>`).join('')}</div>
+      <div class="credit">Photos de Wikimedia Commons autour du lieu. Touchez une photo pour voir son auteur et sa licence.</div>` : '') + sv;
+}
+
 /* ================= modal ================= */
 function openModal(html, onSubmit) {
   const dlg = $('#modal'), form = $('#modalForm');
@@ -439,6 +492,7 @@ function dayOptions(selected) {
 }
 function editPlace(p) {
   openModal(`<h2>${esc(p.name)}</h2>
+    <div class="photos" id="placePhotos"></div>
     <label>Nom<input type="text" name="name" value="${esc(p.name)}" required></label>
     <label>Jour de visite<select name="dayId">${dayOptions(p.dayId)}</select></label>
     <label>Durée de la visite (minutes)<input type="number" name="duration" min="0" step="5" value="${p.duration ?? 60}"></label>
@@ -468,6 +522,7 @@ function editPlace(p) {
     if (dayId === '__new') dayId = addDay().id;
     if (dayId !== p.dayId) movePlaceToDay(p, dayId); else { save(); renderAll(); }
   });
+  fillPhotos($('#placePhotos'), p);
 }
 function editDay(d) {
   openModal(`<h2>${esc(dayTitle(d))}</h2>
