@@ -1,8 +1,10 @@
 /* Service worker : l'appli fonctionne hors ligne, et les morceaux de carte déjà vus restent disponibles. */
-const VERSION = 'mv-v2';
+const VERSION = 'mv-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
+  'fonts/caveat-latin-600-normal.woff2', 'fonts/caveat-latin-700-normal.woff2', 'fonts/nunito-latin-400-normal.woff2',
+  'fonts/nunito-latin-600-normal.woff2', 'fonts/nunito-latin-700-normal.woff2', 'fonts/nunito-latin-800-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png', 'icons/apple-touch-icon.png'];
 const TILES = 'mv-tiles';
 const MAX_TILES = 4000;

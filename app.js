@@ -5,8 +5,9 @@
 
 const STORE_KEY = 'mv.data.v1';
 const CACHE_KEY = 'mv.routes.v1';
-const COLORS = ['#c4007a', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#00897b', '#e53935', '#6d4c41', '#3949ab', '#9e9d24', '#d81b60', '#00acc1'];
-const UNPLANNED = '#7a7480';
+// lavis aquarelle : assez soutenus pour se lire sur la carte, assez doux pour l'encre prune par-dessus
+const COLORS = ['#ee9cc0', '#8fbde3', '#93d0ad', '#f5b88a', '#bda6e6', '#86cbc6', '#f0a296', '#d8c07f', '#a3aee8', '#c3d784', '#e3a6d6', '#8ccfe6'];
+const UNPLANNED = '#cfc5cd';
 const OSRM = 'https://routing.openstreetmap.de/';
 const MODES = {
   auto:  { label: '🧭 Auto', auto: true },
@@ -257,10 +258,10 @@ async function reverse(lat, lon) {
 /* ================= map ================= */
 const map = L.map('map', { zoomControl: false, worldCopyJump: true, tapHold: true }).setView([46.6, 2.4], 5);
 const baseLayers = {
-  'Plan': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
-  'Clair': L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }),
+  'Détaillée': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
+  'Aquarelle': L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }),
 };
-baseLayers[localStorage.getItem('mv.layer') || 'Plan']?.addTo(map) || baseLayers.Plan.addTo(map);
+(baseLayers[localStorage.getItem('mv.layer')] || baseLayers.Aquarelle).addTo(map);
 L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map);
 map.on('baselayerchange', (e) => localStorage.setItem('mv.layer', e.name));
 map.attributionControl.setPrefix('');
@@ -269,10 +270,15 @@ const routeLayer = L.layerGroup().addTo(map);
 let markerById = {};
 let tempMarker = null;
 
-function pinIcon(color, label, selected) {
+const DROP = 'M19 42 C13 33 3 26 3 16.5 A16 16 0 1 1 35 16.5 C35 26 25 33 19 42Z';
+function pinIcon(color, label, selected, done) {
   return L.divIcon({
-    className: '', iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28],
-    html: `<div class="pin${selected ? ' selected' : ''}" style="background:${color}"><span>${esc(label)}</span></div>`,
+    className: '', iconSize: [38, 44], iconAnchor: [19, 42], popupAnchor: [0, -36],
+    html: `<div class="wc-pin${selected ? ' selected' : ''}${done ? ' done' : ''}"><svg viewBox="0 0 38 44" width="38" height="44">
+      <path d="${DROP}" fill="${color}" fill-opacity=".9" stroke="${color}" stroke-width="2.5" stroke-opacity=".9" filter="url(#wc-edge)"/>
+      <ellipse cx="11" cy="10" rx="5" ry="3.5" fill="#fff" fill-opacity=".4" filter="url(#wc-edge)"/>
+      <path d="${DROP}" fill="none" stroke="#3e2a3f" stroke-opacity=".18" stroke-width="1.2" filter="url(#wc-edge)"/>
+    </svg><span class="num">${esc(label)}</span></div>`,
   });
 }
 function popupHtml(p) {
@@ -289,7 +295,7 @@ function renderMarkers() {
   markersLayer.clearLayers(); markerById = {};
   for (const p of trip().places) {
     const label = p.dayId ? String(placesOfDay(p.dayId).indexOf(p) + 1) : '•';
-    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId), label, p.id === selectedFrom), title: p.name });
+    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId), label, p.id === selectedFrom, p.done), title: p.name });
     m.bindPopup(() => popupHtml(p));
     m.addTo(markersLayer); markerById[p.id] = m;
   }
@@ -310,8 +316,9 @@ function drawRoute(points, geom, color, straight) {
   routeLayer.clearLayers();
   if (points.length < 2) return;
   const line = geom || points.map((p) => [p.lat, p.lon]);
-  L.polyline(line, { color: '#fff', weight: 8, opacity: 0.8 }).addTo(routeLayer);
-  L.polyline(line, { color, weight: 5, opacity: 0.9, dashArray: (straight || !geom) ? '8 8' : null }).addTo(routeLayer);
+  // coup de pinceau : un lavis large et pâle, puis le trait plus dense
+  L.polyline(line, { color, weight: 14, opacity: 0.28, lineCap: 'round', lineJoin: 'round', className: 'wc-route' }).addTo(routeLayer);
+  L.polyline(line, { color, weight: 5, opacity: 0.85, lineCap: 'round', lineJoin: 'round', className: 'wc-route', dashArray: (straight || !geom) ? '2 11' : null }).addTo(routeLayer);
   map.fitBounds(L.latLngBounds(line), { padding: [40, 40], paddingBottomRight: [0, sheetPx()], maxZoom: 16 });
 }
 
@@ -332,7 +339,7 @@ map.on('contextmenu', async (e) => {
   const { lat, lng } = e.latlng;
   if (tempMarker) tempMarker.remove();
   tempPlace = { name: 'Point sur la carte', address: '', lat, lon: lng, country: '', cc: '', city: '' };
-  tempMarker = L.marker([lat, lng], { icon: pinIcon('#222', '+') }).addTo(map)
+  tempMarker = L.marker([lat, lng], { icon: pinIcon('#fbdcc6', '+') }).addTo(map)
     .bindPopup(tempPopup()).openPopup();
   tempMarker.on('popupclose', () => setTimeout(() => { if (tempMarker && !tempMarker.isPopupOpen()) { tempMarker.remove(); tempMarker = null; } }, 300));
   try {
@@ -427,7 +434,7 @@ function dayOptions(selected) {
     `<option value="__new">➕ Nouveau jour</option>`;
 }
 function editPlace(p) {
-  openModal(`<h2>✏️ ${esc(p.name)}</h2>
+  openModal(`<h2>${esc(p.name)}</h2>
     <label>Nom<input type="text" name="name" value="${esc(p.name)}" required></label>
     <label>Jour de visite<select name="dayId">${dayOptions(p.dayId)}</select></label>
     <label>Durée de la visite (minutes)<input type="number" name="duration" min="0" step="5" value="${p.duration ?? 60}"></label>
@@ -459,7 +466,7 @@ function editPlace(p) {
   });
 }
 function editDay(d) {
-  openModal(`<h2>🗓️ ${esc(dayTitle(d))}</h2>
+  openModal(`<h2>${esc(dayTitle(d))}</h2>
     <label>Date<input type="date" name="date" value="${esc(d.date)}"></label>
     <label>Nom du jour (ex. « Rome centre »)<input type="text" name="label" value="${esc(d.label)}"></label>
     <label>Heure de départ<input type="time" name="start" value="${esc(d.start || '09:00')}"></label>
@@ -488,7 +495,7 @@ function openTrips() {
       <button class="icon-btn" value="rename:${t.id}" aria-label="Renommer">✏️</button>
       <button class="icon-btn" value="del:${t.id}" aria-label="Supprimer">🗑️</button>
     </div>`).join('');
-  openModal(`<h2>🧳 Mes voyages</h2>${list}
+  openModal(`<h2>Mes voyages</h2>${list}
     <label>Nouveau voyage<input type="text" name="newName" placeholder="ex. Japon 2027"></label>
     <div class="modal-actions"><button class="btn light" value="cancel" formnovalidate>Fermer</button><button class="btn" value="create">➕ Créer</button></div>`,
   (v, fd) => {
@@ -610,15 +617,15 @@ function bindRows(root) {
 function renderPlaces() {
   const el = $('#tab-places'); const t = trip();
   if (!t.places.length) {
-    el.innerHTML = `<div class="empty-state">🌍 Aucun lieu pour l'instant.<br>
-      <b>Cherchez une adresse</b> dans la barre en haut,<br>ou <b>appuyez longuement sur la carte</b> pour ajouter un point.</div>`;
+    el.innerHTML = `<div class="empty-state"><span class="hand">Où part-on ?</span>
+      Cherchez un lieu ou une adresse dans la barre en haut,<br>ou appuyez longuement sur la carte pour y poser un point.</div>`;
     return;
   }
   const byCountry = {};
   t.places.forEach((p) => { const k = p.country || 'Autre'; (byCountry[k] ||= { cc: p.cc, list: [] }).list.push(p); });
   const countries = Object.keys(byCountry).sort((a, b) => a.localeCompare(b, 'fr'));
   const visited = t.places.filter((p) => p.done).length;
-  el.innerHTML = `<div class="muted">${countries.length} pays · ${t.places.length} lieux · ${visited} visités</div>
+  el.innerHTML = `<div class="summary">${countries.length} pays, ${t.places.length} lieux${visited ? ', ' + visited + ' déjà visités' : ''}</div>
     <div class="chips">${countries.map((c) => `<button class="chip" data-country="${esc(c)}">${flag(byCountry[c].cc)} ${esc(c)}</button>`).join('')}</div>` +
     countries.map((c) => `<div class="country-head">${flag(byCountry[c].cc)} ${esc(c)} <span class="count">(${byCountry[c].list.length})</span></div>` +
       byCountry[c].list.map((p) => placeRow(p)).join('')).join('');
@@ -637,7 +644,7 @@ function renderPlan() {
   el.innerHTML = modeChips(renderPlan) +
     t.days.map((d) => {
       const list = placesOfDay(d.id);
-      return `<div class="day" data-day="${d.id}">
+      return `<div class="day" data-day="${d.id}" style="--day:${dayColor(d.id)}">
         <div class="day-head"><span class="swatch" style="background:${dayColor(d.id)}"></span>
           <div class="title">${esc(dayTitle(d))}<small>${d.date ? esc(fmtDate(d.date)) + ' · ' : ''}départ ${esc(d.start || '09:00')}</small></div>
           <button class="icon-btn" data-show="${d.id}" aria-label="Voir sur la carte">🗺️</button>
@@ -645,7 +652,7 @@ function renderPlan() {
           <button class="icon-btn" data-editday="${d.id}" aria-label="Modifier le jour">✏️</button>
         </div>
         <div class="day-body">${list.length ? list.map((p, i) => (i ? `<div class="leg" data-leg="${d.id}:${i - 1}">⏳ calcul…</div>` : '') +
-          placeRow(p, `<span class="muted" data-arr="${p.id}"></span><div class="order-btns">
+          placeRow(p, `<span class="arr" data-arr="${p.id}"></span><div class="order-btns">
             <button class="icon-btn" data-up="${p.id}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>▲</button>
             <button class="icon-btn" data-down="${p.id}" aria-label="Descendre" ${i === list.length - 1 ? 'disabled' : ''}>▼</button></div>`)).join('')
           : '<div class="muted" style="padding:8px 0">Aucun lieu. Ajoutez-en depuis « Non planifiés » ci-dessous ou via ✏️ sur un lieu.</div>'}
@@ -684,7 +691,7 @@ function renderPlan() {
     const setArrivals = (legs) => {
       let tmin = parseHHMM(d.start);
       list.forEach((p, i) => {
-        const a = $(`[data-arr="${p.id}"]`, el); if (a) a.textContent = '🕘 ' + hhmm(tmin);
+        const a = $(`[data-arr="${p.id}"]`, el); if (a) a.textContent = hhmm(tmin);
         tmin += (p.duration || 0) + (legs[i] ? legs[i].dur / 60 : 0);
       });
       return tmin;
@@ -721,7 +728,7 @@ function editLeg(a, b, l) {
   const key = overrideKey(state.mode, a, b);
   const cur = t.legOverrides[key];
   const gm = `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=${MODES[state.mode].transit || l.icon === '🚆' ? 'transit' : state.mode === 'foot' ? 'walking' : state.mode === 'bike' ? 'bicycling' : 'driving'}`;
-  openModal(`<h2>⏱️ Durée réelle</h2>
+  openModal(`<h2>Durée réelle du trajet</h2>
     <p class="muted" style="margin:0">${esc(a.name)} → ${esc(b.name)}<br>${MODES[state.mode].label} · calculé : ${l.approx && !l.manual ? '≈ ' : ''}${fmtDur(l.dur)}</p>
     <label>Durée en minutes (ex. horaire du train réservé)<input type="number" name="min" min="0" step="1" value="${cur ?? ''}" placeholder="${Math.round(l.dur / 60)}"></label>
     <p class="muted" style="margin:0">Pour vérifier : <a href="${gm}" target="_blank" rel="noopener">Google Maps</a> (hors Chine) ou l'appli de la compagnie (JR, 12306, Trip.com…).</p>
@@ -764,7 +771,7 @@ function renderTimes() {
       <div>${l.icon ? l.icon + ' ' : ''}${MODES[state.mode].label} · ${fmtDist(l.dist)}${legNote(l)}</div><div class="muted">${esc(a.name)} → ${esc(b.name)}</div>
       <div class="popup-actions"><button class="btn small ghost" id="abEdit">✏️ Saisir la durée réelle</button></div></div>`;
     $('#abEdit', box).addEventListener('click', () => editLeg(a, b, l));
-    drawRoute([a, b], r.geom, '#c4007a', !r.geom);
+    drawRoute([a, b], r.geom, '#c45a8c', !r.geom);
   };
   const doFrom = async () => {
     selectedFrom = sf.value || null; renderMarkers();
@@ -790,20 +797,20 @@ const isStandalone = () => matchMedia('(display-mode: standalone)').matches || n
 function renderMore() {
   const el = $('#tab-more');
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  el.innerHTML = (isStandalone() ? '' : `<div class="install-card"><b>📲 Installer l'application</b><br>
+  el.innerHTML = (isStandalone() ? '' : `<div class="install-card"><b>Installer l'application</b><br>
       ${deferredInstall ? '<button class="btn small" id="installBtn" style="margin-top:8px">Installer sur ce téléphone</button>'
         : ios ? 'Dans Safari : bouton <b>Partager</b> ⬆️ puis <b>« Sur l\'écran d\'accueil »</b>.'
           : 'Dans Chrome : menu <b>⋮</b> puis <b>« Installer l\'application »</b> ou « Ajouter à l\'écran d\'accueil ».'}</div>`) + `
-    <h3>🧳 Voyages</h3>
+    <h3>Mes voyages</h3>
     <button class="btn ghost" id="tripsBtn">Gérer mes voyages (${state.trips.length})</button>
-    <h3>💾 Sauvegarde</h3>
+    <h3>Sauvegarde</h3>
     <p class="muted">Les données restent <b>uniquement sur ce téléphone</b>. Exportez régulièrement une sauvegarde (fichier) pour ne rien perdre ou pour l'envoyer sur un autre appareil.</p>
     <div class="row wrap">
       <button class="btn" id="exportBtn">⬇️ Exporter</button>
       <button class="btn light" id="importBtn">⬆️ Importer</button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
-    <h3>ℹ️ À propos</h3>
+    <h3>À propos</h3>
     <p class="muted">Astuce : <b>appui long sur la carte</b> pour ajouter un point. Les ✨ d'un jour réordonnent les visites au plus court.<br><br>
     Gratuit, sans compte. Carte © contributeurs OpenStreetMap · recherche Nominatim · itinéraires OSRM (routing.openstreetmap.de) · horaires de train <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a>.<br><br>
     🇨🇳 Avant un voyage en Chine : ouvrez l'appli et parcourez la carte autour de vos lieux <b>avant de partir</b>, elle garde la carte en mémoire pour l'utiliser hors ligne.</p>`;
