@@ -31,6 +31,7 @@ const PhotoDB = (() => {
     get: (id) => tx('readonly', (s) => s.get(id)),
     byPlace: (placeId) => tx('readonly', (s) => s.index('placeId').getAll(placeId)).then((l) => (l || []).sort((a, b) => a.at - b.at)),
     count: () => tx('readonly', (s) => s.count()),
+    all: () => tx('readonly', (s) => s.getAll()).then((l) => l || []),
   };
 })();
 
@@ -90,9 +91,11 @@ window.mvJournalBox = async function (p, el) {
       toast(files.length > 1 ? 'Ajout de ' + files.length + ' photos…' : 'Ajout de la photo…', 1500);
       try {
         for (const f of files) {
-          const [big, thumb] = await Promise.all([shrinkImage(f, 1600, 0.82), shrinkImage(f, 360, 0.75)]);
-          await PhotoDB.add({ id: uid(), placeId: p.id, tripId: trip().id, at: Date.now(), name: f.name, big, thumb });
+          // bonne qualité pour l'écran et la sauvegarde Drive ; l'original reste dans la galerie
+          const [big, thumb] = await Promise.all([shrinkImage(f, 2048, 0.86), shrinkImage(f, 360, 0.75)]);
+          await PhotoDB.add({ id: uid(), placeId: p.id, tripId: trip().id, at: Date.now(), name: f.name, big, thumb, pending: true });
         }
+        window.mvDrive?.kick();
         if (!p.done) { setVisited(p, true); save(); renderAll(); }
       } catch (err) { toast('La photo n\'a pas pu être enregistrée sur ce téléphone'); }
       draw();
@@ -116,7 +119,7 @@ async function viewPhoto(id, after) {
   del.onclick = async () => {
     // deux appuis : la fiche du lieu est déjà une fenêtre, on confirme sur place
     if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Vraiment supprimer ?'; return; }
-    dlg.close(); await PhotoDB.del(id); after?.(); if (currentTab === 'carnet') renderCarnet();
+    dlg.close(); await PhotoDB.del(id); window.mvDrive?.removed(rec); after?.(); if (currentTab === 'carnet') renderCarnet();
     toast('Photo supprimée du carnet. L\'original reste dans la galerie du téléphone.');
   };
   dlg.showModal();
@@ -266,7 +269,8 @@ async function renderCarnet() {
         Ouvrez la fiche d'un lieu et cochez « visité », puis ajoutez vos photos et quelques mots.</div>`}
     ${shareSection(t)}
     ${groupSection(t)}
-    <p class="muted note">Vos photos restent sur cet appareil, en taille réduite. Elles ne passent ni par la synchro ni par la sauvegarde. Les originaux restent dans la galerie du téléphone.</p>`;
+    ${window.mvDrive?.section() || ''}
+    ${window.mvDrive?.ready() ? '' : '<p class="muted note">Vos photos restent sur cet appareil, en taille réduite. Elles ne passent ni par la synchro ni par la sauvegarde. Les originaux restent dans la galerie du téléphone.</p>'}`;
   $('#worldBtn', el).addEventListener('click', openWorldMap);
   $$('[data-jp]', el).forEach((x) => x.addEventListener('click', (e) => {
     if (e.target.closest('[data-ph]')) return;
@@ -282,6 +286,7 @@ async function renderCarnet() {
   }
   bindShare(el, t);
   bindGroup(el, t);
+  window.mvDrive?.bind(el);
 }
 (window.mvTabs ||= {}).carnet = renderCarnet;
 
