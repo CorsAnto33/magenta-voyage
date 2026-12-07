@@ -97,6 +97,7 @@ function save() {
   if (t) t.updatedAt = Date.now();   // sert à la synchro : la version la plus récente d'un voyage gagne
   store();
   scheduleSync();
+  document.dispatchEvent(new CustomEvent('mv:save'));  // modules annexes (carnet, partage…)
 }
 const trip = () => state.trips.find((t) => t.id === state.currentTripId) || state.trips[0];
 const placeById = (id) => trip().places.find((p) => p.id === id);
@@ -601,6 +602,7 @@ function showPlace(p) {
     <p class="muted" style="margin:calc(-1 * var(--space-2)) 0 0">${esc(facts.join(' – '))}</p>
     <div class="place-info" id="placeInfo"></div>
     <div class="photos" id="placePhotos"></div>
+    <div id="placeJournal"></div>
     ${p.note ? `<div class="place-note">${esc(p.note)}</div>` : ''}
     <p class="muted" style="margin:0">${esc(p.address)}</p>
     <div class="modal-actions">
@@ -615,6 +617,7 @@ function showPlace(p) {
     if (v === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
   });
   fillPhotos($('#placePhotos'), p);
+  window.mvJournalBox?.(p, $('#placeJournal'));
   window.MVInfo?.fillPlace($('#placeInfo'), p);
 }
 
@@ -644,6 +647,7 @@ function editPlace(p) {
     p.name = fd.name.trim() || p.name;
     p.duration = Math.max(0, parseInt(fd.duration, 10) || 0);
     p.note = fd.note || '';
+    if (!!fd.done !== !!p.done) p.visitedAt = fd.done ? new Date().toISOString().slice(0, 10) : null;
     p.done = !!fd.done;
     let dayId = fd.dayId || null;
     if (dayId === '__new') dayId = addDay().id;
@@ -794,7 +798,8 @@ function renderAll() {
   renderMarkers(); renderTab();
 }
 function renderTab() {
-  ({ places: renderPlaces, plan: renderPlan, times: renderTimes, more: renderMore })[currentTab]();
+  // les onglets ajoutés par d'autres fichiers (ex. carnet.js) s'inscrivent dans window.mvTabs
+  (({ places: renderPlaces, plan: renderPlan, times: renderTimes, more: renderMore })[currentTab] || window.mvTabs?.[currentTab])?.();
 }
 function modeChips(onChange) {
   const html = `<div class="modes"><span class="modes-label">Se déplacer</span>${Object.entries(MODES).map(([k, m]) =>
@@ -1177,8 +1182,10 @@ function mergeStates(local, remote) {
   const trips = Object.values(byId).filter((t) => !(deleted[t.id] && deleted[t.id] >= (t.updatedAt || 0)));
   // un voyage vide jamais utilisé (le « Mon voyage » de départ) disparaît s'il y en a d'autres
   const used = trips.filter((t) => t.places.length || t.days.length);
-  if (used.length) return { trips: used, deleted };
-  return { trips, deleted };
+  // pays coloriés à la main sur la carte du carnet : le choix le plus récent gagne, pays par pays
+  const countries = { ...(remote.countries || {}) };
+  for (const [k, v] of Object.entries(local.countries || {})) if (!countries[k] || (v.at || 0) > (countries[k].at || 0)) countries[k] = v;
+  return { trips: used.length ? used : trips, deleted, countries };
 }
 async function syncNow(manual = false) {
   if (!state.syncCode || !syncReady() || syncing) return;
@@ -1194,16 +1201,18 @@ async function syncNow(manual = false) {
     const before = JSON.stringify(state.trips);
     state.trips = merged.trips.length ? merged.trips : state.trips;
     state.deleted = merged.deleted;
+    state.countries = merged.countries;
     if (!state.trips.find((t) => t.id === state.currentTripId)) state.currentTripId = state.trips[0]?.id;
     store();
-    const payload = JSON.stringify({ trips: state.trips, deleted: state.deleted });
-    if (payload !== JSON.stringify({ trips: remote.trips, deleted: remote.deleted || {} })) {
+    const payload = JSON.stringify({ trips: state.trips, deleted: state.deleted, countries: state.countries });
+    if (payload !== JSON.stringify({ trips: remote.trips, deleted: remote.deleted || {}, countries: remote.countries || {} })) {
       const w = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fields: { data: { stringValue: payload }, updatedAt: { integerValue: String(Date.now()) } } }) });
       if (!w.ok) throw new Error('HTTP ' + w.status);
     }
     syncInfo = { at: Date.now(), error: '' };
     if (JSON.stringify(state.trips) !== before) renderAll();
+    document.dispatchEvent(new CustomEvent('mv:synced'));
     if (manual) toast('Synchronisé');
   } catch (e) {
     syncInfo.error = 'échec (' + e.message + ')';
