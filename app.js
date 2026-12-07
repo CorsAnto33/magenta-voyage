@@ -10,12 +10,12 @@ const COLORS = ['#ee9cc0', '#8fbde3', '#93d0ad', '#f5b88a', '#bda6e6', '#86cbc6'
 const UNPLANNED = '#cfc5cd';
 const OSRM = 'https://routing.openstreetmap.de/';
 const MODES = {
-  auto:  { label: '🧭 Auto', auto: true },
-  car:   { label: '🚗 Voiture', path: 'routed-car/', profile: 'driving', speed: 60 },
-  foot:  { label: '🚶 À pied', path: 'routed-foot/', profile: 'foot', speed: 4.5 },
-  train: { label: '🚆 Train', transit: true },
-  bike:  { label: '🚲 Vélo', path: 'routed-bike/', profile: 'bike', speed: 15 },
-  plane: { label: '✈️ Avion', speed: 750 },
+  auto:  { label: 'Pied + train', how: '', auto: true },
+  train: { label: 'Train', how: 'en train', transit: true },
+  foot:  { label: 'À pied', how: 'à pied', path: 'routed-foot/', profile: 'foot', speed: 4.5 },
+  car:   { label: 'Voiture', how: 'en voiture', path: 'routed-car/', profile: 'driving', speed: 60 },
+  bike:  { label: 'Vélo', how: 'à vélo', path: 'routed-bike/', profile: 'bike', speed: 15 },
+  plane: { label: 'Avion', how: 'en avion', speed: 750 },
 };
 const NOMINATIM = 'https://nominatim.openstreetmap.org/';
 const AUTO_WALK_M = 1500; // en mode Auto : à pied sous 1,5 km, sinon train/transports
@@ -26,7 +26,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const flag = (cc) => cc && cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🏳️';
+const icon = (name) => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const flag = (cc) => cc && cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '';
 function fmtDur(sec) {
   if (sec == null || isNaN(sec)) return '—';
   const m = Math.round(sec / 60);
@@ -50,6 +51,7 @@ function hhmm(totalMin) {
   const m = ((Math.round(totalMin) % 1440) + 1440) % 1440;
   return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 }
+function frHour(totalMin) { const [h, m] = hhmm(totalMin).split(':'); return (+h) + ' h' + (m !== '00' ? ' ' + m : ''); }
 function parseHHMM(s) { const [h, m] = String(s || '09:00').split(':').map(Number); return (h || 0) * 60 + (m || 0); }
 function fmtDate(iso) {
   if (!iso) return '';
@@ -83,7 +85,7 @@ function loadState() {
 let state = loadState();
 function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
-  catch (e) { toast('⚠️ Stockage plein : exportez une sauvegarde.'); }
+  catch (e) { toast('Le téléphone est plein : exportez une sauvegarde.'); }
 }
 const trip = () => state.trips.find((t) => t.id === state.currentTripId) || state.trips[0];
 const placeById = (id) => trip().places.find((p) => p.id === id);
@@ -93,7 +95,7 @@ const dayColor = (id) => { const i = dayIndex(id); return i < 0 ? UNPLANNED : CO
 const placesOfDay = (dayId) => trip().places.filter((p) => p.dayId === dayId).sort((a, b) => a.order - b.order);
 function dayTitle(d) {
   const i = dayIndex(d.id);
-  return 'Jour ' + (i + 1) + (d.label ? ' · ' + d.label : '');
+  return 'Jour ' + (i + 1) + (d.label ? ' – ' + d.label : '');
 }
 function renumber(dayId) { placesOfDay(dayId).forEach((p, i) => (p.order = i)); }
 
@@ -189,8 +191,8 @@ async function legsFor(points, mode, withGeom = false) {
     const legs = [];
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i];
-      if (MODES[mode].auto && haversine(a, b) < AUTO_WALK_M) legs.push({ ...(await routeOne(a, b, 'foot')), icon: '🚶' });
-      else legs.push({ ...(await routeTransit(a, b)), icon: '🚆' });
+      if (MODES[mode].auto && haversine(a, b) < AUTO_WALK_M) legs.push({ ...(await routeOne(a, b, 'foot')), how: 'à pied' });
+      else legs.push({ ...(await routeTransit(a, b)), how: 'en train' });
     }
     r = { legs, geom: null };
   } else r = await routeMulti(points, mode, withGeom);
@@ -285,18 +287,18 @@ function pinIcon(color, label, selected, done) {
 }
 function popupHtml(p) {
   const d = p.dayId && dayById(p.dayId);
-  return `<b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Non planifié')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
+  return `<b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Pas encore placé')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
     (p.note ? `<div style="margin-top:4px">${esc(p.note)}</div>` : '') +
     `<div class="popup-actions">
-      <button class="btn small" data-act="edit" data-id="${p.id}">✏️ Modifier</button>
-      <button class="btn small ghost" data-act="from" data-id="${p.id}">⏱️ Trajets</button>
-      <a class="btn small light" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.openstreetmap.org/directions?to=${p.lat},${p.lon}">🧭 Y aller</a>
+      <button class="btn small" data-act="edit" data-id="${p.id}">Modifier</button>
+      <button class="btn small light" data-act="from" data-id="${p.id}">Temps depuis ici</button>
+      <a class="text-link" target="_blank" rel="noopener" href="https://www.openstreetmap.org/directions?to=${p.lat},${p.lon}">Itinéraire</a>
     </div>`;
 }
 function renderMarkers() {
   markersLayer.clearLayers(); markerById = {};
   for (const p of trip().places) {
-    const label = p.dayId ? String(placesOfDay(p.dayId).indexOf(p) + 1) : '•';
+    const label = p.dayId ? String(placesOfDay(p.dayId).indexOf(p) + 1) : '';
     const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId), label, p.id === selectedFrom, p.done), title: p.name });
     m.bindPopup(() => popupHtml(p));
     m.addTo(markersLayer); markerById[p.id] = m;
@@ -352,7 +354,7 @@ map.on('contextmenu', async (e) => {
 });
 function tempPopup() {
   return `<b>${esc(tempPlace.name)}</b><br><span class="muted">${esc(tempPlace.address || 'Recherche de l\'adresse…')}</span>
-    <div class="popup-actions"><button class="btn small" data-act="add-temp" data-id="__temp">➕ Ajouter ce lieu</button></div>`;
+    <div class="popup-actions"><button class="btn small" data-act="add-temp" data-id="__temp">Ajouter ce lieu</button></div>`;
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act="add-temp"]'); if (!b) return;
@@ -373,7 +375,7 @@ function addPlace(data, dayId = null) {
   const p = { id: uid(), name: data.name, address: data.address, lat: data.lat, lon: data.lon, country: data.country, cc: data.cc, city: data.city,
     dayId, order: dayId ? placesOfDay(dayId).length : 0, duration: 60, note: '', done: false };
   t.places.push(p); save(); renderAll();
-  toast('📍 « ' + p.name + ' » ajouté' + (dayId ? ' au ' + dayTitle(dayById(dayId)) : ''));
+  toast(p.name + ' ajouté' + (dayId ? ' au ' + dayTitle(dayById(dayId)) : ''));
   return p;
 }
 function movePlaceToDay(p, dayId) {
@@ -398,7 +400,7 @@ function optimizeDay(dayId) {
     res.push(rest.splice(bi, 1)[0]);
   }
   res.forEach((p, i) => (p.order = i)); save(); renderAll();
-  toast('✨ Ordre optimisé (au plus proche à partir du 1er lieu)');
+  toast('Visites remises dans l\'ordre le plus court, en partant du premier lieu');
 }
 function addDay() {
   const t = trip(); const last = t.days[t.days.length - 1];
@@ -433,7 +435,7 @@ function ask(title, text, okLabel = 'Oui', danger = false) {
 function dayOptions(selected) {
   return `<option value="">— Non planifié —</option>` + trip().days.map((d) =>
     `<option value="${d.id}" ${d.id === selected ? 'selected' : ''}>${esc(dayTitle(d))}${d.date ? ' (' + esc(fmtDate(d.date)) + ')' : ''}</option>`).join('') +
-    `<option value="__new">➕ Nouveau jour</option>`;
+    `<option value="__new">Nouveau jour</option>`;
 }
 function editPlace(p) {
   openModal(`<h2>${esc(p.name)}</h2>
@@ -444,7 +446,7 @@ function editPlace(p) {
     <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="done" ${p.done ? 'checked' : ''}> Déjà visité</label>
     <p class="muted" style="margin:0">${esc(p.address)}</p>
     <div class="modal-actions">
-      <button class="btn danger" value="delete" formnovalidate>🗑️ Supprimer</button>
+      <button class="btn danger" value="delete" formnovalidate>Supprimer</button>
       <span class="grow"></span>
       <button class="btn light" value="cancel" formnovalidate>Annuler</button>
       <button class="btn" value="ok">Enregistrer</button>
@@ -473,7 +475,7 @@ function editDay(d) {
     <label>Nom du jour (ex. « Rome centre »)<input type="text" name="label" value="${esc(d.label)}"></label>
     <label>Heure de départ<input type="time" name="start" value="${esc(d.start || '09:00')}"></label>
     <div class="modal-actions">
-      <button class="btn danger" value="delete">🗑️ Supprimer</button><span class="grow"></span>
+      <button class="btn danger" value="delete">Supprimer ce jour</button><span class="grow"></span>
       <button class="btn light" value="cancel">Annuler</button><button class="btn" value="ok">Enregistrer</button>
     </div>`, (v, fd) => {
     const t = trip();
@@ -494,12 +496,12 @@ function openTrips() {
   const list = state.trips.map((t) => `<div class="trip-item ${t.id === state.currentTripId ? 'current' : ''}">
       <div class="grow"><b>${esc(t.name)}</b><div class="muted">${t.places.length} lieux · ${t.days.length} jours</div></div>
       <button class="btn small ghost" value="open:${t.id}">Ouvrir</button>
-      <button class="icon-btn" value="rename:${t.id}" aria-label="Renommer">✏️</button>
-      <button class="icon-btn" value="del:${t.id}" aria-label="Supprimer">🗑️</button>
+      <button class="icon-btn" value="rename:${t.id}" aria-label="Renommer">${icon('pencil')}</button>
+      <button class="icon-btn" value="del:${t.id}" aria-label="Supprimer">${icon('trash')}</button>
     </div>`).join('');
   openModal(`<h2>Mes voyages</h2>${list}
     <label>Nouveau voyage<input type="text" name="newName" placeholder="ex. Japon 2027"></label>
-    <div class="modal-actions"><button class="btn light" value="cancel" formnovalidate>Fermer</button><button class="btn" value="create">➕ Créer</button></div>`,
+    <div class="modal-actions"><button class="btn light" value="cancel" formnovalidate>Fermer</button><button class="btn" value="create">Créer le voyage</button></div>`,
   (v, fd) => {
     const [act, id] = v.split(':');
     if (act === 'create') {
@@ -595,20 +597,20 @@ function renderTab() {
   ({ places: renderPlaces, plan: renderPlan, times: renderTimes, more: renderMore })[currentTab]();
 }
 function modeChips(onChange) {
-  const html = `<div class="chips">${Object.entries(MODES).map(([k, m]) =>
-    `<button class="chip ${state.mode === k ? 'active' : ''}" data-mode="${k}">${m.label}</button>`).join('')}</div>`;
+  const html = `<div class="modes"><span class="modes-label">Se déplacer</span>${Object.entries(MODES).map(([k, m]) =>
+    `<button class="mode ${state.mode === k ? 'active' : ''}" data-mode="${k}" aria-pressed="${state.mode === k}">${m.label}</button>`).join('')}</div>`;
   setTimeout(() => $$('[data-mode]').forEach((b) => b.addEventListener('click', () => { state.mode = b.dataset.mode; save(); onChange(); })), 0);
   return html;
 }
 function placeRow(p, extraRight = '') {
-  const label = p.dayId ? placesOfDay(p.dayId).indexOf(p) + 1 : '•';
+  const label = p.dayId ? placesOfDay(p.dayId).indexOf(p) + 1 : '';
   const d = p.dayId && dayById(p.dayId);
   return `<div class="place ${p.done ? 'done' : ''}" data-pid="${p.id}">
-    <div class="dot" style="background:${dayColor(p.dayId)}">${label}</div>
+    <div class="dot${p.dayId ? '' : ' none'}" style="${p.dayId ? 'background:' + dayColor(p.dayId) : ''}">${label}</div>
     <div class="info" data-focus="${p.id}"><div class="name">${esc(p.name)}</div>
-      <div class="sub">${esc(d ? dayTitle(d) : 'Non planifié')}${p.city ? ' · ' + esc(p.city) : ''}</div></div>
+      <div class="sub">${esc([d ? dayTitle(d) : 'pas encore placé', p.city].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', '))}</div></div>
     ${extraRight}
-    <button class="icon-btn" data-edit="${p.id}" aria-label="Modifier">✏️</button>
+    <button class="icon-btn" data-edit="${p.id}" aria-label="Modifier">${icon('pencil')}</button>
   </div>`;
 }
 function bindRows(root) {
@@ -628,8 +630,7 @@ function renderPlaces() {
   const countries = Object.keys(byCountry).sort((a, b) => a.localeCompare(b, 'fr'));
   const visited = t.places.filter((p) => p.done).length;
   el.innerHTML = `<div class="summary">${countries.length} pays, ${t.places.length} lieux${visited ? ', ' + visited + ' déjà visités' : ''}</div>
-    <div class="chips">${countries.map((c) => `<button class="chip" data-country="${esc(c)}">${flag(byCountry[c].cc)} ${esc(c)}</button>`).join('')}</div>` +
-    countries.map((c) => `<div class="country-head">${flag(byCountry[c].cc)} ${esc(c)} <span class="count">(${byCountry[c].list.length})</span></div>` +
+` + countries.map((c) => `<button class="country-head" data-country="${esc(c)}" title="Voir ce pays sur la carte">${flag(byCountry[c].cc)} ${esc(c)} <span class="count">${byCountry[c].list.length} ${byCountry[c].list.length > 1 ? 'lieux' : 'lieu'}</span></button>` +
       byCountry[c].list.map((p) => placeRow(p)).join('')).join('');
   bindRows(el);
   $$('[data-country]', el).forEach((b) => b.addEventListener('click', () => {
@@ -648,26 +649,26 @@ function renderPlan() {
       const list = placesOfDay(d.id);
       return `<div class="day" data-day="${d.id}" style="--day:${dayColor(d.id)}">
         <div class="day-head"><span class="swatch" style="background:${dayColor(d.id)}"></span>
-          <div class="title">${esc(dayTitle(d))}<small>${d.date ? esc(fmtDate(d.date)) + ' · ' : ''}départ ${esc(d.start || '09:00')}</small></div>
-          <button class="icon-btn" data-show="${d.id}" aria-label="Voir sur la carte">🗺️</button>
-          <button class="icon-btn" data-optim="${d.id}" aria-label="Optimiser l'ordre" title="Optimiser l'ordre">✨</button>
-          <button class="icon-btn" data-editday="${d.id}" aria-label="Modifier le jour">✏️</button>
+          <div class="title">${esc(dayTitle(d))}<small>${d.date ? esc(fmtDate(d.date)) + ', ' : ''}départ à ${esc(frHour(parseHHMM(d.start)))}</small></div>
+          <button class="icon-btn" data-show="${d.id}" aria-label="Voir la journée sur la carte" title="Voir sur la carte">${icon('map')}</button>
+          <button class="icon-btn" data-optim="${d.id}" aria-label="Ordre le plus court" title="Ordre le plus court">${icon('route')}</button>
+          <button class="icon-btn" data-editday="${d.id}" aria-label="Modifier le jour" title="Modifier le jour">${icon('pencil')}</button>
         </div>
         <div class="day-body">${list.length ? list.map((p, i) => (i ? `<div class="leg" data-leg="${d.id}:${i - 1}">⏳ calcul…</div>` : '') +
           placeRow(p, `<span class="arr" data-arr="${p.id}"></span><div class="order-btns">
-            <button class="icon-btn" data-up="${p.id}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>▲</button>
-            <button class="icon-btn" data-down="${p.id}" aria-label="Descendre" ${i === list.length - 1 ? 'disabled' : ''}>▼</button></div>`)).join('')
-          : '<div class="muted" style="padding:8px 0">Aucun lieu. Ajoutez-en depuis « Non planifiés » ci-dessous ou via ✏️ sur un lieu.</div>'}
+            <button class="icon-btn" data-up="${p.id}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
+            <button class="icon-btn" data-down="${p.id}" aria-label="Descendre" ${i === list.length - 1 ? 'disabled' : ''}>${icon('down')}</button></div>`)).join('')
+          : '<div class="muted" style="padding:6px 0">Rien de prévu ce jour-là. Choisissez un lieu dans « À placer » plus bas.</div>'}
           <div class="day-total" data-total="${d.id}"></div>
         </div></div>`;
     }).join('') +
-    `<button class="btn ghost" id="addDayBtn" style="width:100%">➕ Ajouter un jour</button>
-    <h3>Non planifiés (${unplanned.length})</h3>` +
+    `<button class="add-link" id="addDayBtn">+ ajouter un jour</button>
+    <h3>À placer${unplanned.length ? ' (' + unplanned.length + ')' : ''}</h3>` +
     (unplanned.length ? unplanned.map((p) => `<div class="place" data-pid="${p.id}">
-        <div class="dot" style="background:${UNPLANNED}">•</div>
+        <div class="dot none"></div>
         <div class="info" data-focus="${p.id}"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.city || p.country)}</div></div>
-        <select data-assign="${p.id}" aria-label="Choisir le jour"><option value="">→ Jour…</option>${trip().days.map((d) => `<option value="${d.id}">${esc(dayTitle(d))}</option>`).join('')}<option value="__new">➕ Nouveau jour</option></select>
-      </div>`).join('') : '<div class="muted">Tous les lieux sont planifiés 🎉</div>');
+        <select class="assign" data-assign="${p.id}" aria-label="Choisir le jour"><option value="">placer au…</option>${trip().days.map((d) => `<option value="${d.id}">${esc(dayTitle(d))}</option>`).join('')}<option value="__new">nouveau jour</option></select>
+      </div>`).join('') : '<div class="muted">Tous les lieux ont leur jour.</div>');
   bindRows(el);
   $('#addDayBtn').addEventListener('click', () => { addDay(); toast('Jour ajouté'); });
   $$('[data-editday]', el).forEach((b) => b.addEventListener('click', () => editDay(dayById(b.dataset.editday))));
@@ -693,14 +694,14 @@ function renderPlan() {
     const setArrivals = (legs) => {
       let tmin = parseHHMM(d.start);
       list.forEach((p, i) => {
-        const a = $(`[data-arr="${p.id}"]`, el); if (a) a.textContent = hhmm(tmin);
+        const a = $(`[data-arr="${p.id}"]`, el); if (a) a.textContent = frHour(tmin);
         tmin += (p.duration || 0) + (legs[i] ? legs[i].dur / 60 : 0);
       });
       return tmin;
     };
     if (list.length < 2) {
       const end = setArrivals([]);
-      if (totalEl) totalEl.innerHTML = list.length ? `Visites : <b>${fmtDur(visit)}</b> · fin vers <b>${hhmm(end)}</b>` : '';
+      if (totalEl) totalEl.innerHTML = list.length ? `<b>${fmtDur(visit)}</b> de visite. Fin vers <b>${frHour(end)}</b>.` : '';
       return;
     }
     const r = await legsFor(list, state.mode, false);
@@ -710,28 +711,28 @@ function renderPlan() {
       travel += l.dur; dist += l.dist || 0; approx ||= !!l.approx;
       const legEl = $(`[data-leg="${d.id}:${i}"]`, el);
       if (legEl) {
-        legEl.innerHTML = `${l.icon || MODES[state.mode].label.split(' ')[0]} ${l.approx ? '≈ ' : ''}${fmtDur(l.dur)} · ${fmtDist(l.dist)}${legNote(l)} <button class="leg-edit" aria-label="Saisir la durée réelle">✏️</button>`;
+        legEl.innerHTML = `<span>${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b> ${l.how || MODES[state.mode].how}, ${fmtDist(l.dist)}${legNote(l)}</span><button class="leg-edit" aria-label="Corriger la durée">${icon('pencil')}</button>`;
         legEl.querySelector('button').addEventListener('click', () => editLeg(list[i], list[i + 1], l));
       }
     });
     const end = setArrivals(r.legs);
-    if (totalEl) totalEl.innerHTML = `Trajets : <b>${approx ? '≈ ' : ''}${fmtDur(travel)}</b> (${fmtDist(dist)}) · Visites : <b>${fmtDur(visit)}</b><br>Total : <b>${fmtDur(travel + visit)}</b> · fin vers <b>${hhmm(end)}</b>`;
+    if (totalEl) totalEl.innerHTML = `${approx ? 'Environ ' : ''}<b>${fmtDur(travel)}</b> de trajet et <b>${fmtDur(visit)}</b> de visites. Fin de journée vers <b>${frHour(end)}</b>.`;
   });
 }
 
 function legNote(l) {
-  if (l.manual) return ' · ✍️ saisi';
-  if (l.approx) return ' (estimation)';
-  if (l.via != null) return ' · ' + (l.transfers ? l.transfers + ' corresp.' : 'direct');
+  if (l.manual) return ', durée corrigée';
+  if (l.approx) return ', estimé';
+  if (l.via != null) return l.transfers ? ', ' + l.transfers + (l.transfers > 1 ? ' changements' : ' changement') : ', direct';
   return '';
 }
 function editLeg(a, b, l) {
   const t = trip(); t.legOverrides ||= {};
   const key = overrideKey(state.mode, a, b);
   const cur = t.legOverrides[key];
-  const gm = `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=${MODES[state.mode].transit || l.icon === '🚆' ? 'transit' : state.mode === 'foot' ? 'walking' : state.mode === 'bike' ? 'bicycling' : 'driving'}`;
+  const gm = `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=${MODES[state.mode].transit || l.how === 'en train' ? 'transit' : state.mode === 'foot' ? 'walking' : state.mode === 'bike' ? 'bicycling' : 'driving'}`;
   openModal(`<h2>Durée réelle du trajet</h2>
-    <p class="muted" style="margin:0">${esc(a.name)} → ${esc(b.name)}<br>${MODES[state.mode].label} · calculé : ${l.approx && !l.manual ? '≈ ' : ''}${fmtDur(l.dur)}</p>
+    <p class="muted" style="margin:0">${esc(a.name)} → ${esc(b.name)}<br>Calculé : ${l.approx && !l.manual ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how}</p>
     <label>Durée en minutes (ex. horaire du train réservé)<input type="number" name="min" min="0" step="1" value="${cur ?? ''}" placeholder="${Math.round(l.dur / 60)}"></label>
     <p class="muted" style="margin:0">Pour vérifier : <a href="${gm}" target="_blank" rel="noopener">Google Maps</a> (hors Chine) ou l'appli de la compagnie (JR, 12306, Trip.com…).</p>
     <div class="modal-actions">${cur != null ? '<button class="btn danger" value="reset" formnovalidate>Revenir au calcul</button>' : ''}<span class="grow"></span>
@@ -754,12 +755,12 @@ function renderTimes() {
   el.innerHTML = modeChips(renderTimes) + `
     <h3>D'un lieu à un autre</h3>
     <div class="row">${placeSelect('a', selA)}</div>
-    <div class="row" style="margin:6px 0"><button class="icon-btn" id="swapBtn" aria-label="Inverser">⇅</button>${placeSelect('b', selB)}</div>
+    <div class="row" style="margin:6px 0"><button class="icon-btn" id="swapBtn" aria-label="Inverser départ et arrivée">${icon('swap')}</button>${placeSelect('b', selB)}</div>
     <div id="abResult"></div>
     <h3>Depuis un lieu vers tous les autres</h3>
     <div class="row">${placeSelect('from', selectedFrom)}</div>
     <div id="fromList" class="from-list"></div>
-    <p class="muted">≈ = estimation (pas d'horaire trouvé, ou hors ligne). Auto : à pied sous 1,5 km, train au-delà. Train : horaires Transitous quand ils existent, sinon estimation selon la distance (grande vitesse au-delà de 150 km). Avion : vol direct + 2 h d'aéroport. ✏️ permet de saisir la durée réelle.</p>`;
+    <p class="muted note">« Pied + train » marche sous 1,5 km et prend le train au-delà. Les horaires de train viennent de Transitous quand ils existent. Sinon, comme en Chine, la durée est estimée d'après la distance. L'avion compte 2 h d'aéroport en plus du vol. Le crayon permet de mettre la durée exacte de votre billet.</p>`;
   const [sa, sb, sf] = ['a', 'b', 'from'].map((n) => $(`select[name="${n}"]`, el));
   const doAB = async () => {
     selA = sa.value || null; selB = sb.value || null;
@@ -770,8 +771,8 @@ function renderTimes() {
     if (token !== timesToken) return;
     const l = r.legs[0];
     box.innerHTML = `<div class="result-card"><div class="big">${l.approx ? '≈ ' : ''}${fmtDur(l.dur)}</div>
-      <div>${l.icon ? l.icon + ' ' : ''}${MODES[state.mode].label} · ${fmtDist(l.dist)}${legNote(l)}</div><div class="muted">${esc(a.name)} → ${esc(b.name)}</div>
-      <div class="popup-actions"><button class="btn small ghost" id="abEdit">✏️ Saisir la durée réelle</button></div></div>`;
+      <div>${l.how || MODES[state.mode].how}, ${fmtDist(l.dist)}${legNote(l)}</div><div class="muted">${esc(a.name)} → ${esc(b.name)}</div>
+      <div class="popup-actions"><button class="text-link" id="abEdit">Corriger la durée</button></div></div>`;
     $('#abEdit', box).addEventListener('click', () => editLeg(a, b, l));
     drawRoute([a, b], r.geom, '#c45a8c', !r.geom);
   };
@@ -801,19 +802,19 @@ function renderMore() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   el.innerHTML = (isStandalone() ? '' : `<div class="install-card"><b>Installer l'application</b><br>
       ${deferredInstall ? '<button class="btn small" id="installBtn" style="margin-top:8px">Installer sur ce téléphone</button>'
-        : ios ? 'Dans Safari : bouton <b>Partager</b> ⬆️ puis <b>« Sur l\'écran d\'accueil »</b>.'
+        : ios ? 'Dans Safari, touchez <b>Partager</b>, puis <b>Sur l\'écran d\'accueil</b>.'
           : 'Dans Chrome : menu <b>⋮</b> puis <b>« Installer l\'application »</b> ou « Ajouter à l\'écran d\'accueil ».'}</div>`) + `
     <h3>Mes voyages</h3>
     <button class="btn ghost" id="tripsBtn">Gérer mes voyages (${state.trips.length})</button>
     <h3>Sauvegarde</h3>
     <p class="muted">Les données restent <b>uniquement sur ce téléphone</b>. Exportez régulièrement une sauvegarde (fichier) pour ne rien perdre ou pour l'envoyer sur un autre appareil.</p>
     <div class="row wrap">
-      <button class="btn" id="exportBtn">⬇️ Exporter</button>
-      <button class="btn light" id="importBtn">⬆️ Importer</button>
+      <button class="btn" id="exportBtn">Exporter une sauvegarde</button>
+      <button class="btn light" id="importBtn">Importer</button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
     <h3>À propos</h3>
-    <p class="muted">Astuce : <b>appui long sur la carte</b> pour ajouter un point. Les ✨ d'un jour réordonnent les visites au plus court.<br><br>
+    <p class="muted">Pour poser un point sans adresse, appuyez longuement sur la carte. Le bouton en forme de chemin, sur un jour, remet les visites dans l'ordre le plus court.<br><br>
     Gratuit, sans compte. Carte © contributeurs OpenStreetMap · recherche Nominatim · itinéraires OSRM (routing.openstreetmap.de) · horaires de train <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a>.<br><br>
     🇨🇳 Avant un voyage en Chine : ouvrez l'appli et parcourez la carte autour de vos lieux <b>avant de partir</b>, elle garde la carte en mémoire pour l'utiliser hors ligne.</p>`;
   $('#tripsBtn', el).addEventListener('click', openTrips);
@@ -845,8 +846,8 @@ async function importData(e) {
       const i = state.trips.findIndex((x) => x.id === t.id);
       if (i >= 0) state.trips[i] = t; else state.trips.push(t);
     }
-    state.currentTripId = data.trips[0].id; save(); renderAll(); fitAll(); toast('✅ Import terminé');
-  } catch (err) { toast('❌ Fichier non reconnu'); }
+    state.currentTripId = data.trips[0].id; save(); renderAll(); fitAll(); toast('Sauvegarde importée');
+  } catch (err) { toast('Ce fichier n\'est pas une sauvegarde de l\'app'); }
 }
 
 /* ================= start ================= */
