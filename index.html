@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="info.css">
+  <link rel="stylesheet" href="prep.css">
 </head>
 <body>
   <!-- filtres aquarelle : bords irréguliers des taches, pinceau des itinéraires -->
@@ -72,12 +73,14 @@
       <button role="tab" data-tab="places" class="active">Lieux</button>
       <button role="tab" data-tab="plan">Planning</button>
       <button role="tab" data-tab="times">Trajets</button>
+      <button role="tab" data-tab="prep">Préparer</button>
       <button role="tab" data-tab="more">Plus</button>
     </nav>
     <div class="sheet-body">
       <div class="tab-panel" id="tab-places"></div>
       <div class="tab-panel" id="tab-plan" hidden></div>
       <div class="tab-panel" id="tab-times" hidden></div>
+      <div class="tab-panel" id="tab-prep" hidden></div>
       <div class="tab-panel" id="tab-more" hidden></div>
     </div>
    </div>
@@ -89,5 +92,6 @@
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="app.js"></script>
   <script src="info.js"></script>
+  <script src="prep.js"></script>
 </body>
 </html>
