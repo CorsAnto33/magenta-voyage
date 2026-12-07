@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7d6e3">
+  <meta name="theme-color" content="#f7d6e3"><!-- = --theme dans tokens.css -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,6 +16,7 @@
   <link rel="preload" href="fonts/caveat-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/nunito-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="info.css">
   <link rel="stylesheet" href="prep.css">
@@ -34,7 +35,9 @@
         <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/>
         <feGaussianBlur in="d" stdDeviation="0.8"/>
       </filter>
-      <!-- icônes au trait -->
+      <!-- PICTOS au trait : viewBox 24, sans remplissage, épaisseur et couleur données par .ic (tokens --icon-*).
+           Pour changer un picto : remplacer le dessin de son <symbol>. Pour en ajouter un : nouveau <symbol id="i-nom">,
+           puis icon('nom') dans app.js. Catalogue : design.html -->
       <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4.5 19.5l1-4.2L16 4.8a1.8 1.8 0 0 1 2.6 0l.6.6a1.8 1.8 0 0 1 0 2.6L8.7 18.5z M14.3 6.6l3.1 3.1"/></symbol>
       <symbol id="i-map" viewBox="0 0 24 24"><path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z M9 4.6v13 M15 6.6v13"/></symbol>
       <symbol id="i-route" viewBox="0 0 24 24"><circle cx="5.5" cy="6" r="2"/><circle cx="18.5" cy="18" r="2"/><path d="M7.5 6h8a3 3 0 0 1 0 6h-7a3 3 0 0 0 0 6h8"/></symbol>
