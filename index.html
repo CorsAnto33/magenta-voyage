@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c4007a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Magenta Voyage">
+  <meta name="description" content="Planifier ses voyages : carte, lieux, temps de trajet et planning par jour.">
+  <title>Magenta Voyage</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="tripBtn" class="trip-btn" aria-label="Changer de voyage">
+      <span id="tripName">Mon voyage</span> <span class="caret">▾</span>
+    </button>
+    <form id="searchForm" class="search" role="search">
+      <input id="searchInput" type="search" placeholder="Ajouter un lieu, une adresse…" autocomplete="off" enterkeyhint="search">
+      <button type="submit" aria-label="Rechercher">🔍</button>
+    </form>
+    <div id="searchResults" class="search-results" hidden></div>
+  </header>
+
+  <div id="map" aria-label="Carte"></div>
+  <button id="locateBtn" class="fab fab-locate" aria-label="Ma position" title="Ma position">◎</button>
+  <button id="fitBtn" class="fab fab-fit" aria-label="Voir tous les lieux" title="Voir tous les lieux">⤢</button>
+
+  <section id="sheet" class="sheet" data-state="half">
+    <div class="sheet-handle" id="sheetHandle" aria-label="Agrandir ou réduire"><span></span></div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="places" class="active">📍 Lieux</button>
+      <button role="tab" data-tab="plan">🗓️ Planning</button>
+      <button role="tab" data-tab="times">⏱️ Trajets</button>
+      <button role="tab" data-tab="more">☰ Plus</button>
+    </nav>
+    <div class="sheet-body">
+      <div class="tab-panel" id="tab-places"></div>
+      <div class="tab-panel" id="tab-plan" hidden></div>
+      <div class="tab-panel" id="tab-times" hidden></div>
+      <div class="tab-panel" id="tab-more" hidden></div>
+    </div>
+  </section>
+
+  <dialog id="modal"><form method="dialog" id="modalForm"></form></dialog>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

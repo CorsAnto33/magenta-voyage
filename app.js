@@ -1,0 +1,844 @@
+'use strict';
+/* Magenta Voyage : carte de voyage, temps de trajet, planning par jour.
+   Tout est stocké sur le téléphone (localStorage). Services gratuits :
+   OpenStreetMap (carte), Nominatim (recherche d'adresses), OSRM via routing.openstreetmap.de (trajets). */
+
+const STORE_KEY = 'mv.data.v1';
+const CACHE_KEY = 'mv.routes.v1';
+const COLORS = ['#c4007a', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#00897b', '#e53935', '#6d4c41', '#3949ab', '#9e9d24', '#d81b60', '#00acc1'];
+const UNPLANNED = '#7a7480';
+const OSRM = 'https://routing.openstreetmap.de/';
+const MODES = {
+  auto:  { label: '🧭 Auto', auto: true },
+  car:   { label: '🚗 Voiture', path: 'routed-car/', profile: 'driving', speed: 60 },
+  foot:  { label: '🚶 À pied', path: 'routed-foot/', profile: 'foot', speed: 4.5 },
+  train: { label: '🚆 Train', transit: true },
+  bike:  { label: '🚲 Vélo', path: 'routed-bike/', profile: 'bike', speed: 15 },
+  plane: { label: '✈️ Avion', speed: 750 },
+};
+const NOMINATIM = 'https://nominatim.openstreetmap.org/';
+const AUTO_WALK_M = 1500; // en mode Auto : à pied sous 1,5 km, sinon train/transports
+const TRANSITOUS = 'https://api.transitous.org/api/';
+
+/* ================= helpers ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const flag = (cc) => cc && cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🏳️';
+function fmtDur(sec) {
+  if (sec == null || isNaN(sec)) return '—';
+  const m = Math.round(sec / 60);
+  if (m < 60) return m + ' min';
+  const h = Math.floor(m / 60), r = m % 60;
+  if (h < 24) return h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '');
+  const d = Math.floor(h / 24);
+  return d + ' j ' + (h % 24) + ' h';
+}
+function fmtDist(m) {
+  if (m == null || isNaN(m)) return '';
+  return m < 1000 ? Math.round(m) + ' m' : (m < 10000 ? (m / 1000).toFixed(1).replace('.', ',') : Math.round(m / 1000)) + ' km';
+}
+function haversine(a, b) {
+  const R = 6371000, toR = (x) => x * Math.PI / 180;
+  const dLat = toR(b.lat - a.lat), dLon = toR(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toR(a.lat)) * Math.cos(toR(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function hhmm(totalMin) {
+  const m = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+function parseHHMM(s) { const [h, m] = String(s || '09:00').split(':').map(Number); return (h || 0) * 60 + (m || 0); }
+function fmtDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+let toastTimer;
+function toast(msg, ms = 2600) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), ms);
+}
+async function fetchJSON(url, ms = 15000) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+
+/* ================= state ================= */
+function newTrip(name) { return { id: uid(), name, days: [], places: [] }; }
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (s && Array.isArray(s.trips) && s.trips.length) return s;
+  } catch (e) { /* ignore */ }
+  const t = newTrip('Mon voyage');
+  return { trips: [t], currentTripId: t.id, mode: 'auto' };
+}
+let state = loadState();
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  catch (e) { toast('⚠️ Stockage plein : exportez une sauvegarde.'); }
+}
+const trip = () => state.trips.find((t) => t.id === state.currentTripId) || state.trips[0];
+const placeById = (id) => trip().places.find((p) => p.id === id);
+const dayById = (id) => trip().days.find((d) => d.id === id);
+const dayIndex = (id) => trip().days.findIndex((d) => d.id === id);
+const dayColor = (id) => { const i = dayIndex(id); return i < 0 ? UNPLANNED : COLORS[i % COLORS.length]; };
+const placesOfDay = (dayId) => trip().places.filter((p) => p.dayId === dayId).sort((a, b) => a.order - b.order);
+function dayTitle(d) {
+  const i = dayIndex(d.id);
+  return 'Jour ' + (i + 1) + (d.label ? ' · ' + d.label : '');
+}
+function renumber(dayId) { placesOfDay(dayId).forEach((p, i) => (p.order = i)); }
+
+/* ================= routing (with cache) ================= */
+let routeCache = {};
+try { routeCache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { routeCache = {}; }
+function saveCache() {
+  const keys = Object.keys(routeCache);
+  if (keys.length > 3000) keys.slice(0, keys.length - 2500).forEach((k) => delete routeCache[k]);
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(routeCache)); } catch (e) { routeCache = {}; }
+}
+const ck = (mode, a, b) => mode + ':' + a.lat.toFixed(5) + ',' + a.lon.toFixed(5) + '>' + b.lat.toFixed(5) + ',' + b.lon.toFixed(5);
+function estimate(a, b, mode) {
+  const d = haversine(a, b);
+  if (mode === 'plane') return { dur: d / (MODES.plane.speed / 3.6) + (d > 30000 ? 2 * 3600 : 0), dist: d, approx: true, straight: true };
+  if (mode === 'train') {
+    // vitesse moyenne selon la distance : métro/RER, intercités, grande vitesse (Shinkansen, CRH…)
+    const kmh = d < 30000 ? 30 : d < 150000 ? 80 : d < 600000 ? 170 : 230;
+    return { dur: (d * 1.15) / (kmh / 3.6) + 20 * 60, dist: d * 1.15, approx: true, straight: true };
+  }
+  const road = d * 1.3;
+  return { dur: road / (MODES[mode].speed / 3.6), dist: road, approx: true, straight: true };
+}
+const coordStr = (pts) => pts.map((p) => p.lon.toFixed(6) + ',' + p.lat.toFixed(6)).join(';');
+
+/** Itinéraire passant par plusieurs points : renvoie {legs:[{dur,dist,approx}], geom:[[lat,lon]...]|null} */
+async function routeMulti(points, mode, withGeom = true) {
+  if (points.length < 2) return { legs: [], geom: null };
+  const fallback = () => ({
+    legs: points.slice(1).map((p, i) => estimate(points[i], p, mode)),
+    geom: null,
+  });
+  if (mode === 'plane') return fallback();
+  const allCached = points.slice(1).every((p, i) => routeCache[ck(mode, points[i], p)]);
+  if (allCached && !withGeom) return { legs: points.slice(1).map((p, i) => routeCache[ck(mode, points[i], p)]), geom: null };
+  const m = MODES[mode];
+  const url = OSRM + m.path + 'route/v1/' + m.profile + '/' + coordStr(points) +
+    '?steps=false&alternatives=false&overview=' + (withGeom ? 'full&geometries=geojson' : 'false');
+  try {
+    const j = await fetchJSON(url);
+    if (j.code !== 'Ok' || !j.routes?.length) throw new Error(j.code);
+    const r = j.routes[0];
+    const legs = r.legs.map((l, i) => {
+      const v = { dur: l.duration, dist: l.distance };
+      routeCache[ck(mode, points[i], points[i + 1])] = v;
+      return v;
+    });
+    saveCache();
+    return { legs, geom: r.geometry ? r.geometry.coordinates.map(([lo, la]) => [la, lo]) : null };
+  } catch (e) {
+    // pas de route (ex. traversée d'une mer) ou pas de réseau : on tente segment par segment
+    if (points.length > 2) {
+      const legs = [];
+      for (let i = 1; i < points.length; i++) legs.push((await routeMulti([points[i - 1], points[i]], mode, false)).legs[0]);
+      return { legs, geom: null };
+    }
+    return fallback();
+  }
+}
+/** Train / transports en commun via Transitous (gratuit, horaires réels quand disponibles). */
+async function routeTransit(a, b) {
+  const key = ck('train', a, b);
+  if (routeCache[key]) return routeCache[key];
+  const q = 'fromPlace=' + a.lat.toFixed(6) + ',' + a.lon.toFixed(6) + '&toPlace=' + b.lat.toFixed(6) + ',' + b.lon.toFixed(6) +
+    '&numItineraries=3&maxTransfers=6';
+  for (const v of ['v5', 'v4']) {
+    try {
+      const j = await fetchJSON(TRANSITOUS + v + '/plan?' + q, 20000);
+      const its = (j.itineraries || []).filter((it) => (it.legs || []).some((l) => l.mode && l.mode !== 'WALK'));
+      if (!its.length) break;
+      const best = its.reduce((x, y) => (y.duration < x.duration ? y : x));
+      const modes = [...new Set(best.legs.map((l) => l.mode).filter((m) => m !== 'WALK'))];
+      const r = { dur: best.duration, dist: haversine(a, b), transfers: best.transfers ?? Math.max(0, modes.length - 1), via: modes.join(', ') };
+      routeCache[key] = r; saveCache();
+      return r;
+    } catch (e) { /* version suivante ou estimation */ }
+  }
+  return estimate(a, b, 'train');
+}
+const overrideKey = (mode, a, b) => mode + ':' + a.id + '>' + b.id;
+function withOverrides(points, legs, mode) {
+  const ov = trip().legOverrides || {};
+  return legs.map((l, i) => {
+    const a = points[i], b = points[i + 1];
+    const m = a?.id && b?.id ? ov[overrideKey(mode, a, b)] : null;
+    return m != null ? { ...l, dur: m * 60, approx: false, manual: true } : l;
+  });
+}
+/** Trajets d'une liste de lieux, en tenant compte des durées saisies à la main. */
+async function legsFor(points, mode, withGeom = false) {
+  let r;
+  if (MODES[mode].transit || MODES[mode].auto) {
+    const legs = [];
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      if (MODES[mode].auto && haversine(a, b) < AUTO_WALK_M) legs.push({ ...(await routeOne(a, b, 'foot')), icon: '🚶' });
+      else legs.push({ ...(await routeTransit(a, b)), icon: '🚆' });
+    }
+    r = { legs, geom: null };
+  } else r = await routeMulti(points, mode, withGeom);
+  return { ...r, legs: withOverrides(points, r.legs, mode) };
+}
+async function routeOne(a, b, mode) { return (await routeMulti([a, b], mode, false)).legs[0]; }
+
+/** Temps depuis un lieu vers une liste de lieux (OSRM table, sinon estimation). */
+async function routeFromOne(src, targets, mode) {
+  if (!targets.length) return [];
+  if (MODES[mode].transit || MODES[mode].auto) {
+    const out = [];
+    for (const t of targets) out.push((await legsFor([src, t], mode)).legs[0]);
+    return out;
+  }
+  if (mode !== 'plane') {
+    const missing = targets.filter((t) => !routeCache[ck(mode, src, t)]);
+    if (missing.length) {
+      const m = MODES[mode];
+      for (let i = 0; i < missing.length; i += 90) {
+        const chunk = missing.slice(i, i + 90);
+        const url = OSRM + m.path + 'table/v1/' + m.profile + '/' + coordStr([src, ...chunk]) + '?sources=0&annotations=duration,distance';
+        try {
+          const j = await fetchJSON(url, 20000);
+          if (j.code !== 'Ok') throw new Error(j.code);
+          chunk.forEach((t, k) => {
+            const dur = j.durations[0][k + 1], dist = j.distances?.[0]?.[k + 1];
+            if (dur != null) routeCache[ck(mode, src, t)] = { dur, dist };
+          });
+        } catch (e) { /* estimations plus bas */ }
+      }
+      saveCache();
+    }
+  }
+  return targets.map((t) => withOverrides([src, t], [(mode !== 'plane' && routeCache[ck(mode, src, t)]) || estimate(src, t, mode)], mode)[0]);
+}
+
+/* ================= geocoding ================= */
+function placeFromNominatim(r) {
+  const a = r.address || {};
+  const name = r.name || (r.display_name || '').split(',')[0] || 'Lieu';
+  return {
+    name, address: r.display_name || '', lat: +r.lat, lon: +r.lon,
+    country: a.country || '', cc: (a.country_code || '').toUpperCase(),
+    city: a.city || a.town || a.village || a.municipality || a.county || '',
+  };
+}
+async function geocode(q) {
+  const c = map.getCenter();
+  const url = NOMINATIM + 'search?format=jsonv2&addressdetails=1&limit=8&accept-language=fr&q=' + encodeURIComponent(q) +
+    '&viewbox=' + [c.lng - 5, c.lat + 5, c.lng + 5, c.lat - 5].map((x) => x.toFixed(3)).join(',');
+  return (await fetchJSON(url)).map(placeFromNominatim);
+}
+async function reverse(lat, lon) {
+  const url = NOMINATIM + 'reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=fr&lat=' + lat + '&lon=' + lon;
+  const r = await fetchJSON(url);
+  if (r.error) throw new Error(r.error);
+  return placeFromNominatim(r);
+}
+
+/* ================= map ================= */
+const map = L.map('map', { zoomControl: false, worldCopyJump: true, tapHold: true }).setView([46.6, 2.4], 5);
+const baseLayers = {
+  'Plan': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
+  'Clair': L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }),
+};
+baseLayers[localStorage.getItem('mv.layer') || 'Plan']?.addTo(map) || baseLayers.Plan.addTo(map);
+L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map);
+map.on('baselayerchange', (e) => localStorage.setItem('mv.layer', e.name));
+map.attributionControl.setPrefix('');
+const markersLayer = L.layerGroup().addTo(map);
+const routeLayer = L.layerGroup().addTo(map);
+let markerById = {};
+let tempMarker = null;
+
+function pinIcon(color, label, selected) {
+  return L.divIcon({
+    className: '', iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28],
+    html: `<div class="pin${selected ? ' selected' : ''}" style="background:${color}"><span>${esc(label)}</span></div>`,
+  });
+}
+function popupHtml(p) {
+  const d = p.dayId && dayById(p.dayId);
+  return `<b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Non planifié')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
+    (p.note ? `<div style="margin-top:4px">${esc(p.note)}</div>` : '') +
+    `<div class="popup-actions">
+      <button class="btn small" data-act="edit" data-id="${p.id}">✏️ Modifier</button>
+      <button class="btn small ghost" data-act="from" data-id="${p.id}">⏱️ Trajets</button>
+      <a class="btn small light" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.openstreetmap.org/directions?to=${p.lat},${p.lon}">🧭 Y aller</a>
+    </div>`;
+}
+function renderMarkers() {
+  markersLayer.clearLayers(); markerById = {};
+  for (const p of trip().places) {
+    const label = p.dayId ? String(placesOfDay(p.dayId).indexOf(p) + 1) : '•';
+    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId), label, p.id === selectedFrom), title: p.name });
+    m.bindPopup(() => popupHtml(p));
+    m.addTo(markersLayer); markerById[p.id] = m;
+  }
+}
+function fitAll(pad = true) {
+  const pts = trip().places.map((p) => [p.lat, p.lon]);
+  if (!pts.length) return;
+  if (pts.length === 1) map.setView(pts[0], 14);
+  else map.fitBounds(pts, { padding: pad ? [40, 40] : [0, 0], paddingBottomRight: [0, sheetPx()] , maxZoom: 15 });
+}
+function sheetPx() { return Math.min($('#sheet').getBoundingClientRect().height, window.innerHeight * 0.6); }
+function focusPlace(p, open = true) {
+  const target = map.project([p.lat, p.lon], Math.max(map.getZoom(), 14)).add([0, sheetPx() / 2]);
+  map.flyTo(map.unproject(target, Math.max(map.getZoom(), 14)), Math.max(map.getZoom(), 14), { duration: 0.6 });
+  if (open) setTimeout(() => markerById[p.id]?.openPopup(), 650);
+}
+function drawRoute(points, geom, color, straight) {
+  routeLayer.clearLayers();
+  if (points.length < 2) return;
+  const line = geom || points.map((p) => [p.lat, p.lon]);
+  L.polyline(line, { color: '#fff', weight: 8, opacity: 0.8 }).addTo(routeLayer);
+  L.polyline(line, { color, weight: 5, opacity: 0.9, dashArray: (straight || !geom) ? '8 8' : null }).addTo(routeLayer);
+  map.fitBounds(L.latLngBounds(line), { padding: [40, 40], paddingBottomRight: [0, sheetPx()], maxZoom: 16 });
+}
+
+// clic sur les boutons des popups
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b || !b.closest('.leaflet-popup')) return;
+  const p = placeById(b.dataset.id); if (!p) return;
+  map.closePopup();
+  if (b.dataset.act === 'edit') editPlace(p);
+  if (b.dataset.act === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
+  if (b.dataset.act === 'add-temp') addTempPlace();
+});
+
+// appui long (ou clic droit) sur la carte = ajouter un point
+let tempPlace = null;
+map.on('contextmenu', async (e) => {
+  const { lat, lng } = e.latlng;
+  if (tempMarker) tempMarker.remove();
+  tempPlace = { name: 'Point sur la carte', address: '', lat, lon: lng, country: '', cc: '', city: '' };
+  tempMarker = L.marker([lat, lng], { icon: pinIcon('#222', '+') }).addTo(map)
+    .bindPopup(tempPopup()).openPopup();
+  tempMarker.on('popupclose', () => setTimeout(() => { if (tempMarker && !tempMarker.isPopupOpen()) { tempMarker.remove(); tempMarker = null; } }, 300));
+  try {
+    const r = await reverse(lat, lng);
+    tempPlace = { ...r, lat, lon: lng };
+    if (tempMarker) tempMarker.setPopupContent(tempPopup());
+  } catch (err) { /* garde le nom générique */ }
+});
+function tempPopup() {
+  return `<b>${esc(tempPlace.name)}</b><br><span class="muted">${esc(tempPlace.address || 'Recherche de l\'adresse…')}</span>
+    <div class="popup-actions"><button class="btn small" data-act="add-temp" data-id="__temp">➕ Ajouter ce lieu</button></div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act="add-temp"]'); if (!b) return;
+  addTempPlace();
+});
+function addTempPlace() {
+  if (!tempPlace) return;
+  const p = addPlace(tempPlace);
+  if (tempMarker) { tempMarker.remove(); tempMarker = null; }
+  tempPlace = null;
+  setTimeout(() => markerById[p.id]?.openPopup(), 100);
+}
+// placeById('__temp') n'existe pas : le gestionnaire générique l'ignore, celui-ci s'en charge.
+
+/* ================= actions ================= */
+function addPlace(data, dayId = null) {
+  const t = trip();
+  const p = { id: uid(), name: data.name, address: data.address, lat: data.lat, lon: data.lon, country: data.country, cc: data.cc, city: data.city,
+    dayId, order: dayId ? placesOfDay(dayId).length : 0, duration: 60, note: '', done: false };
+  t.places.push(p); save(); renderAll();
+  toast('📍 « ' + p.name + ' » ajouté' + (dayId ? ' au ' + dayTitle(dayById(dayId)) : ''));
+  return p;
+}
+function movePlaceToDay(p, dayId) {
+  const old = p.dayId;
+  p.dayId = dayId || null;
+  p.order = dayId ? placesOfDay(dayId).filter((x) => x !== p).length : 0;
+  if (old) renumber(old);
+  save(); renderAll();
+}
+function moveInDay(p, delta) {
+  const list = placesOfDay(p.dayId); const i = list.indexOf(p); const j = i + delta;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  list.forEach((x, k) => (x.order = k)); save(); renderAll();
+}
+function optimizeDay(dayId) {
+  const list = placesOfDay(dayId); if (list.length < 3) return;
+  const res = [list[0]]; const rest = list.slice(1);
+  while (rest.length) {
+    const last = res[res.length - 1];
+    let bi = 0; rest.forEach((p, i) => { if (haversine(last, p) < haversine(last, rest[bi])) bi = i; });
+    res.push(rest.splice(bi, 1)[0]);
+  }
+  res.forEach((p, i) => (p.order = i)); save(); renderAll();
+  toast('✨ Ordre optimisé (au plus proche à partir du 1er lieu)');
+}
+function addDay() {
+  const t = trip(); const last = t.days[t.days.length - 1];
+  let date = '';
+  if (last?.date) { const d = new Date(last.date + 'T12:00:00'); d.setDate(d.getDate() + 1); date = d.toISOString().slice(0, 10); }
+  const d = { id: uid(), date, label: '', start: '09:00' };
+  t.days.push(d); save(); renderAll(); return d;
+}
+
+/* ================= modal ================= */
+function openModal(html, onSubmit) {
+  const dlg = $('#modal'), form = $('#modalForm');
+  form.innerHTML = html;
+  form.onsubmit = (e) => {
+    const v = e.submitter?.value || 'ok';
+    if (v === 'cancel') return;
+    const fd = Object.fromEntries(new FormData(form).entries());
+    const keep = onSubmit?.(v, fd, form);
+    if (keep === false) e.preventDefault();
+  };
+  dlg.showModal();
+  return form;
+}
+function ask(title, text, okLabel = 'Oui', danger = false) {
+  return new Promise((res) => {
+    openModal(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>
+      <div class="modal-actions"><button class="btn light" value="cancel">Annuler</button><button class="btn ${danger ? 'danger' : ''}" value="ok">${esc(okLabel)}</button></div>`,
+    (v) => res(v === 'ok'));
+    $('#modal').addEventListener('close', () => res(false), { once: true });
+  });
+}
+function dayOptions(selected) {
+  return `<option value="">— Non planifié —</option>` + trip().days.map((d) =>
+    `<option value="${d.id}" ${d.id === selected ? 'selected' : ''}>${esc(dayTitle(d))}${d.date ? ' (' + esc(fmtDate(d.date)) + ')' : ''}</option>`).join('') +
+    `<option value="__new">➕ Nouveau jour</option>`;
+}
+function editPlace(p) {
+  openModal(`<h2>✏️ ${esc(p.name)}</h2>
+    <label>Nom<input type="text" name="name" value="${esc(p.name)}" required></label>
+    <label>Jour de visite<select name="dayId">${dayOptions(p.dayId)}</select></label>
+    <label>Durée de la visite (minutes)<input type="number" name="duration" min="0" step="5" value="${p.duration ?? 60}"></label>
+    <label>Notes (horaires, prix, réservation…)<textarea name="note">${esc(p.note)}</textarea></label>
+    <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="done" ${p.done ? 'checked' : ''}> Déjà visité</label>
+    <p class="muted" style="margin:0">${esc(p.address)}</p>
+    <div class="modal-actions">
+      <button class="btn danger" value="delete" formnovalidate>🗑️ Supprimer</button>
+      <span class="grow"></span>
+      <button class="btn light" value="cancel" formnovalidate>Annuler</button>
+      <button class="btn" value="ok">Enregistrer</button>
+    </div>`, (v, fd) => {
+    if (v === 'delete') {
+      setTimeout(async () => {
+        if (await ask('Supprimer ce lieu ?', p.name, 'Supprimer', true)) {
+          const t = trip(); t.places = t.places.filter((x) => x !== p);
+          if (p.dayId) renumber(p.dayId); save(); renderAll();
+        }
+      }, 50);
+      return;
+    }
+    p.name = fd.name.trim() || p.name;
+    p.duration = Math.max(0, parseInt(fd.duration, 10) || 0);
+    p.note = fd.note || '';
+    p.done = !!fd.done;
+    let dayId = fd.dayId || null;
+    if (dayId === '__new') dayId = addDay().id;
+    if (dayId !== p.dayId) movePlaceToDay(p, dayId); else { save(); renderAll(); }
+  });
+}
+function editDay(d) {
+  openModal(`<h2>🗓️ ${esc(dayTitle(d))}</h2>
+    <label>Date<input type="date" name="date" value="${esc(d.date)}"></label>
+    <label>Nom du jour (ex. « Rome centre »)<input type="text" name="label" value="${esc(d.label)}"></label>
+    <label>Heure de départ<input type="time" name="start" value="${esc(d.start || '09:00')}"></label>
+    <div class="modal-actions">
+      <button class="btn danger" value="delete">🗑️ Supprimer</button><span class="grow"></span>
+      <button class="btn light" value="cancel">Annuler</button><button class="btn" value="ok">Enregistrer</button>
+    </div>`, (v, fd) => {
+    const t = trip();
+    if (v === 'delete') {
+      setTimeout(async () => {
+        if (await ask('Supprimer ce jour ?', 'Les lieux de ce jour redeviennent « non planifiés ».', 'Supprimer', true)) {
+          t.places.forEach((p) => { if (p.dayId === d.id) p.dayId = null; });
+          t.days = t.days.filter((x) => x !== d); save(); renderAll();
+        }
+      }, 50);
+      return;
+    }
+    d.date = fd.date; d.label = fd.label.trim(); d.start = fd.start || '09:00';
+    save(); renderAll();
+  });
+}
+function openTrips() {
+  const list = state.trips.map((t) => `<div class="trip-item ${t.id === state.currentTripId ? 'current' : ''}">
+      <div class="grow"><b>${esc(t.name)}</b><div class="muted">${t.places.length} lieux · ${t.days.length} jours</div></div>
+      <button class="btn small ghost" value="open:${t.id}">Ouvrir</button>
+      <button class="icon-btn" value="rename:${t.id}" aria-label="Renommer">✏️</button>
+      <button class="icon-btn" value="del:${t.id}" aria-label="Supprimer">🗑️</button>
+    </div>`).join('');
+  openModal(`<h2>🧳 Mes voyages</h2>${list}
+    <label>Nouveau voyage<input type="text" name="newName" placeholder="ex. Japon 2027"></label>
+    <div class="modal-actions"><button class="btn light" value="cancel" formnovalidate>Fermer</button><button class="btn" value="create">➕ Créer</button></div>`,
+  (v, fd) => {
+    const [act, id] = v.split(':');
+    if (act === 'create') {
+      const t = newTrip(fd.newName?.trim() || 'Nouveau voyage'); state.trips.push(t); state.currentTripId = t.id;
+      save(); routeLayer.clearLayers(); renderAll(); return;
+    }
+    if (act === 'open') { state.currentTripId = id; save(); routeLayer.clearLayers(); renderAll(); setTimeout(fitAll, 100); return; }
+    const t = state.trips.find((x) => x.id === id); if (!t) return;
+    if (act === 'rename') {
+      setTimeout(() => openModal(`<h2>Renommer</h2><label>Nom<input type="text" name="n" value="${esc(t.name)}" required></label>
+        <div class="modal-actions"><button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">OK</button></div>`,
+      (v2, f2) => { t.name = f2.n.trim() || t.name; save(); renderAll(); }), 50);
+    }
+    if (act === 'del') {
+      setTimeout(async () => {
+        if (await ask('Supprimer « ' + t.name + ' » ?', 'Tous ses lieux et jours seront effacés de ce téléphone.', 'Supprimer', true)) {
+          state.trips = state.trips.filter((x) => x !== t);
+          if (!state.trips.length) state.trips.push(newTrip('Mon voyage'));
+          if (state.currentTripId === t.id) state.currentTripId = state.trips[0].id;
+          save(); routeLayer.clearLayers(); renderAll();
+        }
+      }, 50);
+    }
+  });
+}
+
+/* ================= search ================= */
+$('#searchForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const q = $('#searchInput').value.trim(); const box = $('#searchResults');
+  if (!q) { box.hidden = true; return; }
+  box.hidden = false; box.innerHTML = '<div class="empty">Recherche…</div>';
+  try {
+    const res = await geocode(q);
+    if (!res.length) { box.innerHTML = '<div class="empty">Aucun résultat. Essayez « nom, ville » ou appuyez longuement sur la carte.</div>'; return; }
+    box.innerHTML = res.map((r, i) => `<button type="button" data-i="${i}">${flag(r.cc)} ${esc(r.name)}<small>${esc(r.address)}</small></button>`).join('');
+    $$('button', box).forEach((b) => b.addEventListener('click', () => {
+      const r = res[+b.dataset.i]; box.hidden = true; $('#searchInput').value = ''; $('#searchInput').blur();
+      const p = addPlace(r); focusPlace(p);
+    }));
+  } catch (err) {
+    box.innerHTML = '<div class="empty">Recherche impossible (pas de réseau ?).</div>';
+  }
+});
+$('#searchInput').addEventListener('input', () => { if (!$('#searchInput').value) $('#searchResults').hidden = true; });
+map.on('click', () => { $('#searchResults').hidden = true; });
+
+/* ================= sheet & tabs ================= */
+let currentTab = 'places';
+function setSheet(s) {
+  $('#sheet').dataset.state = s;
+  const base = { min: 'var(--sheet-min)', half: 'var(--sheet-half)', full: 'var(--sheet-full)' }[s];
+  document.documentElement.style.setProperty('--fab-base', base);
+  $$('.fab').forEach((f) => (f.style.display = s === 'full' && innerWidth < 900 ? 'none' : ''));
+}
+$('#sheetHandle').addEventListener('click', () => {
+  const s = $('#sheet').dataset.state; setSheet(s === 'min' ? 'half' : s === 'half' ? 'full' : 'min');
+});
+let touchY = null;
+$('#sheetHandle').addEventListener('touchstart', (e) => (touchY = e.touches[0].clientY), { passive: true });
+$('#sheetHandle').addEventListener('touchend', (e) => {
+  if (touchY == null) return; const dy = e.changedTouches[0].clientY - touchY; touchY = null;
+  const s = $('#sheet').dataset.state;
+  if (dy < -30) { e.preventDefault(); setSheet(s === 'min' ? 'half' : 'full'); }
+  else if (dy > 30) { e.preventDefault(); setSheet(s === 'full' ? 'half' : 'min'); }
+});
+function showTab(name) {
+  currentTab = name;
+  $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  $$('.tab-panel').forEach((p) => (p.hidden = p.id !== 'tab-' + name));
+  if ($('#sheet').dataset.state === 'min') setSheet('half');
+  renderTab();
+}
+$$('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+$('#tripBtn').addEventListener('click', openTrips);
+$('#fitBtn').addEventListener('click', () => { routeLayer.clearLayers(); fitAll(); });
+$('#locateBtn').addEventListener('click', () => {
+  if (!navigator.geolocation) return toast('Position non disponible');
+  navigator.geolocation.getCurrentPosition((pos) => {
+    const ll = [pos.coords.latitude, pos.coords.longitude];
+    L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1e88e5', fillOpacity: 1 }).addTo(routeLayer);
+    map.flyTo(ll, 15);
+  }, () => toast('Impossible d\'obtenir votre position'), { enableHighAccuracy: true, timeout: 10000 });
+});
+
+/* ================= rendering ================= */
+function renderAll() {
+  $('#tripName').textContent = trip().name;
+  document.title = trip().name + ' · Magenta Voyage';
+  renderMarkers(); renderTab();
+}
+function renderTab() {
+  ({ places: renderPlaces, plan: renderPlan, times: renderTimes, more: renderMore })[currentTab]();
+}
+function modeChips(onChange) {
+  const html = `<div class="chips">${Object.entries(MODES).map(([k, m]) =>
+    `<button class="chip ${state.mode === k ? 'active' : ''}" data-mode="${k}">${m.label}</button>`).join('')}</div>`;
+  setTimeout(() => $$('[data-mode]').forEach((b) => b.addEventListener('click', () => { state.mode = b.dataset.mode; save(); onChange(); })), 0);
+  return html;
+}
+function placeRow(p, extraRight = '') {
+  const label = p.dayId ? placesOfDay(p.dayId).indexOf(p) + 1 : '•';
+  const d = p.dayId && dayById(p.dayId);
+  return `<div class="place ${p.done ? 'done' : ''}" data-pid="${p.id}">
+    <div class="dot" style="background:${dayColor(p.dayId)}">${label}</div>
+    <div class="info" data-focus="${p.id}"><div class="name">${esc(p.name)}</div>
+      <div class="sub">${esc(d ? dayTitle(d) : 'Non planifié')}${p.city ? ' · ' + esc(p.city) : ''}</div></div>
+    ${extraRight}
+    <button class="icon-btn" data-edit="${p.id}" aria-label="Modifier">✏️</button>
+  </div>`;
+}
+function bindRows(root) {
+  $$('[data-focus]', root).forEach((el) => el.addEventListener('click', () => { const p = placeById(el.dataset.focus); if (p) focusPlace(p); }));
+  $$('[data-edit]', root).forEach((el) => el.addEventListener('click', () => { const p = placeById(el.dataset.edit); if (p) editPlace(p); }));
+}
+
+function renderPlaces() {
+  const el = $('#tab-places'); const t = trip();
+  if (!t.places.length) {
+    el.innerHTML = `<div class="empty-state">🌍 Aucun lieu pour l'instant.<br>
+      <b>Cherchez une adresse</b> dans la barre en haut,<br>ou <b>appuyez longuement sur la carte</b> pour ajouter un point.</div>`;
+    return;
+  }
+  const byCountry = {};
+  t.places.forEach((p) => { const k = p.country || 'Autre'; (byCountry[k] ||= { cc: p.cc, list: [] }).list.push(p); });
+  const countries = Object.keys(byCountry).sort((a, b) => a.localeCompare(b, 'fr'));
+  const visited = t.places.filter((p) => p.done).length;
+  el.innerHTML = `<div class="muted">${countries.length} pays · ${t.places.length} lieux · ${visited} visités</div>
+    <div class="chips">${countries.map((c) => `<button class="chip" data-country="${esc(c)}">${flag(byCountry[c].cc)} ${esc(c)}</button>`).join('')}</div>` +
+    countries.map((c) => `<div class="country-head">${flag(byCountry[c].cc)} ${esc(c)} <span class="count">(${byCountry[c].list.length})</span></div>` +
+      byCountry[c].list.map((p) => placeRow(p)).join('')).join('');
+  bindRows(el);
+  $$('[data-country]', el).forEach((b) => b.addEventListener('click', () => {
+    const pts = byCountry[b.dataset.country].list.map((p) => [p.lat, p.lon]);
+    routeLayer.clearLayers();
+    map.fitBounds(pts, { padding: [40, 40], paddingBottomRight: [0, sheetPx()], maxZoom: 14 });
+  }));
+}
+
+let planToken = 0;
+function renderPlan() {
+  const el = $('#tab-plan'); const t = trip(); const token = ++planToken;
+  const unplanned = t.places.filter((p) => !p.dayId);
+  el.innerHTML = modeChips(renderPlan) +
+    t.days.map((d) => {
+      const list = placesOfDay(d.id);
+      return `<div class="day" data-day="${d.id}">
+        <div class="day-head"><span class="swatch" style="background:${dayColor(d.id)}"></span>
+          <div class="title">${esc(dayTitle(d))}<small>${d.date ? esc(fmtDate(d.date)) + ' · ' : ''}départ ${esc(d.start || '09:00')}</small></div>
+          <button class="icon-btn" data-show="${d.id}" aria-label="Voir sur la carte">🗺️</button>
+          <button class="icon-btn" data-optim="${d.id}" aria-label="Optimiser l'ordre" title="Optimiser l'ordre">✨</button>
+          <button class="icon-btn" data-editday="${d.id}" aria-label="Modifier le jour">✏️</button>
+        </div>
+        <div class="day-body">${list.length ? list.map((p, i) => (i ? `<div class="leg" data-leg="${d.id}:${i - 1}">⏳ calcul…</div>` : '') +
+          placeRow(p, `<span class="muted" data-arr="${p.id}"></span><div class="order-btns">
+            <button class="icon-btn" data-up="${p.id}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>▲</button>
+            <button class="icon-btn" data-down="${p.id}" aria-label="Descendre" ${i === list.length - 1 ? 'disabled' : ''}>▼</button></div>`)).join('')
+          : '<div class="muted" style="padding:8px 0">Aucun lieu. Ajoutez-en depuis « Non planifiés » ci-dessous ou via ✏️ sur un lieu.</div>'}
+          <div class="day-total" data-total="${d.id}"></div>
+        </div></div>`;
+    }).join('') +
+    `<button class="btn ghost" id="addDayBtn" style="width:100%">➕ Ajouter un jour</button>
+    <h3>Non planifiés (${unplanned.length})</h3>` +
+    (unplanned.length ? unplanned.map((p) => `<div class="place" data-pid="${p.id}">
+        <div class="dot" style="background:${UNPLANNED}">•</div>
+        <div class="info" data-focus="${p.id}"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.city || p.country)}</div></div>
+        <select data-assign="${p.id}" aria-label="Choisir le jour"><option value="">→ Jour…</option>${trip().days.map((d) => `<option value="${d.id}">${esc(dayTitle(d))}</option>`).join('')}<option value="__new">➕ Nouveau jour</option></select>
+      </div>`).join('') : '<div class="muted">Tous les lieux sont planifiés 🎉</div>');
+  bindRows(el);
+  $('#addDayBtn').addEventListener('click', () => { addDay(); toast('Jour ajouté'); });
+  $$('[data-editday]', el).forEach((b) => b.addEventListener('click', () => editDay(dayById(b.dataset.editday))));
+  $$('[data-optim]', el).forEach((b) => b.addEventListener('click', () => optimizeDay(b.dataset.optim)));
+  $$('[data-up]', el).forEach((b) => b.addEventListener('click', () => moveInDay(placeById(b.dataset.up), -1)));
+  $$('[data-down]', el).forEach((b) => b.addEventListener('click', () => moveInDay(placeById(b.dataset.down), 1)));
+  $$('[data-assign]', el).forEach((s) => s.addEventListener('change', () => {
+    let v = s.value; if (!v) return; if (v === '__new') v = addDay().id;
+    movePlaceToDay(placeById(s.dataset.assign), v);
+  }));
+  $$('[data-show]', el).forEach((b) => b.addEventListener('click', async () => {
+    const d = dayById(b.dataset.show); const list = placesOfDay(d.id);
+    if (!list.length) return toast('Ce jour n\'a pas encore de lieux');
+    if (list.length === 1) return focusPlace(list[0]);
+    setSheet('min'); toast('Calcul de l\'itinéraire…', 1500);
+    const r = await legsFor(list, state.mode, true);
+    drawRoute(list, r.geom, dayColor(d.id), !r.geom);
+  }));
+  // calcul des trajets jour par jour
+  t.days.forEach(async (d) => {
+    const list = placesOfDay(d.id); const totalEl = $(`[data-total="${d.id}"]`, el);
+    const visit = list.reduce((s, p) => s + (p.duration || 0) * 60, 0);
+    const setArrivals = (legs) => {
+      let tmin = parseHHMM(d.start);
+      list.forEach((p, i) => {
+        const a = $(`[data-arr="${p.id}"]`, el); if (a) a.textContent = '🕘 ' + hhmm(tmin);
+        tmin += (p.duration || 0) + (legs[i] ? legs[i].dur / 60 : 0);
+      });
+      return tmin;
+    };
+    if (list.length < 2) {
+      const end = setArrivals([]);
+      if (totalEl) totalEl.innerHTML = list.length ? `Visites : <b>${fmtDur(visit)}</b> · fin vers <b>${hhmm(end)}</b>` : '';
+      return;
+    }
+    const r = await legsFor(list, state.mode, false);
+    if (token !== planToken) return;
+    let travel = 0, dist = 0, approx = false;
+    r.legs.forEach((l, i) => {
+      travel += l.dur; dist += l.dist || 0; approx ||= !!l.approx;
+      const legEl = $(`[data-leg="${d.id}:${i}"]`, el);
+      if (legEl) {
+        legEl.innerHTML = `${l.icon || MODES[state.mode].label.split(' ')[0]} ${l.approx ? '≈ ' : ''}${fmtDur(l.dur)} · ${fmtDist(l.dist)}${legNote(l)} <button class="leg-edit" aria-label="Saisir la durée réelle">✏️</button>`;
+        legEl.querySelector('button').addEventListener('click', () => editLeg(list[i], list[i + 1], l));
+      }
+    });
+    const end = setArrivals(r.legs);
+    if (totalEl) totalEl.innerHTML = `Trajets : <b>${approx ? '≈ ' : ''}${fmtDur(travel)}</b> (${fmtDist(dist)}) · Visites : <b>${fmtDur(visit)}</b><br>Total : <b>${fmtDur(travel + visit)}</b> · fin vers <b>${hhmm(end)}</b>`;
+  });
+}
+
+function legNote(l) {
+  if (l.manual) return ' · ✍️ saisi';
+  if (l.approx) return ' (estimation)';
+  if (l.via != null) return ' · ' + (l.transfers ? l.transfers + ' corresp.' : 'direct');
+  return '';
+}
+function editLeg(a, b, l) {
+  const t = trip(); t.legOverrides ||= {};
+  const key = overrideKey(state.mode, a, b);
+  const cur = t.legOverrides[key];
+  const gm = `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=${MODES[state.mode].transit || l.icon === '🚆' ? 'transit' : state.mode === 'foot' ? 'walking' : state.mode === 'bike' ? 'bicycling' : 'driving'}`;
+  openModal(`<h2>⏱️ Durée réelle</h2>
+    <p class="muted" style="margin:0">${esc(a.name)} → ${esc(b.name)}<br>${MODES[state.mode].label} · calculé : ${l.approx && !l.manual ? '≈ ' : ''}${fmtDur(l.dur)}</p>
+    <label>Durée en minutes (ex. horaire du train réservé)<input type="number" name="min" min="0" step="1" value="${cur ?? ''}" placeholder="${Math.round(l.dur / 60)}"></label>
+    <p class="muted" style="margin:0">Pour vérifier : <a href="${gm}" target="_blank" rel="noopener">Google Maps</a> (hors Chine) ou l'appli de la compagnie (JR, 12306, Trip.com…).</p>
+    <div class="modal-actions">${cur != null ? '<button class="btn danger" value="reset" formnovalidate>Revenir au calcul</button>' : ''}<span class="grow"></span>
+      <button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`,
+  (v, fd) => {
+    if (v === 'reset') delete t.legOverrides[key];
+    else if (fd.min !== '') t.legOverrides[key] = Math.max(0, parseInt(fd.min, 10) || 0);
+    save(); renderTab();
+  });
+}
+
+let selectedFrom = null, selA = null, selB = null, timesToken = 0;
+function placeSelect(name, selected) {
+  return `<select name="${name}" class="grow"><option value="">Choisir un lieu…</option>${trip().places.map((p) =>
+    `<option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
+}
+function renderTimes() {
+  const el = $('#tab-times'); const t = trip(); const token = ++timesToken;
+  if (t.places.length < 2) { el.innerHTML = '<div class="empty-state">Ajoutez au moins 2 lieux pour comparer les temps de trajet.</div>'; return; }
+  el.innerHTML = modeChips(renderTimes) + `
+    <h3>D'un lieu à un autre</h3>
+    <div class="row">${placeSelect('a', selA)}</div>
+    <div class="row" style="margin:6px 0"><button class="icon-btn" id="swapBtn" aria-label="Inverser">⇅</button>${placeSelect('b', selB)}</div>
+    <div id="abResult"></div>
+    <h3>Depuis un lieu vers tous les autres</h3>
+    <div class="row">${placeSelect('from', selectedFrom)}</div>
+    <div id="fromList" class="from-list"></div>
+    <p class="muted">≈ = estimation (pas d'horaire trouvé, ou hors ligne). Auto : à pied sous 1,5 km, train au-delà. Train : horaires Transitous quand ils existent, sinon estimation selon la distance (grande vitesse au-delà de 150 km). Avion : vol direct + 2 h d'aéroport. ✏️ permet de saisir la durée réelle.</p>`;
+  const [sa, sb, sf] = ['a', 'b', 'from'].map((n) => $(`select[name="${n}"]`, el));
+  const doAB = async () => {
+    selA = sa.value || null; selB = sb.value || null;
+    const box = $('#abResult', el); const a = placeById(selA), b = placeById(selB);
+    if (!a || !b || a === b) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="result-card">⏳ Calcul…</div>';
+    const r = await legsFor([a, b], state.mode, true);
+    if (token !== timesToken) return;
+    const l = r.legs[0];
+    box.innerHTML = `<div class="result-card"><div class="big">${l.approx ? '≈ ' : ''}${fmtDur(l.dur)}</div>
+      <div>${l.icon ? l.icon + ' ' : ''}${MODES[state.mode].label} · ${fmtDist(l.dist)}${legNote(l)}</div><div class="muted">${esc(a.name)} → ${esc(b.name)}</div>
+      <div class="popup-actions"><button class="btn small ghost" id="abEdit">✏️ Saisir la durée réelle</button></div></div>`;
+    $('#abEdit', box).addEventListener('click', () => editLeg(a, b, l));
+    drawRoute([a, b], r.geom, '#c4007a', !r.geom);
+  };
+  const doFrom = async () => {
+    selectedFrom = sf.value || null; renderMarkers();
+    const box = $('#fromList', el); const src = placeById(selectedFrom);
+    if (!src) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="muted">⏳ Calcul…</div>';
+    const others = t.places.filter((p) => p !== src);
+    const res = await routeFromOne(src, others, state.mode);
+    if (token !== timesToken) return;
+    const rows = others.map((p, i) => ({ p, r: res[i] })).sort((x, y) => x.r.dur - y.r.dur);
+    box.innerHTML = rows.map(({ p, r }) => placeRow(p, `<span class="time">${r.approx ? '≈ ' : ''}${fmtDur(r.dur)}<br><small class="muted">${fmtDist(r.dist)}</small></span>`)).join('');
+    bindRows(box);
+  };
+  sa.addEventListener('change', doAB); sb.addEventListener('change', doAB); sf.addEventListener('change', doFrom);
+  $('#swapBtn', el).addEventListener('click', () => { [sa.value, sb.value] = [sb.value, sa.value]; doAB(); });
+  if (selA && selB) doAB();
+  if (selectedFrom) doFrom();
+}
+
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (currentTab === 'more') renderMore(); });
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+function renderMore() {
+  const el = $('#tab-more');
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  el.innerHTML = (isStandalone() ? '' : `<div class="install-card"><b>📲 Installer l'application</b><br>
+      ${deferredInstall ? '<button class="btn small" id="installBtn" style="margin-top:8px">Installer sur ce téléphone</button>'
+        : ios ? 'Dans Safari : bouton <b>Partager</b> ⬆️ puis <b>« Sur l\'écran d\'accueil »</b>.'
+          : 'Dans Chrome : menu <b>⋮</b> puis <b>« Installer l\'application »</b> ou « Ajouter à l\'écran d\'accueil ».'}</div>`) + `
+    <h3>🧳 Voyages</h3>
+    <button class="btn ghost" id="tripsBtn">Gérer mes voyages (${state.trips.length})</button>
+    <h3>💾 Sauvegarde</h3>
+    <p class="muted">Les données restent <b>uniquement sur ce téléphone</b>. Exportez régulièrement une sauvegarde (fichier) pour ne rien perdre ou pour l'envoyer sur un autre appareil.</p>
+    <div class="row wrap">
+      <button class="btn" id="exportBtn">⬇️ Exporter</button>
+      <button class="btn light" id="importBtn">⬆️ Importer</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+    <h3>ℹ️ À propos</h3>
+    <p class="muted">Astuce : <b>appui long sur la carte</b> pour ajouter un point. Les ✨ d'un jour réordonnent les visites au plus court.<br><br>
+    Gratuit, sans compte. Carte © contributeurs OpenStreetMap · recherche Nominatim · itinéraires OSRM (routing.openstreetmap.de) · horaires de train <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a>.<br><br>
+    🇨🇳 Avant un voyage en Chine : ouvrez l'appli et parcourez la carte autour de vos lieux <b>avant de partir</b>, elle garde la carte en mémoire pour l'utiliser hors ligne.</p>`;
+  $('#tripsBtn', el).addEventListener('click', openTrips);
+  $('#installBtn', el)?.addEventListener('click', async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; renderMore(); });
+  $('#exportBtn', el).addEventListener('click', exportData);
+  $('#importBtn', el).addEventListener('click', () => $('#importFile').click());
+  $('#importFile', el).addEventListener('change', importData);
+}
+async function exportData() {
+  const json = JSON.stringify({ app: 'magenta-voyage', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 1);
+  const name = 'voyages-' + new Date().toISOString().slice(0, 10) + '.json';
+  const file = new File([json], name, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Sauvegarde Magenta Voyage' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function importData(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.trips)) throw new Error('format');
+    const n = data.trips.length;
+    if (!(await ask('Importer ' + n + ' voyage(s) ?', 'Ils seront ajoutés à vos voyages actuels (les voyages identiques sont remplacés).', 'Importer'))) return;
+    for (const t of data.trips) {
+      if (!t || !Array.isArray(t.places)) continue;
+      t.days ||= [];
+      const i = state.trips.findIndex((x) => x.id === t.id);
+      if (i >= 0) state.trips[i] = t; else state.trips.push(t);
+    }
+    state.currentTripId = data.trips[0].id; save(); renderAll(); fitAll(); toast('✅ Import terminé');
+  } catch (err) { toast('❌ Fichier non reconnu'); }
+}
+
+/* ================= start ================= */
+setSheet('half');
+renderAll();
+setTimeout(() => fitAll(), 200);
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
