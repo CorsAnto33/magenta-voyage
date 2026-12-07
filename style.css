@@ -236,3 +236,6 @@ dialog::backdrop { background: rgba(62,42,63,.35); backdrop-filter: blur(2px); }
   background: linear-gradient(100deg, rgba(247,234,176,.95), rgba(244,198,215,.92)); transform: rotate(-1deg); }
 .wc-pin.moving svg { filter: drop-shadow(0 6px 6px rgba(62,42,63,.35)); }
 .wc-pin.moving { transform: translateY(-6px); }
+
+.pop-photo { cursor: pointer; }
+.place-note { padding: 8px 12px; border-left: 3px solid var(--rose); background: rgba(247,234,176,.35); font-size: 14px; white-space: pre-wrap; }

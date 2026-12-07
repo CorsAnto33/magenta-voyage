@@ -306,11 +306,12 @@ function pinIcon(color, label, selected, done) {
 }
 function popupHtml(p) {
   const d = p.dayId && dayById(p.dayId);
-  return `<div class="pop-photo" data-pp="${p.id}"></div><b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Pas encore placé')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
+  return `<div class="pop-photo" data-pp="${p.id}" data-act="view" data-id="${p.id}"></div><b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Pas encore placé')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
     (p.note ? `<div style="margin-top:4px">${esc(p.note)}</div>` : '') +
     `<div class="popup-actions">
-      <button class="btn small" data-act="edit" data-id="${p.id}">Modifier</button>
-      <button class="btn small light" data-act="from" data-id="${p.id}">Temps depuis ici</button>
+      <button class="btn small" data-act="view" data-id="${p.id}">Voir la fiche</button>
+      <button class="btn small light" data-act="edit" data-id="${p.id}">Modifier</button>
+      <button class="text-link" data-act="from" data-id="${p.id}">Temps depuis ici</button>
       <button class="text-link" data-act="move" data-id="${p.id}">Déplacer le point</button>
     </div>`;
 }
@@ -358,6 +359,7 @@ document.addEventListener('click', (e) => {
   const p = placeById(b.dataset.id); if (!p) return;
   map.closePopup();
   if (b.dataset.act === 'edit') editPlace(p);
+  if (b.dataset.act === 'view') showPlace(p);
   if (b.dataset.act === 'move') startMove(p);
   if (b.dataset.act === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
   if (b.dataset.act === 'add-temp') addTempPlace();
@@ -549,9 +551,32 @@ function dayOptions(selected) {
     `<option value="${d.id}" ${d.id === selected ? 'selected' : ''}>${esc(dayTitle(d))}${d.date ? ' (' + esc(fmtDate(d.date)) + ')' : ''}</option>`).join('') +
     `<option value="__new">Nouveau jour</option>`;
 }
+/** Fiche d'un lieu : photos, vue de la rue, infos, et accès à la modification. */
+function showPlace(p) {
+  const d = p.dayId && dayById(p.dayId);
+  const facts = [d ? dayTitle(d) + (d.date ? ', ' + fmtDate(d.date) : '') : 'Pas encore placé dans un jour',
+    p.duration ? 'visite prévue : ' + fmtDur(p.duration * 60) : '', p.done ? 'déjà visité' : ''].filter(Boolean);
+  openModal(`<h2>${esc(p.name)}</h2>
+    <p class="muted" style="margin:-4px 0 0">${esc(facts.join(' – '))}</p>
+    <div class="photos" id="placePhotos"></div>
+    ${p.note ? `<div class="place-note">${esc(p.note)}</div>` : ''}
+    <p class="muted" style="margin:0">${esc(p.address)}</p>
+    <div class="modal-actions">
+      <button class="text-link" value="from" formnovalidate>Temps depuis ici</button>
+      <button class="text-link" value="move" formnovalidate>Déplacer le point</button>
+      <span class="grow"></span>
+      <button class="btn light" value="cancel" formnovalidate>Fermer</button>
+      <button class="btn" value="edit" formnovalidate>Modifier</button>
+    </div>`, (v) => {
+    if (v === 'edit') setTimeout(() => editPlace(p), 50);
+    if (v === 'move') { focusPlace(p, false); setTimeout(() => startMove(p), 700); }
+    if (v === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
+  });
+  fillPhotos($('#placePhotos'), p);
+}
+
 function editPlace(p) {
   openModal(`<h2>${esc(p.name)}</h2>
-    <div class="photos" id="placePhotos"></div>
     <label>Nom<input type="text" name="name" value="${esc(p.name)}" required></label>
     <label>Jour de visite<select name="dayId">${dayOptions(p.dayId)}</select></label>
     <label>Durée de la visite (minutes)<input type="number" name="duration" min="0" step="5" value="${p.duration ?? 60}"></label>
@@ -581,7 +606,6 @@ function editPlace(p) {
     if (dayId === '__new') dayId = addDay().id;
     if (dayId !== p.dayId) movePlaceToDay(p, dayId); else { save(); renderAll(); }
   });
-  fillPhotos($('#placePhotos'), p);
 }
 function editDay(d) {
   openModal(`<h2>${esc(dayTitle(d))}</h2>
@@ -746,7 +770,7 @@ function placeRow(p, extraRight = '', showDay = true) {
   </div>`;
 }
 function bindRows(root) {
-  $$('[data-focus]', root).forEach((el) => el.addEventListener('click', () => { const p = placeById(el.dataset.focus); if (p) focusPlace(p); }));
+  $$('[data-focus]', root).forEach((el) => el.addEventListener('click', () => { const p = placeById(el.dataset.focus); if (p) { focusPlace(p, false); showPlace(p); } }));
   $$('[data-edit]', root).forEach((el) => el.addEventListener('click', () => { const p = placeById(el.dataset.edit); if (p) editPlace(p); }));
 }
 
