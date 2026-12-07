@@ -462,15 +462,17 @@ async function photosFor(p) {
   // les liens des vues Mapillary expirent : on rafraîchit après 3 jours quand il y a du réseau
   if (old && (Date.now() - (old.t || 0) < 3 * 86400000 || !navigator.onLine)) return old;
   const coord = p.lat + '|' + p.lon;
-  const out = { wiki: null, photos: [], street: [] }; let failed = false;
-  try {
+  const out = { wiki: null, photos: [], street: [] };
+  // Wikipédia, Commons et Mapillary interrogés en même temps
+  const results = await Promise.allSettled([
+    (async () => {
     const w = await fetchJSON('https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord=' + coord +
       '&ggsradius=400&ggslimit=5&prop=pageimages|extracts|info|coordinates&inprop=url&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=640');
     const pages = Object.values(w.query?.pages || {}).filter((x) => x.thumbnail)
       .sort((a, b) => haversine(p, { lat: a.coordinates?.[0]?.lat ?? p.lat, lon: a.coordinates?.[0]?.lon ?? p.lon }) - haversine(p, { lat: b.coordinates?.[0]?.lat ?? p.lat, lon: b.coordinates?.[0]?.lon ?? p.lon }));
     if (pages[0]) out.wiki = { title: pages[0].title, img: pages[0].thumbnail.source, text: pages[0].extract || '', url: pages[0].fullurl };
-  } catch (e) { failed = true; }
-  try {
+    })(),
+    (async () => {
     const c = await fetchJSON('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggsnamespace=6&ggscoord=' + coord +
       '&ggsradius=250&ggslimit=16&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=480', 25000);
     out.photos = Object.values(c.query?.pages || {})
@@ -478,8 +480,8 @@ async function photosFor(p) {
       .filter(({ i }) => i && /jpeg|png|webp/.test(i.mime || '') && i.thumburl)
       .slice(0, 12)
       .map(({ i }) => ({ src: i.thumburl, page: i.descriptionurl, by: stripTags(i.extmetadata?.Artist?.value).slice(0, 60), lic: i.extmetadata?.LicenseShortName?.value || '' }));
-  } catch (e) { failed = true; }
-  try {
+    })(),
+    (async () => {
     const d = 0.0012; // environ 130 m autour du lieu
     const m = await fetchJSON('https://graph.mapillary.com/images?access_token=' + encodeURIComponent(MAPILLARY_TOKEN) +
       '&fields=id,thumb_256_url,thumb_1024_url,captured_at,is_pano,geometry&limit=40&bbox=' + [p.lon - d, p.lat - d, p.lon + d, p.lat + d].join(','), 20000);
@@ -487,7 +489,9 @@ async function photosFor(p) {
       .map((x) => ({ id: x.id, small: x.thumb_256_url, big: x.thumb_1024_url, pano: !!x.is_pano, year: x.captured_at ? new Date(x.captured_at).getFullYear() : '',
         dist: haversine(p, { lat: x.geometry.coordinates[1], lon: x.geometry.coordinates[0] }) }))
       .sort((a, b) => a.dist - b.dist).slice(0, 10);
-  } catch (e) { failed = true; }
+    })()
+  ]);
+  const failed = results.some((x) => x.status === 'rejected');
   if (failed && old) return old;
   if (!failed) {  // on ne garde en mémoire que les recherches complètes
     out.t = Date.now();
