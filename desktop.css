@@ -99,11 +99,12 @@
     filter: drop-shadow(0 6px 6px rgb(var(--ink-rgb) / .12)) drop-shadow(0 22px 30px rgb(var(--ink-rgb) / .22)); transition: none; }
 
   /* la feuille : papier teinté, coin bas droit replié (découpé ici, le pli est dessiné par .win-fold) */
-  .win-paper { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+  .win-paper { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; zoom: var(--k, 1); /* --k : desktop.js, suit la taille de la feuille */
     border-radius: var(--radius-photo);
     background: var(--paper-tint, none), var(--grain), var(--paper);
-    -webkit-mask: linear-gradient(315deg, transparent calc(var(--desk-fold) * .7), #000 calc(var(--desk-fold) * .7));
-            mask: linear-gradient(315deg, transparent calc(var(--desk-fold) * .7), #000 calc(var(--desk-fold) * .7)); }
+    --cut: calc(var(--desk-fold) * .7 / var(--k, 1));  /* le coin replié garde sa taille quel que soit le zoom */
+    -webkit-mask: linear-gradient(315deg, transparent var(--cut), #000 var(--cut));
+            mask: linear-gradient(315deg, transparent var(--cut), #000 var(--cut)); }
   .desk-win[data-win="places"] { --paper-tint: var(--desk-paper-places); }
   .desk-win[data-win="plan"]   { --paper-tint: var(--desk-paper-plan); }
   .desk-win[data-win="times"]  { --paper-tint: var(--desk-paper-times); }
