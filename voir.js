@@ -60,11 +60,11 @@ function render(s) {
   map.attributionControl.setPrefix('');
   const pts = [], markers = {};
   // même punaise que dans l'app (pinIcon, app.js), sans l'animation
-  const pin = (color, label) => L.divIcon({ className: '', iconSize: [40, 50], iconAnchor: [22, 46], popupAnchor: [-5, -38],
-    html: `<div class="wc-pin"><svg viewBox="0 0 40 50" width="40" height="50" aria-hidden="true">
-      <g class="pin-shadow" filter="url(#pin-soft)"><path d="M22 46 L33 41" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
-        <ellipse cx="33" cy="40" rx="8.5" ry="4.6" transform="rotate(-18 33 40)" fill="${tok('ink')}" fill-opacity=".2"/></g>
-      <g class="pin-body"><path d="M18.2 26 L22 46 L19.6 26Z" fill="${tok('pin-needle')}" stroke="${tok('pin-needle')}" stroke-width=".9" stroke-linejoin="round"/>
+  const pin = (color, label) => L.divIcon({ className: '', iconSize: [40, 60], iconAnchor: [24, 56], popupAnchor: [-7, -48],
+    html: `<div class="wc-pin"><svg viewBox="0 0 40 60" width="40" height="60" aria-hidden="true">
+      <g class="pin-shadow" filter="url(#pin-soft)"><path d="M24 56 L36 50" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
+        <ellipse cx="36" cy="49" rx="8.5" ry="4.6" transform="rotate(-18 36 49)" fill="${tok('ink')}" fill-opacity=".2"/></g>
+      <g class="pin-body"><path d="M18.1 26 L24 56 L19.7 26Z" fill="${tok('pin-needle')}" stroke="${tok('pin-needle')}" stroke-width=".9" stroke-linejoin="round"/>
         <ellipse cx="18.6" cy="26.3" rx="4.6" ry="2" fill="${color}" stroke="${tok('ink')}" stroke-opacity=".25" stroke-width=".9"/>
         <circle cx="17" cy="15" r="12.5" fill="${color}" fill-opacity=".92" stroke="${color}" stroke-width="2" filter="url(#wc-edge)"/>
         <circle cx="17" cy="15" r="12.5" fill="url(#pin-shade)"/>
