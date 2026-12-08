@@ -223,7 +223,17 @@
     const p = pos(id); clampPos(p);
     const w = wins[id];
     Object.assign(w.style, { left: p.x + 'px', top: p.y + 'px', width: p.w + 'px', height: p.h + 'px' });
+    w.style.setProperty('--k', zoomOf(p));
     w.hidden = !p.open;
+  }
+  /* le contenu suit la taille de la feuille : agrandir la feuille en tirant le coin agrandit le texte, les pictos
+     et les marges (CSS zoom). On prend le plus petit des deux rapports (largeur, hauteur) : élargir seulement
+     garde la même taille de texte et laisse le planning passer sur deux colonnes. Bornes pour rester lisible. */
+  function zoomOf(p) {
+    const phone = innerWidth < 900;
+    const refW = phone ? Math.min(innerWidth - 20, 420) : 420, refH = phone ? innerHeight * .5 : 520;
+    const k = Math.min(p.w / refW, p.h / refH);
+    return Math.round(Math.min(1.7, Math.max(phone ? .9 : .8, k)) * 100) / 100;
   }
   function placeTopbar() {
     const p = pos('topbar'); clampPos(p, 160);
