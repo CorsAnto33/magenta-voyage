@@ -61,6 +61,7 @@
   --day-none: #cfc5cd;          /* lieu pas encore placé dans un jour */
   --pin-new: var(--peach);      /* punaise temporaire « + » */
   --pin-needle: var(--ink-quiet); /* aiguille des punaises */
+  --pin-unplaced: var(--magenta-brush); /* punaise d'un lieu pas encore placé dans un jour : magenta pastel */
   --route-free: var(--magenta); /* trait d'un itinéraire hors planning */
 
   /* =========== 3. RÔLES (à utiliser dans le CSS) =========== */

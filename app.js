@@ -368,7 +368,7 @@ function renderMarkers() {
   markersLayer.clearLayers(); markerById = {};
   for (const p of trip().places) {
     const label = p.dayId ? String(placesOfDay(p.dayId).indexOf(p) + 1) : '';
-    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId), label, p.id === selectedFrom, p.done, p.id), title: p.name });
+    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId) === UNPLANNED ? tok('pin-unplaced') : dayColor(p.dayId), label, p.id === selectedFrom, p.done, p.id), title: p.name });
     m.bindPopup(() => popupHtml(p), { maxWidth: 260, minWidth: 220 });
     m.on('popupopen', async () => {
       const r = await photosFor(p);

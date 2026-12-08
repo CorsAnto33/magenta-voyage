@@ -82,7 +82,7 @@ function render(s) {
       markers[di + ':' + i] = L.marker([p.lat, p.lon], { icon: pin(d.color, i + 1), title: p.name }).bindPopup(`<b>${esc(p.name)}</b><br><span class="muted">${esc(d.title)}, ${frHour(p.at)}</span>`).addTo(map);
     });
   });
-  (s.other || []).forEach((p) => { pts.push([p.lat, p.lon]); L.marker([p.lat, p.lon], { icon: pin(tok('day-none'), ''), title: p.name }).bindPopup(`<b>${esc(p.name)}</b>`).addTo(map); });
+  (s.other || []).forEach((p) => { pts.push([p.lat, p.lon]); L.marker([p.lat, p.lon], { icon: pin(tok('pin-unplaced') || tok('day-none'), ''), title: p.name }).bindPopup(`<b>${esc(p.name)}</b>`).addTo(map); });
   if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 }); else map.setView([30, 20], 2);
   syncPinScale();
   document.querySelectorAll('.place[data-d]').forEach((el) => el.addEventListener('click', () => {
