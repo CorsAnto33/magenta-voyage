@@ -692,7 +692,7 @@ async function fillPhotos(box, p) {
 /* ================= modal ================= */
 function openModal(html, onSubmit) {
   const dlg = $('#modal'), form = $('#modalForm');
-  form.innerHTML = html;
+  form.innerHTML = html; delete dlg.dataset.dirty;
   form.onsubmit = (e) => {
     const v = e.submitter?.value || 'ok';
     if (v === 'cancel') return;
@@ -703,6 +703,27 @@ function openModal(html, onSubmit) {
   dlg.showModal();
   return form;
 }
+/* ---- toucher à côté d'une fenêtre la ferme (comme son bouton « fermer » ou « Annuler ») ----
+   Seulement un vrai toucher : appui et relâché tous deux hors de la fenêtre, sans glisser.
+   Une fenêtre où l'on a commencé à écrire ne se ferme pas : elle frémit pour le rappeler. */
+(() => {
+  let down = null;
+  const outside = (dlg, e) => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  document.addEventListener('pointerdown', (e) => {
+    const dlg = e.target.closest?.('dialog[open]');
+    down = dlg && e.target === dlg && outside(dlg, e) ? { dlg, x: e.clientX, y: e.clientY } : null;
+  }, true);
+  document.addEventListener('click', (e) => {
+    const d = down; down = null;
+    if (!d || e.target !== d.dlg || !outside(d.dlg, e) || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
+    if (d.dlg.dataset.dirty) { d.dlg.classList.remove('nudge'); void d.dlg.offsetWidth; d.dlg.classList.add('nudge'); return; }
+    d.dlg.close();
+  }, true);
+  // on a commencé à écrire dans une fenêtre : elle ne se ferme plus d'un toucher à côté
+  document.addEventListener('input', (e) => { const dlg = e.target.closest?.('dialog'); if (dlg) dlg.dataset.dirty = '1'; }, true);
+  document.addEventListener('close', (e) => { if (e.target.matches?.('dialog')) delete e.target.dataset.dirty; }, true);
+})();
+
 /* ---- la corbeille : ce qu'on supprime est froissé en boule et jeté dans une corbeille en osier ----
    La feuille part de l'endroit où elle était (la fenêtre de confirmation), se froisse, décrit une courbe
    et tombe dans la corbeille qui apparaît en bas de l'écran. Décoratif : la suppression est déjà faite. Styles : objets.css. */

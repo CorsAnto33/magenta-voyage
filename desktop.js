@@ -262,6 +262,13 @@
     if (top) front(top); else syncDock();
   }
 
+  /* téléphone : toucher la carte à côté des feuilles range celle du dessus (un déplacement de carte ne compte pas) */
+  if (typeof map !== 'undefined') map.on('click', () => {
+    if (!active || !matchMedia('(max-width: 899px)').matches) return;
+    const top = [...desk.order].reverse().find((x) => pos(x).open);
+    if (top) close(top);
+  });
+
   /* --- la barre du bas : une étiquette par feuille --- */
   const dock = document.createElement('nav');
   dock.className = 'desk-dock'; dock.setAttribute('aria-label', 'Feuilles du bureau');

@@ -180,6 +180,8 @@
       $('[data-al-next]', dlg).onclick = () => turn(1);
       dlg.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); });
       bindDrag($('.al-book', dlg)); bindStore($('.al-book', dlg));
+      // toucher la table à côté du livre ferme l'album
+      $('.al-stage', dlg).addEventListener('click', (e) => { if (e.target.classList.contains('al-stage')) dlg.close(); });
       let faces = null;
       matchMedia('(min-width: 900px)').addEventListener('change', () => { if (dlg.open && faces) { flipped = 0; render(faces); } });
       dlg.addEventListener('mv:faces', (e) => { faces = e.detail; });
