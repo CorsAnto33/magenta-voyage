@@ -176,13 +176,7 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
   .leaflet-top.leaflet-right { right: calc(2 * (var(--fab-size) + var(--space-4))); }
 }
 
-@media (min-width: 900px) {
-  .sheet { left: 14px; right: auto; bottom: 14px; width: var(--sheet-desktop-width); height: calc(100vh - 150px) !important; }
-  .sheet-paper { border-radius: 0 0 22px 22px; }
-  .sheet-handle { visibility: hidden; padding-top: var(--space-7); }
-  .fab-locate, .fab-fit { --fab-base: 0px; }
-  .topbar { left: 448px; }
-}
+/* ordinateur (900 px et plus) : voir desktop.css */
 .sheet-handle { flex-direction: column; align-items: center; gap: var(--space-1); }
 .sheet[data-state="full"] .sheet-handle::after { content: "voir la carte"; font-family: var(--font-hand); font-weight: var(--weight-semi); font-size: var(--hand-xs); line-height: 1; color: var(--magenta); }
 .sheet[data-state="full"] .sheet-handle { padding-bottom: var(--space-1); }

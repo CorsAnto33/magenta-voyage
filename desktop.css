@@ -1,0 +1,155 @@
+/* boutons et feuilles du bureau : ordinateur seulement */
+.widen, .to-desk, .desk-win, .desk-dock { display: none; }
+
+/* Version ordinateur (900 px et plus) : le carnet tient toute la hauteur à gauche, la carte prend le reste.
+   Le téléphone n'est pas touché : tout est dans ce @media. Valeurs : tokens.css (section 11 et 12).
+   Largeur du carnet réglable : poignée sur le bord droit (desktop.js), bouton « Élargir » près du titre. */
+
+@media (min-width: 900px) {
+  /* la carte commence là où le carnet s'arrête : plus besoin de décaler les points sous le volet */
+  #map { left: var(--panel-w); }
+
+  /* titre du voyage et recherche en haut du carnet */
+  .topbar { right: auto; width: var(--panel-w); padding: calc(var(--space-10) + var(--safe-top)) calc(var(--space-10) + 14px) var(--space-4) var(--space-10); }
+  .trip-btn { max-width: calc(100% - 120px); }
+  .widen { display: inline-flex; align-items: center; gap: var(--space-3); width: auto; height: auto; padding: var(--space-2) var(--space-3);
+    position: absolute; top: calc(var(--space-10) + var(--safe-top)); right: calc(var(--space-9) + 14px);
+    font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); line-height: 1; color: var(--ink-soft); }
+  .widen:hover, .to-desk:hover { color: var(--magenta); }
+  .to-desk { display: inline-flex; align-items: center; gap: var(--space-3); width: auto; height: auto; padding: var(--space-2) var(--space-3);
+    position: absolute; top: calc(var(--space-10) + var(--safe-top) + 30px); right: calc(var(--space-9) + 14px);
+    font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); line-height: 1; color: var(--ink-soft); }
+  .search-results { max-height: 60vh; }
+
+  /* la feuille devient une page de carnet pleine hauteur, bord droit déchiré */
+  .sheet { top: 0; bottom: 0; left: 0; right: auto; width: var(--panel-w); max-width: none; height: auto !important; margin: 0;
+    transition: none; filter: drop-shadow(3px 0 12px rgb(var(--ink-rgb) / .14)); }
+  .sheet-paper { padding-top: calc(var(--topbar-bottom, 130px) + var(--space-4)); padding-right: 14px;
+    -webkit-mask: var(--deckle-side) right top / 18px 400px repeat-y, linear-gradient(#000, #000) 0 0 / calc(100% - 17px) 100% no-repeat;
+            mask: var(--deckle-side) right top / 18px 400px repeat-y, linear-gradient(#000, #000) 0 0 / calc(100% - 17px) 100% no-repeat; }
+  .sheet-handle { display: none; }
+  .tabs { padding: 0 var(--space-8) var(--space-3); max-width: 680px; }
+  .tabs button { padding-bottom: var(--space-7); }
+  .tabs button:hover { color: var(--ink-soft); }
+  .tabs button.active:hover { color: var(--ink); }
+  .sheet-body { padding: var(--space-5) var(--space-10) var(--space-11); container: panel / inline-size; scrollbar-width: thin; scrollbar-color: rgb(var(--ink-rgb) / .2) transparent; }
+
+  /* poignée pour élargir le carnet à la souris */
+  .panel-resize { position: absolute; top: 0; bottom: 0; right: 0; width: 18px; z-index: 2; cursor: col-resize; touch-action: none; }
+  .panel-resize::before { content: ""; position: absolute; top: 50%; left: 4px; width: 5px; height: 54px; margin-top: -27px; border-radius: var(--radius-stroke);
+    background: var(--c-handle); transition: background var(--dur-fast), height var(--dur-fast); }
+  .panel-resize:hover::before, .panel-resize:focus-visible::before, body.resizing .panel-resize::before { background: var(--magenta-brush); height: 90px; margin-top: -45px; }
+  body.resizing, body.resizing * { cursor: col-resize !important; user-select: none; }
+  body.resizing #map { pointer-events: none; }
+
+  /* boutons de la carte : plus de volet en bas */
+  .fab-locate, .fab-fit { --fab-base: 0px; right: var(--space-8); }
+  .leaflet-top.leaflet-right { top: var(--space-6); right: var(--space-2); }
+
+  /* messages et fenêtres centrés sur la carte, fenêtres plus larges */
+  .toast { left: calc(var(--panel-w) + (100vw - var(--panel-w)) / 2); top: calc(var(--space-11) + var(--safe-top)); }
+  dialog { width: min(92vw, 560px); }
+
+  /* survol à la souris : la ligne et son épingle s'éclairent ensemble */
+  .place { border-radius: var(--radius-field); transition: background var(--dur-fast); }
+  .place:hover { background: rgb(var(--rose-rgb) / .22); }
+  .place .info:hover .name { color: var(--magenta); }
+  .icon-btn:hover:not(:disabled) { background: rgb(var(--ink-rgb) / .06); }
+  .wc-pin.hover svg { filter: drop-shadow(0 0 5px var(--shine)) drop-shadow(0 0 3px var(--magenta)); }
+  .wc-pin.hover { transform: translateY(-4px); }
+  .wc-pin { transition: transform var(--dur-fast); }
+}
+
+/* carnet élargi : planning et lieux sur deux colonnes (et plus si très large) */
+@container panel (min-width: 680px) {
+  #tab-plan:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); column-gap: var(--space-11); align-items: start; }
+  #tab-plan > :not(.day) { grid-column: 1 / -1; }
+  #tab-plan > .add-link { justify-self: start; }
+  #tab-places:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); column-gap: var(--space-11); align-items: center; }
+  #tab-places > :not(.place) { grid-column: 1 / -1; }
+  #tab-places > .place { border-bottom: var(--border-dashed); }
+}
+
+/* téléphone couché (plus de 900 px de large) : pas assez de place pour un carnet large */
+@media (min-width: 900px) and (max-height: 560px) { .widen, .to-desk { display: none; } .trip-btn { max-width: 100%; } }
+
+@media (min-width: 900px) and (prefers-reduced-motion: reduce) {
+  .panel-resize::before, .wc-pin, .place { transition: none; }
+}
+
+/* ================= le petit bureau : des feuilles libres sur la carte ================= */
+@media (min-width: 900px) {
+  body.bureau #map { left: 0; }
+  body.bureau .sheet, body.bureau .widen, body.bureau .to-desk { display: none; }
+  body.bureau .toast { left: 50%; }
+
+  /* titre + recherche : un morceau de papier qu'on déplace en tirant le ruban du titre */
+  body.bureau .topbar { right: auto; padding: 0; z-index: calc(var(--z-desk) + 50); }
+  body.bureau .trip-btn { max-width: 100%; cursor: grab; }
+  body.bureau .topbar.lifting .search { box-shadow: var(--desk-shadow-lift); }
+
+  body.bureau .desk-win { display: block; position: fixed; z-index: calc(var(--z-desk) + var(--z, 0));
+    transform: rotate(calc(var(--tilt, 1) * var(--desk-tilt)));
+    filter: drop-shadow(0 2px 3px rgb(var(--ink-rgb) / .10)) drop-shadow(0 9px 16px rgb(var(--ink-rgb) / .14));
+    transition: transform var(--dur-fast) var(--ease-paper), filter var(--dur-fast); }
+  body.bureau .desk-win[hidden] { display: none; }
+  body.bureau .desk-win.front { transform: none; }
+  body.bureau .desk-win.lifting { transform: rotate(calc(var(--tilt, 1) * -.4deg)) scale(1.012);
+    filter: drop-shadow(0 6px 6px rgb(var(--ink-rgb) / .12)) drop-shadow(0 22px 30px rgb(var(--ink-rgb) / .22)); transition: none; }
+
+  /* la feuille : papier teinté, coin bas droit replié (découpé ici, le pli est dessiné par .win-fold) */
+  .win-paper { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+    border-radius: var(--radius-photo);
+    background: var(--paper-tint, none), var(--grain), var(--paper);
+    -webkit-mask: linear-gradient(315deg, transparent calc(var(--desk-fold) * .7), #000 calc(var(--desk-fold) * .7));
+            mask: linear-gradient(315deg, transparent calc(var(--desk-fold) * .7), #000 calc(var(--desk-fold) * .7)); }
+  .desk-win[data-win="places"] { --paper-tint: var(--desk-paper-places); }
+  .desk-win[data-win="plan"]   { --paper-tint: var(--desk-paper-plan); }
+  .desk-win[data-win="times"]  { --paper-tint: var(--desk-paper-times); }
+  .desk-win[data-win="prep"]   { --paper-tint: var(--desk-paper-prep); }
+  .desk-win[data-win="carnet"] { --paper-tint: var(--desk-paper-carnet); }
+  .desk-win[data-win="more"]   { --paper-tint: var(--desk-paper-more); }
+
+  .win-head { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-10) var(--space-6) var(--space-3) var(--space-10); cursor: grab; flex: none; }
+  .win-head h2 { flex: 1; margin: 0; font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xl); line-height: 1; color: var(--ink); user-select: none; }
+  .win-close { color: var(--ink-quiet); }
+  .win-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-2) var(--space-10) var(--space-11); container: panel / inline-size;
+    scrollbar-width: thin; scrollbar-color: rgb(var(--ink-rgb) / .2) transparent; }
+  .win-body > .tab-panel > h3:first-child, .win-body > .tab-panel > .summary:first-child { margin-top: 0; }
+
+  /* ruban adhésif pour attraper la feuille */
+  .win-tape { position: absolute; top: -11px; left: 50%; width: 118px; height: 26px; margin-left: -59px; transform: rotate(calc(var(--tilt, 1) * -2.5deg));
+    background: var(--wash-tape); clip-path: var(--tape-edge); opacity: .92; cursor: grab; }
+  .desk-win[data-win="plan"] .win-tape, .desk-win[data-win="times"] .win-tape { background: var(--wash-tape-mint); }
+  /* Préparer est un post-it : pas de ruban, une bande collante un peu plus foncée en haut */
+  .desk-win[data-win="prep"] .win-tape { display: none; }
+  .desk-win[data-win="prep"] .win-paper { border-radius: 2px 3px 6px 2px; }
+  .desk-win[data-win="prep"] .win-head { background: rgb(var(--butter-rgb) / .55); padding-top: var(--space-9); }
+
+  /* coin corné : tirer pour agrandir */
+  .win-fold { position: absolute; right: 0; bottom: 0; width: var(--desk-fold); height: var(--desk-fold); cursor: nwse-resize;
+    background: linear-gradient(315deg, transparent 50%, var(--paper-2) 50%);
+    border-radius: 0 0 0 2px; filter: drop-shadow(-1px -1px 1.5px rgb(var(--ink-rgb) / .18)); }
+  .desk-win:hover .win-fold { background: linear-gradient(315deg, transparent 50%, var(--rose) 50%); }
+
+  body.desk-dragging, body.desk-dragging * { cursor: grabbing !important; user-select: none; }
+  body.desk-dragging #map { pointer-events: none; }
+
+  /* la barre du bas : les étiquettes des feuilles */
+  body.bureau .desk-dock { display: flex; align-items: center; gap: var(--space-2) var(--space-6); position: fixed; left: 50%; bottom: var(--space-8); transform: translateX(-50%);
+    z-index: calc(var(--z-desk) + 60); padding: var(--space-3) var(--space-10) var(--space-4); max-width: calc(100vw - 2 * (var(--fab-size) + var(--space-10)));
+    background: var(--grain), var(--paper); border-radius: var(--radius-blob); box-shadow: var(--shadow-md); }
+  .desk-dock button { border: 0; background: transparent; padding: var(--space-2) var(--space-2) var(--space-5); white-space: nowrap;
+    font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-md); line-height: 1; color: var(--ink-quiet); }
+  .desk-dock button:hover { color: var(--ink-soft); }
+  .desk-dock button.open { color: var(--ink-soft); background: var(--brush) center bottom 2px / 70% 7px no-repeat; opacity: 1; }
+  .desk-dock button.front { color: var(--ink); background-size: 80% 10px; }
+  .desk-dock .dock-sep { width: 0; height: 24px; border-left: 1.5px dashed var(--ink-faint); margin: 0 var(--space-2); }
+  .desk-dock .dock-small { font-family: var(--font-text); font-weight: var(--weight-semi); font-size: var(--text-sm); color: var(--ink-soft); padding-bottom: var(--space-2);
+    text-decoration: underline; text-decoration-color: rgb(var(--ink-rgb) / .25); text-underline-offset: 3px; }
+  .desk-dock .dock-small:hover { color: var(--magenta); }
+
+  body.bureau .leaflet-top.leaflet-right { top: var(--space-6); right: var(--space-2); }
+  body.bureau .fab-locate, body.bureau .fab-fit { z-index: calc(var(--z-desk) + 60); }
+}
+@media (min-width: 900px) and (prefers-reduced-motion: reduce) { body.bureau .desk-win { transition: none; } }
