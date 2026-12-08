@@ -58,6 +58,9 @@ function render(s) {
   const map = L.map('vMap', { zoomControl: true, scrollWheelZoom: false, tapHold: false });
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap', className: 'wc-tiles' }).addTo(map);
   map.attributionControl.setPrefix('');
+  // même règle que l'app : les punaises rapetissent au dézoom
+  const syncPinScale = () => { const k = Math.max(0.4, Math.min(1, 0.4 + (map.getZoom() - 4) * 0.075)); map.getContainer().style.setProperty('--pin-scale', k.toFixed(3)); map.getContainer().classList.toggle('pins-small', k < 0.62); };
+  map.on('zoom zoomend', syncPinScale);
   const pts = [], markers = {};
   // même punaise que dans l'app (pinIcon, app.js), sans l'animation
   const pin = (color, label) => L.divIcon({ className: '', iconSize: [40, 60], iconAnchor: [24, 56], popupAnchor: [-7, -48],
@@ -81,6 +84,7 @@ function render(s) {
   });
   (s.other || []).forEach((p) => { pts.push([p.lat, p.lon]); L.marker([p.lat, p.lon], { icon: pin(tok('day-none'), ''), title: p.name }).bindPopup(`<b>${esc(p.name)}</b>`).addTo(map); });
   if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 }); else map.setView([30, 20], 2);
+  syncPinScale();
   document.querySelectorAll('.place[data-d]').forEach((el) => el.addEventListener('click', () => {
     const m = markers[el.dataset.d + ':' + el.dataset.i]; if (!m) return;
     $('#vMap').scrollIntoView({ behavior: 'smooth', block: 'center' });

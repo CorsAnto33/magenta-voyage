@@ -310,6 +310,15 @@ if ('ResizeObserver' in window) new ResizeObserver(syncTopbarBottom).observe(doc
 window.addEventListener('resize', syncTopbarBottom);
 syncTopbarBottom();
 map.attributionControl.setPrefix('');
+// les punaises rapetissent quand on dézoome (taille 1 dès le zoom 12, 40 % au zoom 4 et moins)
+function pinScaleFor(z) { return Math.max(0.4, Math.min(1, 0.4 + (z - 4) * 0.075)); }
+function syncPinScale(m) {
+  const k = pinScaleFor(m.getZoom());
+  m.getContainer().style.setProperty('--pin-scale', k.toFixed(3));
+  m.getContainer().classList.toggle('pins-small', k < 0.62);
+}
+map.on('zoom zoomend', () => syncPinScale(map));
+syncPinScale(map);
 const markersLayer = L.layerGroup().addTo(map);
 const routeLayer = L.layerGroup().addTo(map);
 let markerById = {};

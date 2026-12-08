@@ -80,7 +80,7 @@
 .stay-missing { margin: 10px 0 0; padding: 6px 10px; border-left: 3px solid var(--day-7, #f0a296); background: rgb(var(--peach-rgb, 251 220 198) / .4); font-size: var(--text-sm, 13px); }
 .stay-results button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px dashed var(--c-field-border, #eadfe6); background: transparent; padding: 8px 4px; font-weight: 700; color: var(--ink); }
 .stay-results small { display: block; color: var(--ink-soft); font-weight: 400; font-size: var(--text-xs, 12px); }
-.wc-stay { width: 34px; height: 30px; }
+.wc-stay { width: 34px; height: 30px; transform: scale(var(--pin-scale, 1)); transform-origin: 17px 26px; } /* rapetisse au dézoom comme les punaises */
 .wc-stay svg { overflow: visible; }
 
 /* ---------- planning : hôtel du matin et du soir ---------- */
