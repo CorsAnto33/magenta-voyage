@@ -57,3 +57,71 @@ path.yarn-strands.yarn-new { stroke-dasharray: none; stroke-dashoffset: 0; opaci
 @keyframes tk-hole { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes tk-print { from { opacity: 0; filter: blur(1.5px); } to { opacity: .9; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .ticket.fresh, .ticket.fresh .tk-hole, .ticket.fresh .tk-done { animation: none; } }
+
+/* ---------- l'album photo (album.js) ----------
+   Le livre est posé sur la table : couverture en toile, pages crème qui tournent autour de la reliure. */
+.album-card { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; border: 0; margin: 10px 0 4px; padding: 12px 14px; color: var(--ink);
+  background: var(--grain), rgb(255 255 255 / .55); border-radius: var(--radius-blob); }
+.album-card b { font-family: var(--font-hand); font-size: 27px; font-weight: 700; }
+.album-mini { flex: none; width: 46px; height: 60px; border-radius: 2px 5px 5px 2px; background: var(--album-cloth-weave), var(--album-cloth);
+  box-shadow: inset 5px 0 0 rgb(var(--ink-rgb) / .14), 2px 3px 6px rgb(var(--ink-rgb) / .25); transform: rotate(-4deg); position: relative; }
+.album-mini::after { content: ""; position: absolute; left: 12px; right: 6px; top: 20px; height: 13px; background: var(--wash-label); }
+
+.album-dlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; padding: 0; overflow: hidden;
+  background: radial-gradient(70% 50% at 50% 45%, rgb(var(--peach-rgb) / .35), transparent 75%), var(--grain), var(--paper-2); }
+.album-dlg[open] { display: flex; flex-direction: column; }
+.al-head, .al-foot { display: flex; align-items: center; gap: 10px; padding: calc(8px + var(--safe-top)) 14px 4px; }
+.al-foot { padding: 6px 14px calc(12px + var(--safe-bottom)); justify-content: space-between; }
+.al-count { font-family: var(--font-hand); font-weight: 700; font-size: var(--hand-md); }
+.al-hint { font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); color: var(--ink-soft); text-align: center; }
+.al-foot .text-link:disabled { visibility: hidden; }
+@media (max-width: 560px) { .al-hint { display: none; } }
+.al-stage { flex: 1; min-height: 0; display: grid; place-items: center; perspective: 2200px; overflow: hidden; touch-action: pan-y; }
+
+/* une page : largeur selon l'écran, hauteur selon --album-ratio */
+.al-book { --pw: min(86vw, calc((100dvh - 150px) / var(--album-ratio)), 430px); position: relative; width: var(--pw); height: calc(var(--pw) * var(--album-ratio));
+  transform-style: preserve-3d; transform: translateX(var(--shift, 0%)); transition: transform var(--album-turn) var(--ease-paper); user-select: none; cursor: grab; }
+.al-book.spread { --pw: min(44vw, calc((100dvh - 150px) / var(--album-ratio)), 480px); width: calc(2 * var(--pw)); }
+.al-leaf { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform-origin: left center; transform-style: preserve-3d; }
+.al-book.spread .al-leaf { left: 50%; width: 50%; }
+.al-leaf.turning { transition: transform var(--album-turn) cubic-bezier(.45, .05, .3, 1); }
+.al-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden;
+  background: var(--grain), var(--album-page); border-radius: 1px 4px 4px 1px;
+  box-shadow: inset 10px 0 14px -8px rgb(var(--ink-rgb) / .22), 0 2px 6px rgb(var(--ink-rgb) / .18);
+  display: flex; flex-direction: column; padding: 7% 8% 6% 10%; }
+.al-backside { transform: rotateY(180deg); border-radius: 4px 1px 1px 4px; box-shadow: inset -10px 0 14px -8px rgb(var(--ink-rgb) / .22), 0 2px 6px rgb(var(--ink-rgb) / .18); }
+/* la lumière sur la page qui se soulève */
+.al-face::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--shade, 0);
+  background: linear-gradient(90deg, rgb(var(--ink-rgb) / .45), rgb(var(--ink-rgb) / .05) 60%, rgb(255 255 255 / .25)); }
+.al-backside::after { background: linear-gradient(270deg, rgb(var(--ink-rgb) / .45), rgb(var(--ink-rgb) / .05) 60%, rgb(255 255 255 / .25)); }
+
+/* couverture en toile, étiquette collée */
+.al-cover, .al-back, .al-cover-in { background: var(--album-cloth-weave), var(--album-cloth); padding: 0; }
+.al-cover { box-shadow: inset 14px 0 0 rgb(var(--ink-rgb) / .12), inset 16px 0 6px -2px rgb(var(--ink-rgb) / .15), 0 4px 14px rgb(var(--ink-rgb) / .3); justify-content: center; align-items: center; }
+.al-cover-in { background: var(--grain), var(--album-page); filter: brightness(.97); }
+.al-cover-label { width: 72%; padding: 16px 14px 18px; text-align: center; background: var(--grain), var(--album-page); transform: rotate(-1.5deg);
+  font-family: var(--font-hand); font-weight: 700; font-size: clamp(28px, 7.5vw, 40px); line-height: 1.05; color: var(--ink);
+  box-shadow: 0 1px 2px rgb(var(--ink-rgb) / .3), inset 0 0 0 5px var(--album-page), inset 0 0 0 6.5px rgb(var(--ink-rgb) / .3); }
+.al-cover-kicker { display: block; font-size: .55em; color: var(--ink-soft); margin-bottom: 4px; }
+.al-first { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 8px; }
+.al-first-title { font-family: var(--font-hand); font-weight: 700; font-size: clamp(30px, 8vw, 44px); line-height: 1.05; background: var(--brush) center bottom / 90% 10px no-repeat; padding: 0 6px 6px; }
+.al-first-dates { font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-md); color: var(--ink-soft); }
+.al-empty { max-width: 24em; color: var(--ink-soft); font-size: var(--text-sm); margin-top: 14px; }
+
+/* photos tenues par quatre coins collés, un peu de travers */
+.al-photos { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; align-items: center; gap: 6%; }
+.al-photo { margin: 0; min-height: 0; max-height: 48%; display: flex; justify-content: center; transform: rotate(var(--r, 0deg)); }
+.al-n1 .al-photo { max-height: 82%; }
+.al-frame { position: relative; display: block; max-height: 100%; padding: 4px; background: #fff; box-shadow: 0 1px 2px rgb(var(--ink-rgb) / .25), 0 3px 8px rgb(var(--ink-rgb) / .12); }
+.al-frame img { display: block; max-width: 100%; max-height: calc(var(--pw) * var(--album-ratio) * .28); object-fit: contain; pointer-events: none; }
+.al-n1 .al-frame img { max-height: calc(var(--pw) * var(--album-ratio) * .56); }
+.al-photo { max-width: 100%; }
+.al-frame i { position: absolute; width: 18px; height: 18px; background: linear-gradient(135deg, var(--album-corner) 50%, transparent 50%); filter: drop-shadow(1px 1px 1px rgb(var(--ink-rgb) / .3)); }
+.al-frame i:nth-child(2) { left: -3px; top: -3px; }
+.al-frame i:nth-child(3) { right: -3px; top: -3px; transform: rotate(90deg); }
+.al-frame i:nth-child(4) { right: -3px; bottom: -3px; transform: rotate(180deg); }
+.al-frame i:nth-child(5) { left: -3px; bottom: -3px; transform: rotate(270deg); }
+.al-caption { margin-top: 4%; text-align: center; font-family: var(--font-hand); font-weight: 700; font-size: var(--hand-md); line-height: 1.1; }
+.al-caption small { display: block; font-weight: 600; font-size: var(--hand-xs); color: var(--ink-soft); }
+.al-note { margin: 4px 0 0; text-align: center; font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); line-height: 1.2; color: var(--ink-soft); }
+@media (prefers-reduced-motion: reduce) { .al-leaf.turning, .al-book { transition-duration: .01s; } }
