@@ -158,3 +158,35 @@ path.yarn-strands.yarn-new { stroke-dasharray: none; stroke-dashoffset: 0; opaci
 @keyframes env-flap { 0%, 27% { transform: rotateX(180deg); z-index: 0; } 32% { z-index: 3; } 39%, 100% { transform: rotateX(0); z-index: 3; } }
 @keyframes env-seal { 0%, 40% { opacity: 0; transform: scale(1.8) rotate(-20deg); } 49% { opacity: 1; transform: scale(.92) rotate(4deg); } 53%, 100% { opacity: 1; transform: scale(1) rotate(0); } }
 @keyframes env-fly { 0%, 62% { transform: none; opacity: 1; } 70% { transform: translateY(8px) rotate(-2deg); } 100% { transform: translate(60vw, -70vh) rotate(-24deg) scale(.5); opacity: .2; } }
+
+/* ---------- l'agenda papier : le planning (renderPlan dans app.js) ----------
+   Une page à spirale par jour, lignée ; on feuillette du doigt (défilement aimanté) ou par les onglets intercalaires. */
+.ag-tabs { display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none; margin: var(--space-6) 0 -6px; padding: 0 6px; position: relative; z-index: 1; }
+.ag-tabs::-webkit-scrollbar { display: none; }
+.ag-tabs button { flex: none; border: 0; padding: 5px 11px 9px; margin-top: 5px; border-radius: 7px 9px 0 0 / 7px 8px 0 0;
+  background: color-mix(in srgb, var(--day) 55%, var(--agenda-paper)); color: var(--ink-soft);
+  font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); line-height: 1; white-space: nowrap;
+  box-shadow: inset 0 -4px 5px -3px rgb(var(--ink-rgb) / .15); transition: margin var(--dur-fast), padding var(--dur-fast); }
+.ag-tabs button.active { margin-top: 0; padding-bottom: 14px; background: color-mix(in srgb, var(--day) 85%, var(--agenda-paper)); color: var(--ink); }
+.agenda { display: flex; column-gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+  align-items: flex-start; padding: 16px 6px 14px; margin: 0 -6px; scroll-padding-inline: 6px; }
+.agenda::-webkit-scrollbar { display: none; }
+.agenda > .day { flex: 0 0 calc(100% - 4px); min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; margin: 0; padding: 30px 12px 12px 14px;
+  background:
+    var(--agenda-spiral) 10px 0 / 18px 28px repeat-x,
+    linear-gradient(color-mix(in srgb, var(--day) 30%, transparent), color-mix(in srgb, var(--day) 30%, transparent)) 0 0 / 100% 22px no-repeat,
+    repeating-linear-gradient(transparent 0 calc(var(--agenda-step) - 1px), var(--agenda-line) calc(var(--agenda-step) - 1px) var(--agenda-step)) 0 90px,
+    var(--grain), var(--agenda-paper);
+  border-radius: 2px 3px 5px 3px;
+  /* deux ou trois pages en dessous, décalées comme un vrai agenda */
+  box-shadow: 0 1px 2px rgb(var(--ink-rgb) / .14), 2px 3px 0 -1px var(--agenda-paper), 2px 3px 1px -.5px rgb(var(--ink-rgb) / .12),
+    4px 6px 0 -2px var(--agenda-paper), 4px 6px 2px -1.5px rgb(var(--ink-rgb) / .1), 0 8px 16px rgb(var(--ink-rgb) / .08); }
+.agenda > .day::before { display: none; }
+.agenda .day-head { align-items: flex-start; padding-bottom: 6px; border-bottom: 1.5px solid color-mix(in srgb, var(--day) 60%, transparent); margin-bottom: 4px; }
+.ag-date { flex: none; display: flex; align-items: center; gap: 5px; margin-right: 4px; }
+.ag-date b { font-family: var(--font-hand); font-weight: 700; font-size: 44px; line-height: .85; color: var(--ink); }
+.ag-date span { font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); line-height: 1; color: var(--ink-soft); }
+.agenda .ag-full { display: none; }
+.agenda .day-head .title { padding-top: 2px; }
+/* deux pages côte à côte quand le carnet est large (ordinateur, feuille agrandie) */
+@container panel (min-width: 680px) { .agenda > .day { flex-basis: calc(50% - 10px); } }
