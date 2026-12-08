@@ -315,14 +315,32 @@ const routeLayer = L.layerGroup().addTo(map);
 let markerById = {};
 let tempMarker = null;
 
-const DROP = 'M19 42 C13 33 3 26 3 16.5 A16 16 0 1 1 35 16.5 C35 26 25 33 19 42Z';
-function pinIcon(color, label, selected, done) {
+// punaise plantée dans la carte : tête ronde à l'aquarelle, aiguille un peu penchée, ombre portée sur le papier.
+// La pointe de l'aiguille (22, 46) est le point exact du lieu.
+const PIN_HEAD = { cx: 17, cy: 15, r: 12.5 };
+const plantedAt = {}; // id du lieu -> heure où on vient de le planter (animation)
+function pinIcon(color, label, selected, done, plantId) {
+  const t = plantId && plantedAt[plantId];
+  const since = t ? Date.now() - t : Infinity;
+  const plant = plantId === true || since < 700;
+  const delay = plant && plantId !== true ? ` style="animation-delay:-${since}ms"` : '';
+  const { cx, cy, r } = PIN_HEAD;
   return L.divIcon({
-    className: '', iconSize: [38, 44], iconAnchor: [19, 42], popupAnchor: [0, -36],
-    html: `<div class="wc-pin${selected ? ' selected' : ''}${done ? ' done' : ''}"><svg viewBox="0 0 38 44" width="38" height="44">
-      <path d="${DROP}" fill="${color}" fill-opacity=".9" stroke="${color}" stroke-width="2.5" stroke-opacity=".9" filter="url(#wc-edge)"/>
-      <ellipse cx="11" cy="10" rx="5" ry="3.5" fill="${tok('shine')}" fill-opacity=".4" filter="url(#wc-edge)"/>
-      <path d="${DROP}" fill="none" stroke="${tok('ink')}" stroke-opacity=".18" stroke-width="1.2" filter="url(#wc-edge)"/>
+    className: '', iconSize: [40, 50], iconAnchor: [22, 46], popupAnchor: [-5, -38],
+    html: `<div class="wc-pin${selected ? ' selected' : ''}${done ? ' done' : ''}${plant ? ' plant' : ''}"${delay}><svg viewBox="0 0 40 50" width="40" height="50" aria-hidden="true">
+      <g class="pin-shadow" filter="url(#pin-soft)">
+        <path d="M22 46 L33 41" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
+        <ellipse cx="33" cy="40" rx="8.5" ry="4.6" transform="rotate(-18 33 40)" fill="${tok('ink')}" fill-opacity=".2"/>
+      </g>
+      <g class="pin-body">
+        <path d="M18.2 26 L22 46 L19.6 26Z" fill="${tok('pin-needle')}" stroke="${tok('pin-needle')}" stroke-width=".9" stroke-linejoin="round"/>
+        <path d="M18.9 27 L21.6 44" stroke="${tok('shine')}" stroke-opacity=".55" stroke-width=".5"/>
+        <ellipse cx="18.6" cy="26.3" rx="4.6" ry="2" fill="${color}" stroke="${tok('ink')}" stroke-opacity=".25" stroke-width=".9"/>
+        <circle class="pin-head" cx="${cx}" cy="${cy}" r="${r}" fill="${color}" fill-opacity=".92" stroke="${color}" stroke-width="2" filter="url(#wc-edge)"/>
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#pin-shade)"/>
+        <ellipse cx="11.6" cy="9.4" rx="4.2" ry="2.6" transform="rotate(-35 11.6 9.4)" fill="${tok('shine')}" fill-opacity=".75" filter="url(#pin-soft-sm)"/>
+        <circle cx="${cx}" cy="${cy}" r="${r + 0.6}" fill="none" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.1" filter="url(#wc-edge)"/>
+      </g>
     </svg><span class="num">${esc(label)}</span></div>`,
   });
 }
@@ -341,7 +359,7 @@ function renderMarkers() {
   markersLayer.clearLayers(); markerById = {};
   for (const p of trip().places) {
     const label = p.dayId ? String(placesOfDay(p.dayId).indexOf(p) + 1) : '';
-    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId), label, p.id === selectedFrom, p.done), title: p.name });
+    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId), label, p.id === selectedFrom, p.done, p.id), title: p.name });
     m.bindPopup(() => popupHtml(p), { maxWidth: 260, minWidth: 220 });
     m.on('popupopen', async () => {
       const r = await photosFor(p);
@@ -394,7 +412,7 @@ map.on('contextmenu', async (e) => {
   const { lat, lng } = e.latlng;
   if (tempMarker) tempMarker.remove();
   tempPlace = { name: 'Point sur la carte', address: '', lat, lon: lng, country: '', cc: '', city: '' };
-  tempMarker = L.marker([lat, lng], { icon: pinIcon(tok('pin-new'), '+') }).addTo(map)
+  tempMarker = L.marker([lat, lng], { icon: pinIcon(tok('pin-new'), '+', false, false, true) }).addTo(map)
     .bindPopup(tempPopup()).openPopup();
   tempMarker.on('popupclose', () => setTimeout(() => { if (tempMarker && !tempMarker.isPopupOpen()) { tempMarker.remove(); tempMarker = null; } }, 300));
   try {
@@ -428,6 +446,7 @@ function startMove(p) {
   m.once('dragend', async () => {
     m.dragging.disable(); m.getElement()?.classList.remove('moving');
     const ll = m.getLatLng(); p.lat = ll.lat; p.lon = ll.lng;
+    plantedAt[p.id] = Date.now();
     save(); renderAll(); toast('Point déplacé');
     try { const r = await reverse(ll.lat, ll.lng); p.address = r.address; p.city ||= r.city; p.country ||= r.country; p.cc ||= r.cc; save(); } catch (e) { /* adresse inchangée */ }
   });
@@ -438,6 +457,7 @@ function addPlace(data, dayId = null) {
   const t = trip();
   const p = { id: uid(), name: data.name, address: data.address, lat: data.lat, lon: data.lon, country: data.country, cc: data.cc, city: data.city,
     dayId, order: dayId ? placesOfDay(dayId).length : 0, duration: 60, note: '', done: false };
+  plantedAt[p.id] = Date.now();
   t.places.push(p); save(); renderAll();
   toast(p.name + ' ajouté' + (dayId ? ' au ' + dayTitle(dayById(dayId)) : ''));
   return p;

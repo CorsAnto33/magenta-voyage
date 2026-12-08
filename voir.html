@@ -16,6 +16,13 @@
 <body class="voir">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
+      <!-- punaises : ombre floue sur le papier, reflet doux, volume de la tête -->
+      <filter id="pin-soft" x="-50%" y="-80%" width="200%" height="260%"><feGaussianBlur stdDeviation="1.4"/></filter>
+      <filter id="pin-soft-sm" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".7"/></filter>
+      <radialGradient id="pin-shade" cx=".36" cy=".32" r=".75">
+        <stop offset=".45" style="stop-color: var(--ink); stop-opacity: 0"/>
+        <stop offset="1" style="stop-color: var(--ink); stop-opacity: .3"/>
+      </radialGradient>
       <filter id="wc-edge" x="-20%" y="-20%" width="140%" height="140%">
         <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
         <feDisplacementMap in="SourceGraphic" in2="n" scale="7" xChannelSelector="R" yChannelSelector="G" result="d"/>
