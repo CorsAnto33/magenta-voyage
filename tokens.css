@@ -285,3 +285,10 @@
   --album-turn: .6s;                  /* durée d'une page qui tourne */
   --album-ratio: 1.38;                /* hauteur / largeur d'une page */
 }
+/* l'enveloppe du partage (carnet.js playEnvelope, objets.css) */
+:root {
+  --env-paper: #f3e3d3;               /* papier de l'enveloppe, kraft clair */
+  --env-inside: #e3cbb5;              /* intérieur, plus sombre */
+  --env-seal: #a8325d;                /* cire du cachet */
+  --env-w: min(78vw, 300px);
+}

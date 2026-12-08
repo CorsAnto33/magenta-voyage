@@ -358,6 +358,7 @@ function bindShare(el, t) {
     await publishShare(t); renderCarnet();
   });
   $('#shareSend', el)?.addEventListener('click', async () => {
+    playEnvelope(t.name, 'Le planning, jour par jour');
     await publishShare(t);
     sendLink(appBase() + 'voir.html#' + t.shareCode, 'Planning : ' + t.name, 'Voici le planning de mon voyage « ' + t.name + ' » :');
   });
@@ -367,6 +368,20 @@ function bindShare(el, t) {
     try { await fsPut(t.shareCode, { share: null, stopped: true }); } catch (e) { /* le lien restera figé */ }
     t.shareCode = null; save(); renderCarnet();
   });
+}
+/* L'enveloppe : en envoyant un lien, une carte postale glisse dans une enveloppe, le rabat se ferme,
+   un cachet de cire la scelle et elle s'envole. Purement décoratif : l'envoi part tout de suite
+   (le partage du téléphone exige d'être lancé par le toucher). Styles : objets.css. */
+function playEnvelope(title, line) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  $('.env-overlay')?.remove();
+  const o = document.createElement('div'); o.className = 'env-overlay'; o.setAttribute('aria-hidden', 'true');
+  o.innerHTML = `<div class="env"><div class="env-back"></div>
+    <div class="env-card"><span class="env-stamp"></span><b>${esc(title)}</b><span>${esc(line)}</span></div>
+    <div class="env-front"></div><div class="env-flap"></div><div class="env-seal">M</div></div>`;
+  document.body.append(o);
+  navigator.vibrate?.([0, 900, 14]);
+  setTimeout(() => o.remove(), 2300);
 }
 async function sendLink(url, title, text) {
   if (navigator.share) { try { await navigator.share({ title, text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -463,9 +478,9 @@ function bindGroup(el, t) {
     t.group = { code: newSyncCode(), at: 0 }; save();
     await groupSync(t);
     renderCarnet();
-    sendLink(inviteUrl(trip()), 'Voyage : ' + t.name, 'Viens préparer le voyage « ' + t.name + ' » avec moi :');
+    playEnvelope(t.name, 'Viens le préparer avec moi'); sendLink(inviteUrl(trip()), 'Voyage : ' + t.name, 'Viens préparer le voyage « ' + t.name + ' » avec moi :');
   });
-  $('#groupSend', el)?.addEventListener('click', () => sendLink(inviteUrl(t), 'Voyage : ' + t.name, 'Viens préparer le voyage « ' + t.name + ' » avec moi :'));
+  $('#groupSend', el)?.addEventListener('click', () => playEnvelope(t.name, 'Viens le préparer avec moi') || sendLink(inviteUrl(t), 'Voyage : ' + t.name, 'Viens préparer le voyage « ' + t.name + ' » avec moi :'));
   $('#groupNow', el)?.addEventListener('click', async () => { await groupSync(trip(), true); renderCarnet(); });
   $('#groupOff', el)?.addEventListener('click', async () => {
     if (!(await ask('Quitter le groupe ?', 'Vous gardez votre copie du voyage, mais elle ne sera plus mise à jour avec celle des autres.', 'Quitter', true))) return;
