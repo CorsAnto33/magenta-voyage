@@ -703,11 +703,29 @@ function openModal(html, onSubmit) {
   dlg.showModal();
   return form;
 }
+/* ---- la corbeille : ce qu'on supprime est froissé en boule et jeté dans une corbeille en osier ----
+   La feuille part de l'endroit où elle était (la fenêtre de confirmation), se froisse, décrit une courbe
+   et tombe dans la corbeille qui apparaît en bas de l'écran. Décoratif : la suppression est déjà faite. Styles : objets.css. */
+function crumple(fromEl, label) {
+  if (!fromEl || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = fromEl.getBoundingClientRect(); if (!r.width) return;
+  const w = Math.min(r.width, 340), h = Math.min(r.height, 220);
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const bx = window.innerWidth / 2, by = window.innerHeight - 70 - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')) || 0);
+  $('.trash-scene')?.remove();
+  const o = document.createElement('div'); o.className = 'trash-scene'; o.setAttribute('aria-hidden', 'true');
+  o.innerHTML = `<div class="trash-basket" style="left:${bx}px; top:${by}px"><i></i></div>
+    <div class="trash-fly" style="left:${cx - w / 2}px; top:${cy - h / 2}px; width:${w}px; height:${h}px; --dx:${bx - cx}px; --dy:${by - cy - 10}px;">
+      <div class="trash-paper" style="--sx:${(58 / w).toFixed(3)}; --sy:${(58 / h).toFixed(3)}"><span>${esc(label)}</span></div></div>`;
+  document.body.append(o);
+  navigator.vibrate?.([0, 260, 10, 520, 16]);
+  setTimeout(() => o.remove(), 1700);
+}
 function ask(title, text, okLabel = 'Oui', danger = false) {
   return new Promise((res) => {
     openModal(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>
       <div class="modal-actions"><button class="btn light" value="cancel">Annuler</button><button class="btn ${danger ? 'danger' : ''}" value="ok">${esc(okLabel)}</button></div>`,
-    (v) => res(v === 'ok'));
+    (v) => { if (v === 'ok' && danger) crumple($('#modal'), text || title); res(v === 'ok'); });
     $('#modal').addEventListener('close', () => res(false), { once: true });
   });
 }

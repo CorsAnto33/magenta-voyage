@@ -602,7 +602,7 @@ function editCheck(x = null) {
     <div class="modal-actions">${isNew ? '' : '<button class="btn danger" value="delete" formnovalidate>Supprimer</button>'}<span class="grow"></span>
       <button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`,
   (v, fd) => {
-    if (v === 'delete') { t.checklist = (t.checklist || []).filter((i) => i.id !== x.id); save(); renderPrep(); return; }
+    if (v === 'delete') { crumple($('#modal'), x.text); t.checklist = (t.checklist || []).filter((i) => i.id !== x.id); save(); renderPrep(); return; }
     x.text = fd.text.trim(); x.group = fd.group; x.updatedAt = Date.now();
     if (!x.text) return;
     if (isNew) (t.checklist ||= []).push(x);
