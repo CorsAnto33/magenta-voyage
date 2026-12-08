@@ -253,3 +253,17 @@
   }
 }
 
+
+/* =========== 14. OBJETS DU BUREAU (objets.css) ===========
+   Des choses qu'on aurait vraiment sur une table de voyage, qu'on manipule comme en vrai. */
+:root {
+  /* la ficelle rouge tendue de punaise en punaise (app.js drawYarn, copie dans voir.js) */
+  --yarn: #b8463f;                    /* rouge garance, un peu passé : se voit sur la carte pastel sans crier */
+  --yarn-weight: 2.6;                 /* épaisseur en px */
+  /* où la ficelle est nouée sur l'aiguille, par rapport à la pointe (px, avant --pin-scale) */
+  --yarn-knot-x: -4.5px;
+  --yarn-knot-y: -24px;
+  /* son ombre tombe sur la carte en bas à droite, comme celle des punaises */
+  --yarn-shadow-x: 9px;
+  --yarn-shadow-y: -4px;
+}

@@ -76,7 +76,14 @@ function render(s) {
     </svg><span class="num">${label}</span></div>` });
   s.days.forEach((d, di) => {
     const line = d.places.map((p) => [p.lat, p.lon]);
-    if (line.length > 1) L.polyline(line, { color: d.color, weight: 4, opacity: .8, dashArray: '2 9', lineCap: 'round' }).addTo(map);
+    // ficelle rouge tendue de punaise en punaise (comme drawYarn dans app.js)
+    if (line.length > 1) {
+      const w = parseFloat(tok('yarn-weight')) || 2.6, o = { interactive: false, lineCap: 'round', lineJoin: 'round' };
+      if (!map.getPane('yarn')) { map.createPane('yarnShadow').style.zIndex = 450; map.createPane('yarn').style.zIndex = 590; }
+      L.polyline(line, { ...o, pane: 'yarnShadow', color: tok('ink'), weight: w + .6, opacity: .17 }).addTo(map);
+      L.polyline(line, { ...o, pane: 'yarn', color: tok('yarn'), weight: w, opacity: .95 }).addTo(map);
+      L.polyline(line, { ...o, pane: 'yarn', color: tok('shine'), weight: w * .45, opacity: .5, dashArray: '1.6 3.2' }).addTo(map);
+    }
     d.places.forEach((p, i) => {
       pts.push([p.lat, p.lon]);
       markers[di + ':' + i] = L.marker([p.lat, p.lon], { icon: pin(d.color, i + 1), title: p.name }).bindPopup(`<b>${esc(p.name)}</b><br><span class="muted">${esc(d.title)}, ${frHour(p.at)}</span>`).addTo(map);
