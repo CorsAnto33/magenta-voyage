@@ -18,3 +18,43 @@ path.yarn-twist.yarn-new { stroke-dasharray: 1.6 3.2; stroke-dashoffset: 0; opac
   path.yarn-new { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; }
   path.yarn-twist.yarn-new { animation: none; opacity: .5; stroke-dasharray: 1.6 3.2; }
 }
+
+/* ---------- le billet de train à composter (dessin : legTicket dans app.js) ----------
+   Chaque trajet en train ou en avion du planning est un billet : trajet à gauche, talon perforé à droite.
+   On touche le talon une fois le trajet fait : le composteur le poinçonne et imprime la date. */
+.leg:has(.ticket) { padding-top: 5px; padding-bottom: 5px; }
+.ticket { flex: 1; min-width: 0; max-width: 360px; filter: drop-shadow(0 1px 1px rgb(var(--ink-rgb) / .14)) drop-shadow(0 3px 6px rgb(var(--ink-rgb) / .1));
+  transform: rotate(-.6deg); }
+.leg:nth-child(4n) .ticket { transform: rotate(.5deg); }
+.ticket-paper { display: flex; align-items: stretch; min-height: 48px; border-radius: 3px; color: var(--ink);
+  background: var(--ticket-guilloche), var(--ticket-train);
+  /* encoches en haut et en bas de la perforation */
+  -webkit-mask: radial-gradient(circle var(--ticket-notch) at calc(100% - var(--ticket-stub)) 0, transparent 96%, #000) top / 100% 51% no-repeat,
+                radial-gradient(circle var(--ticket-notch) at calc(100% - var(--ticket-stub)) 100%, transparent 96%, #000) bottom / 100% 51% no-repeat;
+          mask: radial-gradient(circle var(--ticket-notch) at calc(100% - var(--ticket-stub)) 0, transparent 96%, #000) top / 100% 51% no-repeat,
+                radial-gradient(circle var(--ticket-notch) at calc(100% - var(--ticket-stub)) 100%, transparent 96%, #000) bottom / 100% 51% no-repeat; }
+.tk-avion .ticket-paper { background: var(--ticket-guilloche), var(--ticket-avion); }
+.tk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 5px 10px 5px 10px; line-height: 1.25; }
+.tk-kind { font-family: var(--font-text); font-weight: 800; font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: rgb(var(--ink-rgb) / .55); }
+.tk-route { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); line-height: 1.05; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-info { font-size: var(--text-xs); color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-info b { color: var(--ink); }
+/* le talon : séparé par une ligne de perforation */
+.tk-stub { position: relative; flex: none; width: var(--ticket-stub); border: 0; padding: 4px 6px; margin: 0; background: rgb(255 255 255 / .28);
+  border-left: 2px dotted rgb(var(--ink-rgb) / .3); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: var(--magenta); }
+.tk-todo { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); line-height: 1; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.tk-stub:active { background: rgb(255 255 255 / .5); }
+/* composté : un trou net dans le talon et la date imprimée de travers à l'encre violette du composteur */
+.tk-hole { width: 11px; height: 11px; flex: none; border-radius: 50%; background: var(--paper); box-shadow: inset 1px 1.5px 1.5px rgb(var(--ink-rgb) / .35); }
+.tk-done { display: flex; flex-direction: column; align-items: center; transform: rotate(-6deg); margin-top: 2px;
+  font-family: var(--font-text); font-weight: 800; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; line-height: 1.1; color: rgb(var(--ink-rgb) / .62); opacity: .9; }
+.tk-done small { font-size: 9.5px; font-weight: 700; letter-spacing: .02em; text-transform: none; }
+.ticket.punched .tk-main { opacity: .72; }
+/* le coup de composteur : le billet est happé puis rendu, le trou apparaît, la date s'imprime */
+.ticket.fresh { animation: tk-bite .45s var(--ease-paper); }
+.ticket.fresh .tk-hole { animation: tk-hole .25s ease-out .12s both; }
+.ticket.fresh .tk-done { animation: tk-print .3s ease-out .22s both; }
+@keyframes tk-bite { 0% { transform: rotate(-.6deg); } 30% { transform: translateX(6px) rotate(-1.4deg) scale(.985); } 60% { transform: translateX(-1px) rotate(-.3deg); } 100% { transform: rotate(-.6deg); } }
+@keyframes tk-hole { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes tk-print { from { opacity: 0; filter: blur(1.5px); } to { opacity: .9; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .ticket.fresh, .ticket.fresh .tk-hole, .ticket.fresh .tk-done { animation: none; } }
