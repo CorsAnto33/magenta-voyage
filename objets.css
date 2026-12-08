@@ -125,3 +125,36 @@ path.yarn-strands.yarn-new { stroke-dasharray: none; stroke-dashoffset: 0; opaci
 .al-caption small { display: block; font-weight: 600; font-size: var(--hand-xs); color: var(--ink-soft); }
 .al-note { margin: 4px 0 0; text-align: center; font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); line-height: 1.2; color: var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) { .al-leaf.turning, .al-book { transition-duration: .01s; } }
+
+/* ---------- l'enveloppe du partage (playEnvelope dans carnet.js) ----------
+   La carte glisse dedans (0 → .55 s), le rabat se ferme (→ .85 s), le cachet de cire tombe (→ 1.1 s), l'enveloppe s'envole (1.4 → 2.1 s). */
+.env-overlay { position: fixed; inset: 0; z-index: calc(var(--z-toast) + 10); display: grid; place-items: center; pointer-events: none;
+  background: rgb(var(--ink-rgb) / .18); animation: env-fade 2.2s ease both; }
+.env { position: relative; width: var(--env-w); height: calc(var(--env-w) * .62); perspective: 900px;
+  animation: env-fly 2.2s cubic-bezier(.5, 0, .3, 1) both; filter: drop-shadow(0 8px 18px rgb(var(--ink-rgb) / .3)); }
+.env-back { position: absolute; inset: 0; background: var(--grain), var(--env-inside); border-radius: 3px; }
+.env-card { position: absolute; left: 7%; right: 7%; top: 8%; height: 84%; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  padding: 10px 16px; background: var(--grain), var(--paper); border-radius: 2px; box-shadow: 0 1px 3px rgb(var(--ink-rgb) / .2);
+  background-image: var(--wash-sheet), var(--grain); animation: env-card 2.2s var(--ease-paper) both; }
+.env-card b { font-family: var(--font-hand); font-size: var(--hand-lg); line-height: 1.05; color: var(--ink); padding-right: 46px; }
+.env-card span:last-child { font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); color: var(--ink-soft); }
+.env-stamp { position: absolute; right: 10px; top: 10px; width: 34px; height: 42px; background: var(--wash-tape);
+  -webkit-mask: radial-gradient(circle 2.4px at 2.4px 2.4px, transparent 98%, #000) -2.4px -2.4px / 6px 6px;
+          mask: radial-gradient(circle 2.4px at 2.4px 2.4px, transparent 98%, #000) -2.4px -2.4px / 6px 6px; }
+/* la poche de devant : deux rabats latéraux et celui du bas, en V */
+.env-front { position: absolute; inset: 0; z-index: 2; background: var(--grain), var(--env-paper); border-radius: 3px;
+  clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%);
+  box-shadow: inset 0 -1px 0 rgb(var(--ink-rgb) / .1); }
+.env-front::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top right, transparent 49.6%, rgb(var(--ink-rgb) / .1) 50%, transparent 50.6%), linear-gradient(to top left, transparent 49.6%, rgb(var(--ink-rgb) / .1) 50%, transparent 50.6%); }
+.env-flap { position: absolute; left: 0; right: 0; top: 0; height: 62%; z-index: 0; transform-origin: top; background: var(--grain), var(--env-paper);
+  clip-path: polygon(0 0, 100% 0, 50% 100%); transform: rotateX(180deg); animation: env-flap 2.2s ease-in-out both; }
+.env-seal { position: absolute; left: 50%; top: 60%; z-index: 4; width: 40px; height: 38px; margin: -19px 0 0 -20px; display: grid; place-items: center;
+  border-radius: var(--radius-drop); background: radial-gradient(circle at 38% 34%, rgb(255 255 255 / .35), transparent 45%), var(--env-seal);
+  box-shadow: inset 0 0 0 4px rgb(var(--ink-rgb) / .15), 0 2px 3px rgb(var(--ink-rgb) / .35);
+  font-family: var(--font-hand); font-weight: 700; font-size: 24px; color: rgb(255 255 255 / .55); text-shadow: 0 -1px 0 rgb(var(--ink-rgb) / .4);
+  animation: env-seal 2.2s ease-out both; }
+@keyframes env-fade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes env-card { 0% { transform: translateY(-70%); } 10% { transform: translateY(-70%) rotate(-2deg); } 25% { transform: translateY(0); } 100% { transform: translateY(0); } }
+@keyframes env-flap { 0%, 27% { transform: rotateX(180deg); z-index: 0; } 32% { z-index: 3; } 39%, 100% { transform: rotateX(0); z-index: 3; } }
+@keyframes env-seal { 0%, 40% { opacity: 0; transform: scale(1.8) rotate(-20deg); } 49% { opacity: 1; transform: scale(.92) rotate(4deg); } 53%, 100% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes env-fly { 0%, 62% { transform: none; opacity: 1; } 70% { transform: translateY(8px) rotate(-2deg); } 100% { transform: translate(60vw, -70vh) rotate(-24deg) scale(.5); opacity: .2; } }
