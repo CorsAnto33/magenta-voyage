@@ -119,7 +119,7 @@ async function viewPhoto(id, after) {
   del.onclick = async () => {
     // deux appuis : la fiche du lieu est déjà une fenêtre, on confirme sur place
     if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Vraiment supprimer ?'; return; }
-    dlg.close(); await PhotoDB.del(id); window.mvDrive?.removed(rec); after?.(); if (currentTab === 'carnet') renderCarnet();
+    crumple(dlg, 'Photo'); dlg.close(); await PhotoDB.del(id); window.mvDrive?.removed(rec); after?.(); if (currentTab === 'carnet') renderCarnet();
     toast('Photo supprimée du carnet. L\'original reste dans la galerie du téléphone.');
   };
   dlg.showModal();

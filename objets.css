@@ -190,3 +190,54 @@ path.yarn-strands.yarn-new { stroke-dasharray: none; stroke-dashoffset: 0; opaci
 .agenda .day-head .title { padding-top: 2px; }
 /* deux pages côte à côte quand le carnet est large (ordinateur, feuille agrandie) */
 @container panel (min-width: 680px) { .agenda > .day { flex-basis: calc(50% - 10px); } }
+
+/* ---------- la corbeille : on froisse et on jette (crumple dans app.js) ----------
+   0 → .45 s la feuille se froisse en boule ; .45 → 1.2 s elle vole en arc jusqu'à la corbeille ; puis la corbeille s'en va. */
+.trash-scene { position: fixed; inset: 0; z-index: calc(var(--z-toast) + 20); pointer-events: none; }
+.trash-fly { position: fixed; animation: trash-fly 1.6s both; filter: drop-shadow(0 3px 3px rgb(var(--ink-rgb) / .3)) drop-shadow(0 10px 14px rgb(var(--ink-rgb) / .18)); }
+.trash-paper { width: 100%; height: 100%; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--ink);
+  background: var(--wash-dialog), var(--grain), var(--paper);
+  font-family: var(--font-hand); font-weight: 700; font-size: var(--hand-lg); line-height: 1.05;
+  clip-path: polygon(0 0, 25% 0, 50% 0, 75% 0, 100% 0, 100% 25%, 100% 50%, 100% 75%, 100% 100%, 75% 100%, 50% 100%, 25% 100%, 0 100%, 0 75%, 0 50%, 0 25%);
+  animation: trash-crumple 1.6s cubic-bezier(.4, 0, .3, 1) both; position: relative; }
+.trash-paper span { animation: trash-text 1.6s both; }
+/* les plis du papier froissé */
+.trash-paper::after { content: ""; position: absolute; inset: 0; opacity: 0; animation: trash-creases 1.6s both;
+  background:
+    linear-gradient(35deg, transparent 44%, rgb(var(--ink-rgb) / .35) 48%, rgb(255 255 255 / .7) 51%, transparent 55%),
+    linear-gradient(-50deg, transparent 36%, rgb(var(--ink-rgb) / .3) 41%, rgb(255 255 255 / .6) 44%, transparent 49%),
+    linear-gradient(80deg, transparent 56%, rgb(var(--ink-rgb) / .28) 60%, transparent 64%),
+    linear-gradient(-10deg, transparent 22%, rgb(var(--ink-rgb) / .22) 26%, transparent 30%),
+    radial-gradient(circle at 32% 28%, rgb(255 255 255 / .55), transparent 38%),
+    radial-gradient(circle at 70% 75%, rgb(var(--ink-rgb) / .4), transparent 60%),
+    rgb(var(--rose-rgb) / .35); }
+@keyframes trash-crumple {
+  0% { transform: none; }
+  14% { transform: scale(.9) rotate(-4deg);
+    clip-path: polygon(4% 6%, 27% 2%, 49% 9%, 76% 1%, 95% 7%, 99% 30%, 93% 52%, 100% 74%, 94% 96%, 73% 99%, 52% 92%, 24% 100%, 5% 94%, 1% 71%, 8% 49%, 0 27%); }
+  28%, 100% { transform: rotate(30deg) scale(var(--sx), var(--sy));
+    clip-path: polygon(18% 12%, 35% 2%, 55% 6%, 76% 4%, 90% 18%, 99% 38%, 94% 55%, 100% 72%, 86% 88%, 66% 97%, 48% 92%, 28% 99%, 12% 86%, 3% 66%, 8% 47%, 1% 28%); }
+}
+@keyframes trash-text { 0% { opacity: 1; } 18%, 100% { opacity: 0; } }
+@keyframes trash-creases { 0% { opacity: 0; } 22%, 100% { opacity: 1; } }
+@keyframes trash-fly {
+  0%, 28% { transform: none; animation-timing-function: cubic-bezier(.3, .6, .5, 1); }
+  50% { transform: translate(calc(var(--dx) * .45), calc(var(--dy) * .45 - 150px)) rotate(-160deg); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  74% { transform: translate(var(--dx), var(--dy)) rotate(-330deg); opacity: 1; }
+  82%, 100% { transform: translate(var(--dx), calc(var(--dy) + 22px)) rotate(-360deg) scale(.85); opacity: 0; }
+}
+/* la corbeille en osier */
+.trash-basket { position: fixed; width: 66px; height: 60px; margin: -24px 0 0 -33px; animation: trash-basket 1.6s both; }
+.trash-basket::before { content: ""; position: absolute; inset: 6px 0 0; clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%);
+  background: repeating-linear-gradient(0deg, rgb(var(--ink-rgb) / .14) 0 1.5px, transparent 1.5px 9px), repeating-linear-gradient(90deg, var(--butter-deep) 0 5px, color-mix(in srgb, var(--day-8) 70%, var(--butter-deep)) 5px 7px); }
+.trash-basket::after { content: ""; position: absolute; left: -2px; right: -2px; top: 2px; height: 8px; border-radius: 4px 5px 4px 6px; background: color-mix(in srgb, var(--day-8) 85%, var(--ink)); }
+.trash-basket i { position: absolute; left: 5px; right: 5px; top: 7px; height: 6px; background: rgb(var(--ink-rgb) / .35); z-index: 1; }
+@keyframes trash-basket {
+  0% { opacity: 0; transform: translateY(30px); }
+  16% { opacity: 1; transform: none; }
+  76% { transform: none; }
+  80% { transform: rotate(-5deg) translateY(2px); }
+  85% { transform: rotate(3deg); }
+  89% { transform: none; opacity: 1; }
+  100% { opacity: 0; transform: translateY(24px); }
+}
