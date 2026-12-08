@@ -1,0 +1,75 @@
+/* bouton « Élargir le carnet » : ordinateur seulement */
+.widen { display: none; }
+
+/* Version ordinateur (900 px et plus) : le carnet tient toute la hauteur à gauche, la carte prend le reste.
+   Le téléphone n'est pas touché : tout est dans ce @media. Valeurs : tokens.css (section 11 et 12).
+   Largeur du carnet réglable : poignée sur le bord droit (desktop.js), bouton « Élargir » près du titre. */
+
+@media (min-width: 900px) {
+  /* la carte commence là où le carnet s'arrête : plus besoin de décaler les points sous le volet */
+  #map { left: var(--panel-w); }
+
+  /* titre du voyage et recherche en haut du carnet */
+  .topbar { right: auto; width: var(--panel-w); padding: calc(var(--space-10) + var(--safe-top)) calc(var(--space-10) + 14px) var(--space-4) var(--space-10); }
+  .trip-btn { max-width: calc(100% - 120px); }
+  .widen { display: inline-flex; align-items: center; gap: var(--space-3); width: auto; height: auto; padding: var(--space-2) var(--space-3);
+    position: absolute; top: calc(var(--space-10) + var(--safe-top)); right: calc(var(--space-9) + 14px);
+    font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); line-height: 1; color: var(--ink-soft); }
+  .widen:hover { color: var(--magenta); }
+  .search-results { max-height: 60vh; }
+
+  /* la feuille devient une page de carnet pleine hauteur, bord droit déchiré */
+  .sheet { top: 0; bottom: 0; left: 0; right: auto; width: var(--panel-w); max-width: none; height: auto !important; margin: 0;
+    transition: none; filter: drop-shadow(3px 0 12px rgb(var(--ink-rgb) / .14)); }
+  .sheet-paper { padding-top: calc(var(--topbar-bottom, 130px) + var(--space-4)); padding-right: 14px;
+    -webkit-mask: var(--deckle-side) right top / 18px 400px repeat-y, linear-gradient(#000, #000) 0 0 / calc(100% - 17px) 100% no-repeat;
+            mask: var(--deckle-side) right top / 18px 400px repeat-y, linear-gradient(#000, #000) 0 0 / calc(100% - 17px) 100% no-repeat; }
+  .sheet-handle { display: none; }
+  .tabs { padding: 0 var(--space-8) var(--space-3); max-width: 680px; }
+  .tabs button { padding-bottom: var(--space-7); }
+  .tabs button:hover { color: var(--ink-soft); }
+  .tabs button.active:hover { color: var(--ink); }
+  .sheet-body { padding: var(--space-5) var(--space-10) var(--space-11); container: panel / inline-size; scrollbar-width: thin; scrollbar-color: rgb(var(--ink-rgb) / .2) transparent; }
+
+  /* poignée pour élargir le carnet à la souris */
+  .panel-resize { position: absolute; top: 0; bottom: 0; right: 0; width: 18px; z-index: 2; cursor: col-resize; touch-action: none; }
+  .panel-resize::before { content: ""; position: absolute; top: 50%; left: 4px; width: 5px; height: 54px; margin-top: -27px; border-radius: var(--radius-stroke);
+    background: var(--c-handle); transition: background var(--dur-fast), height var(--dur-fast); }
+  .panel-resize:hover::before, .panel-resize:focus-visible::before, body.resizing .panel-resize::before { background: var(--magenta-brush); height: 90px; margin-top: -45px; }
+  body.resizing, body.resizing * { cursor: col-resize !important; user-select: none; }
+  body.resizing #map { pointer-events: none; }
+
+  /* boutons de la carte : plus de volet en bas */
+  .fab-locate, .fab-fit { --fab-base: 0px; right: var(--space-8); }
+  .leaflet-top.leaflet-right { top: var(--space-6); right: var(--space-2); }
+
+  /* messages et fenêtres centrés sur la carte, fenêtres plus larges */
+  .toast { left: calc(var(--panel-w) + (100vw - var(--panel-w)) / 2); top: calc(var(--space-11) + var(--safe-top)); }
+  dialog { width: min(92vw, 560px); }
+
+  /* survol à la souris : la ligne et son épingle s'éclairent ensemble */
+  .place { border-radius: var(--radius-field); transition: background var(--dur-fast); }
+  .place:hover { background: rgb(var(--rose-rgb) / .22); }
+  .place .info:hover .name { color: var(--magenta); }
+  .icon-btn:hover:not(:disabled) { background: rgb(var(--ink-rgb) / .06); }
+  .wc-pin.hover svg { filter: drop-shadow(0 0 5px var(--shine)) drop-shadow(0 0 3px var(--magenta)); }
+  .wc-pin.hover { transform: translateY(-4px); }
+  .wc-pin { transition: transform var(--dur-fast); }
+}
+
+/* carnet élargi : planning et lieux sur deux colonnes (et plus si très large) */
+@container panel (min-width: 680px) {
+  #tab-plan:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); column-gap: var(--space-11); align-items: start; }
+  #tab-plan > :not(.day) { grid-column: 1 / -1; }
+  #tab-plan > .add-link { justify-self: start; }
+  #tab-places:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); column-gap: var(--space-11); align-items: center; }
+  #tab-places > :not(.place) { grid-column: 1 / -1; }
+  #tab-places > .place { border-bottom: var(--border-dashed); }
+}
+
+/* téléphone couché (plus de 900 px de large) : pas assez de place pour un carnet large */
+@media (min-width: 900px) and (max-height: 560px) { .widen { display: none; } .trip-btn { max-width: 100%; } }
+
+@media (min-width: 900px) and (prefers-reduced-motion: reduce) {
+  .panel-resize::before, .wc-pin, .place { transition: none; }
+}

@@ -358,7 +358,8 @@ function fitAll(pad = true) {
   if (pts.length === 1) map.setView(pts[0], 14);
   else map.fitBounds(pts, { padding: pad ? [40, 40] : [0, 0], paddingBottomRight: [0, sheetPx()] , maxZoom: 15 });
 }
-function sheetPx() { return Math.min($('#sheet').getBoundingClientRect().height, window.innerHeight * 0.6); }
+// sur ordinateur (desktop.css) le carnet est à côté de la carte, pas dessus : rien à compenser
+function sheetPx() { if (matchMedia('(min-width: 900px)').matches) return 0; return Math.min($('#sheet').getBoundingClientRect().height, window.innerHeight * 0.6); }
 function focusPlace(p, open = true) {
   const target = map.project([p.lat, p.lon], Math.max(map.getZoom(), 14)).add([0, sheetPx() / 2]);
   map.flyTo(map.unproject(target, Math.max(map.getZoom(), 14)), Math.max(map.getZoom(), 14), { duration: 0.6 });
