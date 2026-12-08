@@ -316,7 +316,7 @@ let markerById = {};
 let tempMarker = null;
 
 // punaise plantée dans la carte : tête ronde à l'aquarelle, aiguille un peu penchée, ombre portée sur le papier.
-// La pointe de l'aiguille (22, 46) est le point exact du lieu.
+// La pointe de l'aiguille (24, 56) est le point exact du lieu.
 const PIN_HEAD = { cx: 17, cy: 15, r: 12.5 };
 const plantedAt = {}; // id du lieu -> heure où on vient de le planter (animation)
 function pinIcon(color, label, selected, done, plantId) {
@@ -326,15 +326,15 @@ function pinIcon(color, label, selected, done, plantId) {
   const delay = plant && plantId !== true ? ` style="animation-delay:-${since}ms"` : '';
   const { cx, cy, r } = PIN_HEAD;
   return L.divIcon({
-    className: '', iconSize: [40, 50], iconAnchor: [22, 46], popupAnchor: [-5, -38],
-    html: `<div class="wc-pin${selected ? ' selected' : ''}${done ? ' done' : ''}${plant ? ' plant' : ''}"${delay}><svg viewBox="0 0 40 50" width="40" height="50" aria-hidden="true">
+    className: '', iconSize: [40, 60], iconAnchor: [24, 56], popupAnchor: [-7, -48],
+    html: `<div class="wc-pin${selected ? ' selected' : ''}${done ? ' done' : ''}${plant ? ' plant' : ''}"${delay}><svg viewBox="0 0 40 60" width="40" height="60" aria-hidden="true">
       <g class="pin-shadow" filter="url(#pin-soft)">
-        <path d="M22 46 L33 41" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
-        <ellipse cx="33" cy="40" rx="8.5" ry="4.6" transform="rotate(-18 33 40)" fill="${tok('ink')}" fill-opacity=".2"/>
+        <path d="M24 56 L36 50" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
+        <ellipse cx="36" cy="49" rx="8.5" ry="4.6" transform="rotate(-18 36 49)" fill="${tok('ink')}" fill-opacity=".2"/>
       </g>
       <g class="pin-body">
-        <path d="M18.2 26 L22 46 L19.6 26Z" fill="${tok('pin-needle')}" stroke="${tok('pin-needle')}" stroke-width=".9" stroke-linejoin="round"/>
-        <path d="M18.9 27 L21.6 44" stroke="${tok('shine')}" stroke-opacity=".55" stroke-width=".5"/>
+        <path d="M18.1 26 L24 56 L19.7 26Z" fill="${tok('pin-needle')}" stroke="${tok('pin-needle')}" stroke-width=".9" stroke-linejoin="round"/>
+        <path d="M18.9 27 L23.4 53" stroke="${tok('shine')}" stroke-opacity=".55" stroke-width=".5"/>
         <ellipse cx="18.6" cy="26.3" rx="4.6" ry="2" fill="${color}" stroke="${tok('ink')}" stroke-opacity=".25" stroke-width=".9"/>
         <circle class="pin-head" cx="${cx}" cy="${cy}" r="${r}" fill="${color}" fill-opacity=".92" stroke="${color}" stroke-width="2" filter="url(#wc-edge)"/>
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#pin-shade)"/>

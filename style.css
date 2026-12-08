@@ -22,11 +22,11 @@ a { color: var(--magenta); }
 .leaflet-control-layers { border: 0 !important; border-radius: var(--radius-blob) !important; background: var(--paper) !important; box-shadow: var(--shadow-sm) !important; }
 
 /* punaises plantées dans la carte (dessin : pinIcon dans app.js) */
-.wc-pin { position: relative; width: 40px; height: 50px; isolation: isolate; }
+.wc-pin { position: relative; width: 40px; height: 60px; isolation: isolate; }
 .wc-pin svg { position: absolute; inset: 0; z-index: 0; overflow: visible; }
 .wc-pin .num { position: absolute; z-index: 2; transform: translateZ(0); left: 4px; width: 26px; top: 4px; height: 22px; display: grid; place-items: center; text-shadow: 0 0 3px rgb(var(--paper-rgb) / .85); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); line-height: 1; color: var(--ink); }
-.wc-pin .pin-body, .wc-pin .pin-shadow { transform-origin: 22px 46px; }
-.wc-pin .num { transform-origin: 18px 42px; } /* même pivot : la pointe de l'aiguille */
+.wc-pin .pin-body, .wc-pin .pin-shadow { transform-origin: 24px 56px; }
+.wc-pin .num { transform-origin: 20px 52px; } /* même pivot : la pointe de l'aiguille */
 .wc-pin.selected .pin-body { filter: drop-shadow(0 0 4px var(--shine)) drop-shadow(0 0 2px var(--magenta)); }
 /* lieu visité : la tête pâlit, le numéro est barré, un petit trait d'encre comme coché à la main */
 .wc-pin.done .pin-head { fill-opacity: .5; }
