@@ -395,44 +395,95 @@ function focusPlace(p, open = true) {
 }
 /* ---- la ficelle rouge : tendue de punaise en punaise, comme sur un tableau en liège ----
    Chaque jour du planning a sa ficelle, toujours visible. Elle est nouée sur l'aiguille (calque « yarn », décalé
-   vers le haut par objets.css) et son ombre tombe sur la carte (calque « yarnShadow »). */
+   vers le haut par objets.css) et son ombre floue tombe sur la carte (calque « yarnShadow »).
+   Le fil est dessiné en pixels à chaque zoom : il s'affaisse un peu entre deux punaises, ses deux brins torsadés
+   sont des petits traits en biais, plus clairs, le long d'une âme plus foncée ; un nœud entoure chaque aiguille. */
 map.createPane('yarnShadow').style.zIndex = 450;   // au-dessus des tuiles, sous les punaises
 map.createPane('yarn').style.zIndex = 590;         // juste sous les punaises : la tête cache le nœud
 const yarnLayer = L.layerGroup().addTo(map);
+const freeYarn = L.layerGroup();                   // ficelle d'un itinéraire libre (onglet Trajets)
 let yarnSeen = new Set();   // tronçons déjà tendus : seuls les nouveaux se déroulent
+let yarnSegs = [];          // [{ layer, a, b, until }] pour les redessiner à chaque zoom
+function yarnShape(a, b) {
+  const k = pinScaleFor(map.getZoom());
+  const w = (parseFloat(tok('yarn-weight')) || 2.6) * Math.max(0.65, k);
+  const A = map.latLngToLayerPoint([a.lat, a.lon]), B = map.latLngToLayerPoint([b.lat, b.lon]);
+  const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy);
+  if (len < 2) return null;
+  // affaissement : plus marqué pour un fil couché que pour un fil presque vertical
+  const sag = Math.min(len * 0.045, 18 * k) * (0.3 + 0.7 * Math.abs(dx) / len);
+  const C = L.point((A.x + B.x) / 2, (A.y + B.y) / 2 + sag * 2);
+  const at = (t) => { const u = 1 - t; return L.point(u * u * A.x + 2 * u * t * C.x + t * t * B.x, u * u * A.y + 2 * u * t * C.y + t * t * B.y); };
+  // points tous les ~1,5 px, avec la distance parcourue
+  const n = Math.max(4, Math.ceil(len / 1.5)); const pts = []; let dist = 0;
+  for (let i = 0; i <= n; i++) { const p = at(i / n); if (i) dist += p.distanceTo(pts[i - 1].p); pts.push({ p, d: dist }); }
+  const ll = (p) => map.layerPointToLatLng(p);
+  const curve = pts.map((x) => ll(x.p));
+  // brins : un petit trait en biais tous les « pas » de torsade
+  const pitch = w * 1.35; const strands = []; const hi = [];
+  let j = 1;
+  for (let d = pitch * 0.6; d < dist - pitch * 0.4; d += pitch) {
+    while (j < pts.length - 1 && pts[j].d < d) j++;
+    const p0 = pts[j - 1].p, p1 = pts[j].p; const seg = p0.distanceTo(p1) || 1;
+    const ux = (p1.x - p0.x) / seg, uy = (p1.y - p0.y) / seg; const nx = -uy, ny = ux;
+    const c = pts[j].p; const h = w * 0.42, s2 = pitch * 0.32;
+    strands.push([ll(L.point(c.x - ux * s2 + nx * h, c.y - uy * s2 + ny * h)), ll(L.point(c.x + ux * s2 - nx * h, c.y + uy * s2 - ny * h))]);
+  }
+  // reflet mat sur le haut du fil (lumière venant d'en haut à gauche)
+  for (let i = 0; i < pts.length; i += 2) {
+    const q = pts[Math.min(i + 1, pts.length - 1)].p, p = pts[i].p; const sl = p.distanceTo(q) || 1;
+    const nx = -(q.y - p.y) / sl, ny = (q.x - p.x) / sl; const sgn = ny > 0 ? -1 : 1;
+    hi.push(ll(L.point(p.x + sgn * nx * w * 0.22, p.y + sgn * ny * w * 0.22)));
+  }
+  return { w, curve, strands, hi };
+}
 function drawYarn(layer, a, b, animate) {
-  const line = [[a.lat, a.lon], [b.lat, b.lon]];
-  const w = parseFloat(tok('yarn-weight')) || 2.6;
-  const base = { interactive: false, lineCap: 'round', lineJoin: 'round' };
+  const g = yarnShape(a, b); if (!g) return;
+  const o = { interactive: false, lineCap: 'round', lineJoin: 'round', smoothFactor: 0 };
   const parts = [
-    L.polyline(line, { ...base, pane: 'yarnShadow', color: tok('ink'), weight: w + 0.6, opacity: 0.17, className: 'yarn-shadow' }),
-    L.polyline(line, { ...base, pane: 'yarn', color: tok('yarn'), weight: w, opacity: 0.95, className: 'yarn' }),
-    L.polyline(line, { ...base, pane: 'yarn', color: tok('shine'), weight: w * 0.45, opacity: 0.5, dashArray: '1.6 3.2', className: 'yarn-twist' }),
+    L.polyline(g.curve, { ...o, pane: 'yarnShadow', color: tok('ink'), weight: g.w + 1, opacity: 0.2, className: 'yarn-shadow' }),
+    L.polyline(g.curve, { ...o, pane: 'yarn', color: tok('yarn-dark'), weight: g.w, opacity: 1, className: 'yarn' }),
+    L.polyline(g.strands, { ...o, pane: 'yarn', color: tok('yarn'), weight: Math.max(0.9, g.w * 0.42), opacity: 1, className: 'yarn-strands' }),
+    L.polyline(g.hi, { ...o, pane: 'yarn', color: tok('shine'), weight: Math.max(0.5, g.w * 0.2), opacity: 0.22, className: 'yarn-strands' }),
   ];
+  // le nœud autour de chaque aiguille
+  for (const p of [a, b]) parts.push(L.circleMarker([p.lat, p.lon], { ...o, pane: 'yarn', radius: g.w * 0.75, weight: Math.max(0.8, g.w * 0.35), color: tok('yarn'), fillColor: tok('yarn-dark'), fillOpacity: 1, className: 'yarn-strands' }));
   for (const l of parts) {
     l.addTo(layer);
-    if (animate) { const el = l.getElement(); el.classList.add('yarn-new'); if (!el.classList.contains('yarn-twist')) el.setAttribute('pathLength', '1'); }
+    if (animate) { const el = l.getElement(); el.classList.add('yarn-new'); if (!el.classList.contains('yarn-strands')) el.setAttribute('pathLength', '1'); }
   }
 }
+function paintYarn() {
+  yarnLayer.clearLayers(); freeYarn.clearLayers();
+  const now = Date.now();
+  for (const s of yarnSegs) drawYarn(s.layer, s.a, s.b, now < s.until);
+}
 function renderYarn(replayDayId) {
-  yarnLayer.clearLayers();
-  const seen = new Set();
+  const seen = new Set(); const now = Date.now();
+  yarnSegs = yarnSegs.filter((s) => s.layer === freeYarn);
   for (const d of trip().days) {
     const list = placesOfDay(d.id);
     for (let i = 1; i < list.length; i++) {
       const key = list[i - 1].id + '>' + list[i].id; seen.add(key);
-      drawYarn(yarnLayer, list[i - 1], list[i], d.id === replayDayId || !yarnSeen.has(key));
+      const anim = d.id === replayDayId || !yarnSeen.has(key);
+      yarnSegs.push({ layer: yarnLayer, a: list[i - 1], b: list[i], until: anim ? now + 1200 : 0 });
     }
   }
   yarnSeen = seen;
+  paintYarn();
 }
+map.on('zoomend viewreset', paintYarn);   // le fil est dessiné en pixels : on le redessine à chaque zoom
 function drawRoute(points, geom, color, straight, dayId) {
   routeLayer.clearLayers();
-  if (points.length < 2) return;
+  yarnSegs = yarnSegs.filter((s) => s.layer !== freeYarn);
+  if (points.length < 2) { paintYarn(); return; }
   // un jour du planning : sa ficelle est déjà là, on la retend ; un itinéraire libre : une ficelle à part
-  if (dayId) renderYarn(dayId);
-  else for (let i = 1; i < points.length; i++) drawYarn(routeLayer, points[i - 1], points[i], true);
-  map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), { padding: [40, 40], paddingBottomRight: [0, sheetPx()], maxZoom: 16 });
+  if (!dayId) {
+    freeYarn.addTo(routeLayer);
+    for (let i = 1; i < points.length; i++) yarnSegs.push({ layer: freeYarn, a: points[i - 1], b: points[i], until: Date.now() + 1200 });
+  }
+  map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), { padding: [40, 40], paddingBottomRight: [0, sheetPx()], maxZoom: 16, animate: false });
+  if (dayId) renderYarn(dayId); else paintYarn();
 }
 
 // clic sur les boutons des popups

@@ -6,17 +6,16 @@
    de la hauteur du nœud, son ombre tombe sur le papier en bas à droite. Les deux suivent la taille des punaises. */
 .leaflet-yarn-pane { translate: calc(var(--yarn-knot-x) * var(--pin-scale, 1)) calc(var(--yarn-knot-y) * var(--pin-scale, 1)); }
 .leaflet-yarnShadow-pane { translate: calc(var(--yarn-shadow-x) * var(--pin-scale, 1)) calc(var(--yarn-shadow-y) * var(--pin-scale, 1)); }
-.leaflet-yarnShadow-pane path { filter: url(#pin-soft-sm); }
-.leaflet-yarn-pane path.yarn-twist { pointer-events: none; }
-/* on la tend : elle se déroule d'une punaise à l'autre */
+.leaflet-yarnShadow-pane path { filter: url(#pin-soft); }
+/* on la tend : l'âme du fil se déroule d'une punaise à l'autre, puis les brins et les nœuds apparaissent */
 path.yarn-new { stroke-dasharray: 1; stroke-dashoffset: 1; animation: yarn-unroll .9s var(--ease-paper) forwards; }
-path.yarn-twist.yarn-new { stroke-dasharray: 1.6 3.2; stroke-dashoffset: 0; opacity: 0; animation: yarn-twist .3s ease-out .8s forwards; }
+path.yarn-strands.yarn-new { stroke-dasharray: none; stroke-dashoffset: 0; opacity: 0; animation: yarn-show .3s ease-out .75s forwards; }
 @keyframes yarn-unroll { to { stroke-dashoffset: 0; } }
-@keyframes yarn-twist { to { opacity: .5; } }
+@keyframes yarn-show { to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   path.yarn-new { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; }
-  path.yarn-twist.yarn-new { animation: none; opacity: .5; stroke-dasharray: 1.6 3.2; }
+  path.yarn-strands.yarn-new { animation: none; opacity: 1; }
 }
 
 /* ---------- le billet de train à composter (dessin : legTicket dans app.js) ----------
