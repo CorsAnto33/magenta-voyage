@@ -1,0 +1,20 @@
+/* Magenta Voyage : les objets du bureau de voyage, qu'on manipule comme en vrai.
+   Valeurs : tokens.css (section 14). Chargé après tous les autres CSS : téléphone, ordinateur et vue bureau. */
+
+/* ---------- la ficelle rouge (dessin : drawYarn dans app.js) ----------
+   Nouée sur l'aiguille de chaque punaise, un peu au-dessus de la carte : le fil est décalé vers le haut
+   de la hauteur du nœud, son ombre tombe sur le papier en bas à droite. Les deux suivent la taille des punaises. */
+.leaflet-yarn-pane { translate: calc(var(--yarn-knot-x) * var(--pin-scale, 1)) calc(var(--yarn-knot-y) * var(--pin-scale, 1)); }
+.leaflet-yarnShadow-pane { translate: calc(var(--yarn-shadow-x) * var(--pin-scale, 1)) calc(var(--yarn-shadow-y) * var(--pin-scale, 1)); }
+.leaflet-yarnShadow-pane path { filter: url(#pin-soft-sm); }
+.leaflet-yarn-pane path.yarn-twist { pointer-events: none; }
+/* on la tend : elle se déroule d'une punaise à l'autre */
+path.yarn-new { stroke-dasharray: 1; stroke-dashoffset: 1; animation: yarn-unroll .9s var(--ease-paper) forwards; }
+path.yarn-twist.yarn-new { stroke-dasharray: 1.6 3.2; stroke-dashoffset: 0; opacity: 0; animation: yarn-twist .3s ease-out .8s forwards; }
+@keyframes yarn-unroll { to { stroke-dashoffset: 0; } }
+@keyframes yarn-twist { to { opacity: .5; } }
+
+@media (prefers-reduced-motion: reduce) {
+  path.yarn-new { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; }
+  path.yarn-twist.yarn-new { animation: none; opacity: .5; stroke-dasharray: 1.6 3.2; }
+}

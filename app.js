@@ -378,6 +378,7 @@ function renderMarkers() {
     });
     m.addTo(markersLayer); markerById[p.id] = m;
   }
+  renderYarn();
 }
 function fitAll(pad = true) {
   const pts = trip().places.map((p) => [p.lat, p.lon]);
@@ -392,14 +393,46 @@ function focusPlace(p, open = true) {
   map.flyTo(map.unproject(target, Math.max(map.getZoom(), 14)), Math.max(map.getZoom(), 14), { duration: 0.6 });
   if (open) setTimeout(() => markerById[p.id]?.openPopup(), 650);
 }
-function drawRoute(points, geom, color, straight) {
+/* ---- la ficelle rouge : tendue de punaise en punaise, comme sur un tableau en liège ----
+   Chaque jour du planning a sa ficelle, toujours visible. Elle est nouée sur l'aiguille (calque « yarn », décalé
+   vers le haut par objets.css) et son ombre tombe sur la carte (calque « yarnShadow »). */
+map.createPane('yarnShadow').style.zIndex = 450;   // au-dessus des tuiles, sous les punaises
+map.createPane('yarn').style.zIndex = 590;         // juste sous les punaises : la tête cache le nœud
+const yarnLayer = L.layerGroup().addTo(map);
+let yarnSeen = new Set();   // tronçons déjà tendus : seuls les nouveaux se déroulent
+function drawYarn(layer, a, b, animate) {
+  const line = [[a.lat, a.lon], [b.lat, b.lon]];
+  const w = parseFloat(tok('yarn-weight')) || 2.6;
+  const base = { interactive: false, lineCap: 'round', lineJoin: 'round' };
+  const parts = [
+    L.polyline(line, { ...base, pane: 'yarnShadow', color: tok('ink'), weight: w + 0.6, opacity: 0.17, className: 'yarn-shadow' }),
+    L.polyline(line, { ...base, pane: 'yarn', color: tok('yarn'), weight: w, opacity: 0.95, className: 'yarn' }),
+    L.polyline(line, { ...base, pane: 'yarn', color: tok('shine'), weight: w * 0.45, opacity: 0.5, dashArray: '1.6 3.2', className: 'yarn-twist' }),
+  ];
+  for (const l of parts) {
+    l.addTo(layer);
+    if (animate) { const el = l.getElement(); el.classList.add('yarn-new'); if (!el.classList.contains('yarn-twist')) el.setAttribute('pathLength', '1'); }
+  }
+}
+function renderYarn(replayDayId) {
+  yarnLayer.clearLayers();
+  const seen = new Set();
+  for (const d of trip().days) {
+    const list = placesOfDay(d.id);
+    for (let i = 1; i < list.length; i++) {
+      const key = list[i - 1].id + '>' + list[i].id; seen.add(key);
+      drawYarn(yarnLayer, list[i - 1], list[i], d.id === replayDayId || !yarnSeen.has(key));
+    }
+  }
+  yarnSeen = seen;
+}
+function drawRoute(points, geom, color, straight, dayId) {
   routeLayer.clearLayers();
   if (points.length < 2) return;
-  const line = geom || points.map((p) => [p.lat, p.lon]);
-  // coup de pinceau : un lavis large et pâle, puis le trait plus dense
-  L.polyline(line, { color, weight: 14, opacity: 0.28, lineCap: 'round', lineJoin: 'round', className: 'wc-route' }).addTo(routeLayer);
-  L.polyline(line, { color, weight: 5, opacity: 0.85, lineCap: 'round', lineJoin: 'round', className: 'wc-route', dashArray: (straight || !geom) ? '2 11' : null }).addTo(routeLayer);
-  map.fitBounds(L.latLngBounds(line), { padding: [40, 40], paddingBottomRight: [0, sheetPx()], maxZoom: 16 });
+  // un jour du planning : sa ficelle est déjà là, on la retend ; un itinéraire libre : une ficelle à part
+  if (dayId) renderYarn(dayId);
+  else for (let i = 1; i < points.length; i++) drawYarn(routeLayer, points[i - 1], points[i], true);
+  map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), { padding: [40, 40], paddingBottomRight: [0, sheetPx()], maxZoom: 16 });
 }
 
 // clic sur les boutons des popups
@@ -929,7 +962,7 @@ function renderPlan() {
     if (list.length === 1) return focusPlace(list[0]);
     setSheet('min'); toast('Calcul de l\'itinéraire…', 1500);
     const r = await legsFor(list, state.mode, true);
-    drawRoute(list, r.geom, dayColor(d.id), !r.geom);
+    drawRoute(list, r.geom, dayColor(d.id), !r.geom, d.id);
   }));
   window.MVInfo?.fillWeather(el);
   // calcul des trajets jour par jour

@@ -57,7 +57,8 @@ background: color-mix(in srgb, var(--day-3) 55%, transparent);
 
 ### Teintes des jours
 
-Chaque jour du planning a sa couleur : tête des punaises sur la carte (aiguille `--pin-needle`, dessin dans `pinIcon`), goutte devant le lieu, liseré du jour, trait du trajet.
+Chaque jour du planning a sa couleur : tête des punaises sur la carte (aiguille `--pin-needle`, dessin dans `pinIcon`), goutte devant le lieu, liseré du jour.
+Les trajets sur la carte sont une **ficelle rouge** (`--yarn`) tendue de punaise en punaise, nouée sur l'aiguille, avec son ombre sur la carte (`drawYarn` dans app.js, styles dans objets.css).
 `--day-1` à `--day-12` (rose, bleu, vert, pêche, lavande, turquoise, corail, ocre, pervenche, anis, mauve, ciel), puis on reboucle.
 `--day-none` (gris rosé) pour un lieu pas encore placé. On peut en ajouter (`--day-13`…) : app.js les compte tout seul.
 
@@ -185,3 +186,8 @@ Un nouvel écran réutilise ces classes avant d'en inventer. S'il faut un nouvea
 - [ ] Nouveau fichier ajouté à `SHELL` dans sw.js, et `VERSION` incrémentée.
 - [ ] Pas d'emoji, pas de pilule, pas de pastille derrière un onglet.
 - [ ] Textes lisibles : encre ou encre douce sur papier, jamais de pastel pour du texte.
+
+## Objets du bureau (objets.css, tokens section 14)
+
+L'app ressemble à une vraie table de voyage : des objets qu'on manipule comme en vrai (punaises, post-it, ficelle…),
+pas un simple dessin « fait main ». Chaque nouvel objet a ses valeurs dans tokens.css (section 14) et ses styles dans objets.css.
