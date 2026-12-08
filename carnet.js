@@ -60,6 +60,15 @@ function setVisited(p, on) {
   p.visitedAt = on ? (p.visitedAt || todayISO()) : null;
 }
 
+/** Un lieu est supprimé : ses photos ne le sont pas. Elles restent sur l'appareil et dans l'album, avec le nom du lieu,
+ *  et leurs liens Drive passent dans trip.loosePhotos pour que les autres appareils les gardent aussi. */
+window.mvKeepPhotos = async function (t, p) {
+  if (p.photos?.length) t.loosePhotos = [...(t.loosePhotos || []), ...p.photos.map((x) => ({ ...x, place: p.name }))];
+  try {
+    for (const rec of await PhotoDB.byPlace(p.id)) { rec.placeName = p.name; rec.tripId ||= t.id; rec.placeGone = true; await PhotoDB.add(rec); }
+  } catch (e) { /* IndexedDB indisponible */ }
+};
+
 /** Bloc « Mon carnet » dans la fiche d'un lieu (appelé par showPlace). */
 window.mvJournalBox = async function (p, el) {
   if (!el) return;
@@ -93,7 +102,7 @@ window.mvJournalBox = async function (p, el) {
         for (const f of files) {
           // bonne qualité pour l'écran et la sauvegarde Drive ; l'original reste dans la galerie
           const [big, thumb] = await Promise.all([shrinkImage(f, 2048, 0.86), shrinkImage(f, 360, 0.75)]);
-          await PhotoDB.add({ id: uid(), placeId: p.id, tripId: trip().id, at: Date.now(), name: f.name, big, thumb, pending: true });
+          await PhotoDB.add({ id: uid(), placeId: p.id, placeName: p.name, tripId: trip().id, at: Date.now(), name: f.name, big, thumb, pending: true });
         }
         window.mvDrive?.kick();
         if (!p.done) { setVisited(p, true); save(); renderAll(); }
@@ -112,15 +121,15 @@ async function viewPhoto(id, after) {
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'photoView'; dlg.className = 'photo-view'; document.body.append(dlg); }
   dlg.innerHTML = `<img src="${urlOf(rec, 'big')}" alt="">
     <div class="photo-view-bar"><span class="muted">${esc(new Date(rec.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}</span>
-      <span class="grow"></span><button class="btn danger" data-del>Supprimer</button><button class="btn" data-close>Fermer</button></div>`;
+      <span class="grow"></span><button class="btn danger" data-del>Ranger</button><button class="btn" data-close>Fermer</button></div>`;
   $('[data-close]', dlg).onclick = () => dlg.close();
   $('img', dlg).onclick = () => dlg.close();
   const del = $('[data-del]', dlg);
   del.onclick = async () => {
     // deux appuis : la fiche du lieu est déjà une fenêtre, on confirme sur place
-    if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Vraiment supprimer ?'; return; }
-    crumple(dlg, 'Photo'); dlg.close(); await PhotoDB.del(id); window.mvDrive?.removed(rec); after?.(); if (currentTab === 'carnet') renderCarnet();
-    toast('Photo supprimée du carnet. L\'original reste dans la galerie du téléphone.');
+    if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Vraiment la ranger ?'; return; }
+    dlg.close(); await PhotoDB.del(id); window.mvDrive?.removed(rec); after?.(); if (currentTab === 'carnet') renderCarnet();
+    toast('Photo rangée. L\'original reste dans la galerie du téléphone.');
   };
   dlg.showModal();
 }

@@ -780,6 +780,7 @@ function editPlace(p) {
       setTimeout(async () => {
         if (await ask('Supprimer ce lieu ?', p.name, 'Supprimer', true)) {
           const t = trip(); t.places = t.places.filter((x) => x !== p);
+          window.mvKeepPhotos?.(t, p);   // ses photos restent dans l'album (carnet.js)
           if (p.dayId) renumber(p.dayId); save(); renderAll();
         }
       }, 50);
