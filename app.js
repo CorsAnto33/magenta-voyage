@@ -969,15 +969,33 @@ function renderPlaces() {
 }
 
 let planToken = 0;
+let agendaAt = 0;   // page de l'agenda ouverte (on la garde quand le planning se redessine)
+const WEEKDAY = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MONTH = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+/* l'agenda : chaque jour est une page à spirale ; on les feuillette du doigt (défilement horizontal aimanté)
+   ou avec les onglets intercalaires de couleur. Deux pages côte à côte quand il y a la place (desktop.css). */
+function agendaStep(ag) { const p = ag.firstElementChild; return p ? p.offsetWidth + parseFloat(getComputedStyle(ag).columnGap || 0) : 1; }
+function agendaSync(ag, root) {
+  const i = Math.round(ag.scrollLeft / agendaStep(ag)); agendaAt = i;
+  const per = Math.max(1, Math.round(ag.clientWidth / agendaStep(ag)));
+  $$('[data-agday]', root).forEach((b) => { const k = +b.dataset.agday; b.classList.toggle('active', k >= i && k < i + per); });
+}
+function agendaGo(root, i, smooth = true) {
+  const ag = $('.agenda', root); if (!ag) return;
+  ag.scrollTo({ left: i * agendaStep(ag), behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+}
 function renderPlan() {
   const el = $('#tab-plan'); const t = trip(); const token = ++planToken;
   const unplanned = t.places.filter((p) => !p.dayId);
   el.innerHTML = modeChips(renderPlan) +
-    t.days.map((d) => {
+    (t.days.length > 1 ? `<nav class="ag-tabs" aria-label="Aller au jour">${t.days.map((d, i) => `<button type="button" data-agday="${i}" style="--day:${dayColor(d.id)}">${d.date ? esc(new Date(d.date + 'T12:00:00').getDate() + ' ' + MONTH[new Date(d.date + 'T12:00:00').getMonth()]) : 'Jour ' + (i + 1)}</button>`).join('')}</nav>` : '') +
+    '<div class="agenda">' + t.days.map((d) => {
       const list = placesOfDay(d.id);
+      const dt = d.date ? new Date(d.date + 'T12:00:00') : null;
       return `<div class="day" data-day="${d.id}" style="--day:${dayColor(d.id)}">
         <div class="day-head"><span class="swatch" style="background:${dayColor(d.id)}"></span>
-          <div class="title">${esc(dayTitle(d))}<small>${d.date ? esc(fmtDate(d.date)) + ', ' : ''}départ à ${esc(frHour(parseHHMM(d.start)))}</small><span class="day-weather" data-wx="${d.id}"></span></div>
+          ${dt ? `<div class="ag-date" aria-hidden="true"><b>${dt.getDate()}</b><span>${WEEKDAY[dt.getDay()]}<br>${MONTH[dt.getMonth()]}</span></div>` : ''}
+          <div class="title">${esc(dayTitle(d))}<small>${d.date ? `<span class="ag-full">${esc(fmtDate(d.date))}, </span>` : ''}départ à ${esc(frHour(parseHHMM(d.start)))}</small><span class="day-weather" data-wx="${d.id}"></span></div>
           <button class="icon-btn" data-show="${d.id}" aria-label="Voir la journée sur la carte" title="Voir sur la carte">${icon('map')}</button>
           <button class="icon-btn" data-optim="${d.id}" aria-label="Ordre le plus court" title="Ordre le plus court">${icon('route')}</button>
           <button class="icon-btn" data-editday="${d.id}" aria-label="Modifier le jour" title="Modifier le jour">${icon('pencil')}</button>
@@ -989,7 +1007,7 @@ function renderPlan() {
           : '<div class="muted" style="padding:var(--space-3) 0">Rien de prévu ce jour-là. Choisissez un lieu dans « À placer » plus bas.</div>'}
           <div class="day-total" data-total="${d.id}"></div>
         </div></div>`;
-    }).join('') +
+    }).join('') + '</div>' +
     `<button class="add-link" id="addDayBtn">+ ajouter un jour</button>
     <h3>À placer${unplanned.length ? ' (' + unplanned.length + ')' : ''}</h3>` +
     (unplanned.length ? unplanned.map((p) => `<div class="place" data-pid="${p.id}">
@@ -998,7 +1016,14 @@ function renderPlan() {
         <select class="assign" data-assign="${p.id}" aria-label="Choisir le jour"><option value="">placer au…</option>${trip().days.map((d) => `<option value="${d.id}">${esc(dayTitle(d))}</option>`).join('')}<option value="__new">nouveau jour</option></select>
       </div>`).join('') : '<div class="muted">Tous les lieux ont leur jour.</div>');
   bindRows(el);
-  $('#addDayBtn').addEventListener('click', () => { addDay(); toast('Jour ajouté'); });
+  const ag = $('.agenda', el);
+  if (ag) {
+    agendaAt = Math.min(agendaAt, Math.max(0, t.days.length - 1));
+    requestAnimationFrame(() => { ag.scrollLeft = agendaAt * agendaStep(ag); agendaSync(ag, el); });
+    ag.addEventListener('scroll', () => agendaSync(ag, el), { passive: true });
+    $$('[data-agday]', el).forEach((b) => b.addEventListener('click', () => agendaGo(el, +b.dataset.agday)));
+  }
+  $('#addDayBtn').addEventListener('click', () => { agendaAt = trip().days.length; addDay(); toast('Jour ajouté'); });
   $$('[data-editday]', el).forEach((b) => b.addEventListener('click', () => editDay(dayById(b.dataset.editday))));
   $$('[data-optim]', el).forEach((b) => b.addEventListener('click', () => optimizeDay(b.dataset.optim)));
   $$('[data-up]', el).forEach((b) => b.addEventListener('click', () => moveInDay(placeById(b.dataset.up), -1)));
