@@ -241,3 +241,8 @@ path.yarn-strands.yarn-new { stroke-dasharray: none; stroke-dashoffset: 0; opaci
   89% { transform: none; opacity: 1; }
   100% { opacity: 0; transform: translateY(24px); }
 }
+/* ranger une photo de l'album : un petit mot sous la photo, la photo glisse hors de la page */
+.al-photo { flex-direction: column; align-items: center; }
+.al-store { border: 0; background: none; padding: 2px 6px; margin-top: 3px; font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); line-height: 1; color: var(--ink-quiet); }
+.al-store:hover { color: var(--magenta); }
+.al-photo.stored { transition: transform .4s var(--ease-paper), opacity .4s; transform: translate(30px, 40px) rotate(12deg) scale(.8); opacity: 0; }

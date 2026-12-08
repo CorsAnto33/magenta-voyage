@@ -14,7 +14,8 @@
     let photos = [];
     try { photos = await PhotoDB.all(); } catch (e) { /* IndexedDB indisponible */ }
     const ids = new Set(t.places.map((p) => p.id));
-    photos = photos.filter((ph) => ids.has(ph.placeId));
+    // les photos du voyage, y compris celles d'un lieu supprimé depuis (elles restent dans l'album)
+    photos = photos.filter((ph) => ids.has(ph.placeId) || ph.tripId === t.id);
     // dans l'ordre du voyage : lieux visités jour après jour, puis les autres
     const order = [...visitedOrder(t), ...t.places.filter((p) => !p.done)];
     const faces = [{ kind: 'cover', html: `<div class="al-cover-label"><span class="al-cover-kicker">Album</span>${esc(t.name)}</div>` }];
@@ -22,14 +23,21 @@
     faces.push({ kind: 'page', html: `<div class="al-first"><span class="al-first-title">${esc(t.name)}</span>
       ${dates.length ? `<span class="al-first-dates">${esc(fmtDate(dates[0]))}${dates.length > 1 ? ' – ' + esc(fmtDate(dates[dates.length - 1])) : ''}</span>` : ''}
       ${photos.length ? '' : '<p class="al-empty">Les photos ajoutées dans la fiche d\'un lieu (« Mon carnet ») viendront se coller ici, page après page.</p>'}</div>` });
-    for (const p of order) {
-      const list = photos.filter((ph) => ph.placeId === p.id).sort((a, b) => a.at - b.at);
+    // les lieux supprimés du voyage gardent leurs photos, à la fin, sous le nom qu'ils avaient
+    const gone = [];
+    for (const ph of photos) if (!ids.has(ph.placeId)) {
+      const key = ph.placeId || ph.placeName || '?'; let g = gone.find((x) => x.id === key);
+      if (!g) gone.push(g = { id: key, name: ph.placeName || 'Un lieu retiré du voyage', gone: true });
+    }
+    for (const p of [...order, ...gone]) {
+      const list = photos.filter((ph) => (p.gone ? !ids.has(ph.placeId) && (ph.placeId || ph.placeName || '?') === p.id : ph.placeId === p.id)).sort((a, b) => a.at - b.at);
       for (let i = 0; i < list.length; i += PER_PAGE) {
         const chunk = list.slice(i, i + PER_PAGE);
         const note = i === 0 && p.journal ? `<p class="al-note">${esc(p.journal.length > 140 ? p.journal.slice(0, 137) + '…' : p.journal)}</p>` : '';
         faces.push({ kind: 'page', html: `<div class="al-photos al-n${chunk.length}">${chunk.map((ph, k) => `<figure class="al-photo" style="--r:${((ph.id.charCodeAt(0) + k * 7) % 7 - 3) * 0.6}deg">
-            <span class="al-frame"><img src="${urlOf(ph, 'big')}" alt="" decoding="async" draggable="false"><i></i><i></i><i></i><i></i></span></figure>`).join('')}</div>
-          <div class="al-caption">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : ''}</div>${note}` });
+            <span class="al-frame"><img src="${urlOf(ph, 'big')}" alt="" decoding="async" draggable="false"><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="al-store" data-al-store="${esc(ph.id)}">ranger</button></figure>`).join('')}</div>
+          <div class="al-caption">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : p.gone ? '<small>lieu retiré du voyage</small>' : ''}</div>${note}` });
       }
     }
     return faces;
@@ -100,7 +108,7 @@
   function bindDrag(book) {
     let start = null;
     book.addEventListener('pointerdown', (e) => {
-      if (busy || e.button > 0) return;
+      if (busy || e.button > 0 || e.target.closest('button')) return;
       start = { x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, w: leaves[0]?.getBoundingClientRect().width || 300 };
       book.setPointerCapture(e.pointerId);
     });
@@ -139,6 +147,26 @@
     book.addEventListener('pointercancel', end);
   }
 
+  /* ranger une photo : pour Magenta on la met de côté ; techniquement elle est effacée de l'appareil (et du Drive).
+     Premier toucher : « vraiment ? » ; second toucher : elle glisse hors de la page. */
+  async function refresh() {
+    const faces = await buildFaces(); dlg.dispatchEvent(new CustomEvent('mv:faces', { detail: faces })); render(faces);
+    // la page a disparu : on reste sur la dernière page de photos plutôt que sur le dos de l'album
+    const last = leaves.length - (spread ? 1 : 2);
+    if (flipped > last) { flipped = Math.max(0, last); place(); }
+  }
+  function bindStore(book) {
+    book.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-al-store]'); if (!b) return;
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'la ranger ?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'ranger'; } }, 4000); return; }
+      const rec = await PhotoDB.get(b.dataset.alStore); if (!rec) return;
+      b.closest('.al-photo').classList.add('stored');
+      await PhotoDB.del(rec.id); window.mvDrive?.removed(rec);
+      setTimeout(refresh, 450);
+      toast('Photo rangée', 2500);
+    });
+  }
+
   async function open() {
     if (!dlg) {
       dlg = document.createElement('dialog'); dlg.className = 'album-dlg';
@@ -151,7 +179,7 @@
       $('[data-al-prev]', dlg).onclick = () => turn(-1);
       $('[data-al-next]', dlg).onclick = () => turn(1);
       dlg.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); });
-      bindDrag($('.al-book', dlg));
+      bindDrag($('.al-book', dlg)); bindStore($('.al-book', dlg));
       let faces = null;
       matchMedia('(min-width: 900px)').addEventListener('change', () => { if (dlg.open && faces) { flipped = 0; render(faces); } });
       dlg.addEventListener('mv:faces', (e) => { faces = e.detail; });

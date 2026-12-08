@@ -96,7 +96,7 @@ async function upload(rec) {
 }
 // photos qu'on ne peut pas récupérer (effacées du Drive, ou mises par un autre membre d'un voyage partagé)
 const skipped = new Set(JSON.parse(localStorage.getItem('mv.drive.skip') || '[]'));
-async function download(placeId, ph) {
+async function download(placeId, ph, tripId) {
   const r = await fetch(DRIVE_API + 'files/' + encodeURIComponent(ph.d) + '?alt=media', { headers: { Authorization: 'Bearer ' + drive.token } });
   if (r.status === 401) { drive.token = null; driveStore(); throw new Error('reconnexion'); }
   if (r.status === 403 || r.status === 404) {
@@ -107,7 +107,7 @@ async function download(placeId, ph) {
   const blob = await r.blob();
   const [big, thumb] = await Promise.all([shrinkImage(blob, 2048, 0.86), shrinkImage(blob, 360, 0.75)]);
   const hit = findPlace(placeId);
-  await PhotoDB.add({ id: ph.id, placeId, tripId: hit?.t.id, at: ph.at, name: '', big, thumb, driveId: ph.d, pending: false });
+  await PhotoDB.add({ id: ph.id, placeId, tripId: hit?.t.id || tripId, placeName: hit?.p.name || ph.place || '', placeGone: !hit, at: ph.at, name: '', big, thumb, driveId: ph.d, pending: false });
   return true;
 }
 function delQueue() { try { return JSON.parse(localStorage.getItem('mv.drive.del')) || []; } catch (e) { return []; } }
@@ -121,6 +121,7 @@ async function runDrive() {
   const pending = all.filter((x) => x.pending || (!x.driveId && x.big));
   const missing = [];
   for (const t of state.trips) for (const p of t.places) for (const ph of p.photos || []) if (!have.has(ph.id) && !skipped.has(ph.id)) missing.push([p.id, ph]);
+  for (const t of state.trips) for (const ph of t.loosePhotos || []) if (!have.has(ph.id) && !skipped.has(ph.id)) missing.push([null, ph, t.id]);
   driveInfo.pending = pending.length; driveInfo.missing = missing.length;
   const dels = delQueue();
   if ((!pending.length && !missing.length && !dels.length) || !navigator.onLine || !tokenOk()) return refreshUi();
@@ -128,7 +129,7 @@ async function runDrive() {
   try {
     for (const id of dels) { await api(DRIVE_API + 'files/' + encodeURIComponent(id), { method: 'DELETE' }); setDelQueue(delQueue().filter((x) => x !== id)); }
     for (const rec of pending) { await upload(rec); driveInfo.pending--; refreshUi(); }
-    for (const [placeId, ph] of missing) { await download(placeId, ph); driveInfo.missing--; refreshUi(); }
+    for (const [placeId, ph, tripId] of missing) { await download(placeId, ph, tripId); driveInfo.missing--; refreshUi(); }
     drive.at = Date.now(); driveStore();
   } catch (e) {
     driveInfo.error = e.message === 'reconnexion' ? 'connexion Google expirée' : 'réseau (' + e.message + ')';
@@ -184,6 +185,7 @@ function removed(rec) {
   if (!rec) return;
   const hit = findPlace(rec.placeId);
   if (hit?.p.photos?.some((x) => x.id === rec.id)) { hit.p.photos = hit.p.photos.filter((x) => x.id !== rec.id); touch(hit.t); }
+  for (const t of state.trips) if (t.loosePhotos?.some((x) => x.id === rec.id)) { t.loosePhotos = t.loosePhotos.filter((x) => x.id !== rec.id); touch(t); }
   if (rec.driveId && drive.on) { setDelQueue([...delQueue(), rec.driveId]); kick(); }
 }
 
