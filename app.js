@@ -300,6 +300,15 @@ const baseLayers = {
 (baseLayers[localStorage.getItem('mv.layer')] || baseLayers.Aquarelle).addTo(map);
 L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map);
 map.on('baselayerchange', (e) => localStorage.setItem('mv.layer', e.name));
+// garde le sélecteur de fond de carte sous la barre du haut (voyage + recherche + invitation à installer), quelle que soit la largeur
+function syncTopbarBottom() {
+  const els = ['#tripBtn', '#searchForm', '#installHint'].map((s) => document.querySelector(s)).filter((e) => e && !e.hidden);
+  const bottom = Math.max(0, ...els.map((e) => e.getBoundingClientRect().bottom));
+  if (bottom) document.documentElement.style.setProperty('--topbar-bottom', Math.round(bottom) + 'px');
+}
+if ('ResizeObserver' in window) new ResizeObserver(syncTopbarBottom).observe(document.querySelector('.topbar'));
+window.addEventListener('resize', syncTopbarBottom);
+syncTopbarBottom();
 map.attributionControl.setPrefix('');
 const markersLayer = L.layerGroup().addTo(map);
 const routeLayer = L.layerGroup().addTo(map);

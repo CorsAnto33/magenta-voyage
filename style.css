@@ -160,9 +160,21 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
 
 .install-card { border-radius: var(--radius-blob); padding: var(--space-7) var(--space-8); margin: var(--space-4) 0 var(--space-6); background: var(--wash-mint); }
 .install-card > b:first-child { font-family: var(--font-hand); font-size: var(--hand-md); }
-.leaflet-top.leaflet-right { top: calc(112px + var(--safe-top)); }
+/* le sélecteur de fond de carte se place sous la barre du haut (hauteur mesurée dans app.js : --topbar-bottom) */
+.leaflet-top.leaflet-right { top: calc(var(--topbar-bottom, calc(102px + var(--safe-top))) + var(--space-4)); }
 
 @media (prefers-reduced-motion: reduce) { .sheet, .fab { transition: none; } .btn:active, .icon-btn:active { transform: none; } }
+
+/* téléphone couché : le volet laisse une marge à droite, les boutons y descendent au lieu de monter sur la recherche */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 830px) {
+  .fab-locate, .fab-fit { --fab-base: 0px; }
+}
+
+/* petit téléphone couché : peu de hauteur au-dessus du volet, les trois boutons se rangent en ligne */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 829px) {
+  .fab-fit { bottom: calc(var(--fab-base, var(--sheet-half)) + 18px); right: calc(12px + var(--fab-size) + var(--space-4)); }
+  .leaflet-top.leaflet-right { right: calc(2 * (var(--fab-size) + var(--space-4))); }
+}
 
 @media (min-width: 900px) {
   .sheet { left: 14px; right: auto; bottom: 14px; width: var(--sheet-desktop-width); height: calc(100vh - 150px) !important; }
@@ -170,7 +182,6 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
   .sheet-handle { visibility: hidden; padding-top: var(--space-7); }
   .fab-locate, .fab-fit { --fab-base: 0px; }
   .topbar { left: 448px; }
-  .leaflet-top.leaflet-right { top: 66px; }
 }
 .sheet-handle { flex-direction: column; align-items: center; gap: var(--space-1); }
 .sheet[data-state="full"] .sheet-handle::after { content: "voir la carte"; font-family: var(--font-hand); font-weight: var(--weight-semi); font-size: var(--hand-xs); line-height: 1; color: var(--magenta); }
