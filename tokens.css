@@ -258,8 +258,9 @@
    Des choses qu'on aurait vraiment sur une table de voyage, qu'on manipule comme en vrai. */
 :root {
   /* la ficelle rouge tendue de punaise en punaise (app.js drawYarn, copie dans voir.js) */
-  --yarn: #b8463f;                    /* rouge garance, un peu passé : se voit sur la carte pastel sans crier */
-  --yarn-weight: 2.6;                 /* épaisseur en px */
+  --yarn: #c9574d;                    /* brins torsadés, rouge garance un peu passé : se voit sur la carte pastel sans crier */
+  --yarn-dark: #93332f;               /* âme du fil, entre les brins */
+  --yarn-weight: 3.2;                 /* épaisseur en px (au zoom où les punaises sont à taille 1) */
   /* où la ficelle est nouée sur l'aiguille, par rapport à la pointe (px, avant --pin-scale) */
   --yarn-knot-x: -4.5px;
   --yarn-knot-y: -24px;
