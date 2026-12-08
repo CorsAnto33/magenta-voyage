@@ -137,12 +137,18 @@
   try { desk = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { desk = {}; }
   desk.mode ||= 'bureau'; desk.wins ||= {}; desk.order ||= [];
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(desk)); } catch (e) { /* plein */ } };
-  const on = () => DESK.matches && desk.mode === 'bureau';
+  // ordinateur : bureau sauf si on a choisi « carnet à gauche » ; téléphone : seulement si on l'a demandé dans « Plus »
+  const on = () => (DESK.matches ? desk.mode === 'bureau' : !!desk.phone);
   let active = false;
 
   /* emplacements de départ, d'après la taille de l'écran */
   function defaults() {
     const W = innerWidth, H = innerHeight, mid = (w) => Math.round((W - w) / 2);
+    if (W < 900) {   // téléphone : feuilles presque pleine largeur, le planning en bas, les autres rangées
+      const w = W - 20, sheet = (i) => ({ x: 10 + i * 4, y: 96 + i * 10, w: w - i * 8, h: Math.round(H * .62), open: false });
+      return { topbar: { x: 10, y: 10, w }, plan: { x: 10, y: Math.round(H * .34), w, h: Math.round(H * .66) - 96, open: true },
+        places: sheet(0), times: sheet(1), prep: sheet(2), carnet: sheet(1), more: sheet(3) };
+    }
     return {
       topbar: { x: 22, y: 18, w: 430 },
       plan:   { x: 22, y: 150, w: 450, h: Math.max(360, H - 250), open: true },
@@ -252,7 +258,7 @@
   dock.innerHTML = NAMES.map(({ id, label }) => `<button data-dock="${id}">${label}</button>`).join('') +
     `<span class="dock-sep" aria-hidden="true"></span>
      <button class="dock-small" data-act="tidy" title="Remettre chaque feuille à sa place de départ">tout ranger</button>
-     <button class="dock-small" data-act="carnet" title="Revenir au carnet fixe à gauche de la carte">carnet à gauche</button>`;
+     <button class="dock-small" data-act="carnet"></button>`;
   document.body.appendChild(dock);
   dock.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -262,7 +268,7 @@
     } else if (b.dataset.act === 'tidy') {
       const d = defaults(); desk.wins = {}; Object.assign(desk.wins, d);
       Object.keys(wins).forEach(place); placeTopbar(); front('plan'); renderOpen(); keep();
-    } else if (b.dataset.act === 'carnet') setMode('carnet');
+    } else if (b.dataset.act === 'carnet') { if (DESK.matches) setMode('carnet'); else setPhone(false); }
   });
   function syncDock() {
     dock.querySelectorAll('[data-dock]').forEach((b) => {
@@ -286,7 +292,25 @@
     NAMES.forEach(({ id }) => { if (pos(id).open && (id !== 'times' || id === keepTab)) renderOne(id); });
     currentTab = keepTab;
   }
-  renderTab = function () { return active ? renderOpen() : baseRenderTab(); };
+  renderTab = function () {
+    if (active) return renderOpen();
+    const r = baseRenderTab();
+    if (currentTab === 'more' && !DESK.matches) addPhoneOption();
+    return r;
+  };
+  /* téléphone : dans « Plus », de quoi essayer la vue bureau (désactivée au départ) */
+  function addPhoneOption() {
+    const el = document.getElementById('tab-more');
+    if (!el || el.querySelector('.view-card')) return;
+    const card = document.createElement('div');
+    card.className = 'view-card';
+    card.innerHTML = `<h3 style="margin-top:0">Vue bureau</h3>
+      <div class="muted">Comme sur l'ordinateur : chaque partie devient une feuille qu'on déplace au doigt sur la carte, en la tenant par son titre. On revient à la vue habituelle avec « vue téléphone » dans la barre du bas.</div>
+      <button class="btn small" type="button">Essayer sur ce téléphone</button>`;
+    card.querySelector('button').addEventListener('click', () => setPhone(true));
+    const syncH = [...el.querySelectorAll('h3')].find((h) => /Synchroniser/.test(h.textContent));
+    el.insertBefore(card, syncH || null);
+  }
   showTab = function (name) { if (!active) return baseShowTab(name); currentTab = name; open(name); renderOne(name); };
 
   /* la carte se recadre dans l'espace laissé libre entre les feuilles (gauche / droite) et au-dessus de la barre du bas */
@@ -334,9 +358,15 @@
     baseShowTab(NAMES.some((n) => n.id === currentTab) ? currentTab : 'places');
     if (typeof map !== 'undefined') setTimeout(() => map.invalidateSize({ pan: false }), 50);
   }
-  function apply() { if (on()) enter(); else leave(); }
+  function apply() {
+    const b = dock.querySelector('[data-act="carnet"]');
+    b.textContent = DESK.matches ? 'carnet à gauche' : 'vue téléphone';
+    b.title = DESK.matches ? 'Revenir au carnet fixe à gauche de la carte' : 'Revenir à la vue habituelle du téléphone';
+    if (on()) enter(); else leave();
+  }
   function setMode(m) { desk.mode = m; keep(); apply(); }
-  window.mvDesk = { setMode };
+  function setPhone(v) { desk.phone = v; keep(); apply(); if (!v) toast('Vue téléphone'); }
+  window.mvDesk = { setMode, setPhone };
   DESK.addEventListener?.('change', apply);
   addEventListener('resize', () => { if (active) { Object.keys(wins).forEach(place); placeTopbar(); } });
   apply();
