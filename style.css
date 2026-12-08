@@ -22,7 +22,9 @@ a { color: var(--magenta); }
 .leaflet-control-layers { border: 0 !important; border-radius: var(--radius-blob) !important; background: var(--paper) !important; box-shadow: var(--shadow-sm) !important; }
 
 /* punaises plantées dans la carte (dessin : pinIcon dans app.js) */
-.wc-pin { position: relative; width: 40px; height: 60px; isolation: isolate; }
+.wc-pin { position: relative; width: 40px; height: 60px; isolation: isolate; transform: scale(var(--pin-scale, 1)); transform-origin: 24px 56px; }
+/* vue de loin : petite punaise sans numéro, sinon illisible */
+.pins-small .wc-pin .num { visibility: hidden; }
 .wc-pin svg { position: absolute; inset: 0; z-index: 0; overflow: visible; }
 .wc-pin .num { position: absolute; z-index: 2; transform: translateZ(0); left: 4px; width: 26px; top: 4px; height: 22px; display: grid; place-items: center; text-shadow: 0 0 3px rgb(var(--paper-rgb) / .85); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); line-height: 1; color: var(--ink); }
 .wc-pin .pin-body, .wc-pin .pin-shadow { transform-origin: 24px 56px; }
