@@ -991,13 +991,44 @@ function renderPlan() {
       travel += l.dur; dist += l.dist || 0; approx ||= !!l.approx;
       const legEl = $(`[data-leg="${d.id}:${i}"]`, el);
       if (legEl) {
-        legEl.innerHTML = `<span>${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b> ${l.how || MODES[state.mode].how}, ${fmtDist(l.dist)}${legNote(l)}</span><button class="leg-edit" aria-label="Corriger la durée">${icon('pencil')}</button>`;
-        legEl.querySelector('button').addEventListener('click', () => editLeg(list[i], list[i + 1], l));
+        legEl.innerHTML = legTicket(l, list[i], list[i + 1]) || `<span>${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b> ${l.how || MODES[state.mode].how}, ${fmtDist(l.dist)}${legNote(l)}</span>`;
+        legEl.insertAdjacentHTML('beforeend', `<button class="leg-edit" aria-label="Corriger la durée">${icon('pencil')}</button>`);
+        legEl.querySelector('.leg-edit').addEventListener('click', () => editLeg(list[i], list[i + 1], l));
+        bindTicket(legEl);
       }
     });
     const end = setArrivals(r.legs);
     if (totalEl) totalEl.innerHTML = `${approx ? 'Environ ' : ''}<b>${fmtDur(travel)}</b> de trajet et <b>${fmtDur(visit)}</b> de visites. Fin de journée vers <b>${frHour(end)}</b>.`;
   });
+}
+
+/* ---- le billet : chaque trajet en train (ou en avion) du planning a son billet, qu'on composte une fois fait ----
+   trip.punched[« idA>idB »] = date du compostage (synchronisé avec le voyage). */
+const punchKey = (a, b) => a.id + '>' + b.id;
+let justPunched = null;
+function legTicket(l, a, b) {
+  const how = l.how || MODES[state.mode].how;
+  const kind = how === 'en train' ? 'train' : how === 'en avion' ? 'avion' : null;
+  if (!kind) return '';
+  const k = punchKey(a, b); const at = trip().punched?.[k];
+  const stub = at
+    ? `<span class="tk-hole"></span><span class="tk-done">composté<small>${esc(fmtDate(at))}</small></span>`
+    : '<span class="tk-todo">composter</span>';
+  return `<div class="ticket tk-${kind}${at ? ' punched' : ''}${justPunched === k ? ' fresh' : ''}"><div class="ticket-paper">
+    <div class="tk-main"><span class="tk-kind">${kind}</span>
+      <span class="tk-route">${esc(a.name)} <span aria-hidden="true">→</span> ${esc(b.name)}</span>
+      <span class="tk-info">${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b>, ${fmtDist(l.dist)}${legNote(l)}</span></div>
+    <button type="button" class="tk-stub" data-punch="${esc(k)}" aria-pressed="${!!at}" aria-label="${at ? 'Billet composté. Toucher pour annuler' : 'Composter le billet une fois le trajet fait'}">${stub}</button>
+  </div></div>`;
+}
+function bindTicket(root) {
+  $$('[data-punch]', root).forEach((b) => b.addEventListener('click', () => {
+    const t = trip(); const k = b.dataset.punch; t.punched ||= {};
+    if (t.punched[k]) { t.punched[k] = null; justPunched = null; toast('Billet remis comme neuf'); }
+    else { t.punched[k] = new Date().toISOString().slice(0, 10); justPunched = k; navigator.vibrate?.(18); }
+    save(); renderTab();
+    setTimeout(() => { if (justPunched === k) justPunched = null; }, 900);
+  }));
 }
 
 function legNote(l) {
