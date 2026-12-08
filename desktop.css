@@ -77,8 +77,9 @@
   .panel-resize::before, .wc-pin, .place { transition: none; }
 }
 
-/* ================= le petit bureau : des feuilles libres sur la carte ================= */
-@media (min-width: 900px) {
+/* ================= le petit bureau : des feuilles libres sur la carte =================
+   Actif sur ordinateur, ou sur téléphone si on l'a choisi dans « Plus » : desktop.js pose body.bureau
+   seulement dans ces cas-là, donc ces règles ne dépendent pas de la largeur. */
   body.bureau #map { left: 0; }
   body.bureau .sheet, body.bureau .widen, body.bureau .to-desk { display: none; }
   body.bureau .toast { left: 50%; }
@@ -151,5 +152,29 @@
 
   body.bureau .leaflet-top.leaflet-right { top: var(--space-6); right: var(--space-2); }
   body.bureau .fab-locate, body.bureau .fab-fit { z-index: calc(var(--z-desk) + 60); }
+  body.bureau .fab-locate, body.bureau .fab-fit { --fab-base: 0px; }
+  .win-head, .win-tape, .win-fold, body.bureau .trip-btn { touch-action: none; }
+
+@media (prefers-reduced-motion: reduce) { body.bureau .desk-win { transition: none; } }
+
+/* bureau sur téléphone : barre du bas sur toute la largeur (elle défile), boutons de la carte au-dessus, feuilles moins penchées */
+@media (max-width: 899px) {
+  body.bureau .desk-dock { left: var(--space-4); right: var(--space-4); bottom: calc(var(--space-4) + var(--safe-bottom)); transform: none; max-width: none;
+    overflow-x: auto; scrollbar-width: none; padding: var(--space-3) var(--space-7) var(--space-3); gap: var(--space-1) var(--space-5); }
+  body.bureau .desk-dock::-webkit-scrollbar { display: none; }
+  body.bureau .desk-dock button { font-size: var(--hand-sm); flex: none; }
+  body.bureau .desk-dock .dock-small { font-size: var(--text-xs); }
+  body.bureau .fab-locate { bottom: calc(76px + var(--safe-bottom)); }
+  body.bureau .fab-fit { bottom: calc(130px + var(--safe-bottom)); }
+  body.bureau .desk-win { --desk-tilt: .4deg; --desk-fold: 28px; }
+  body.bureau .win-head { padding: var(--space-9) var(--space-3) var(--space-2) var(--space-8); }
+  body.bureau .win-head h2 { font-size: var(--hand-lg); }
+  body.bureau .win-body { padding: var(--space-2) var(--space-7) var(--space-10); }
+  body.bureau .topbar { gap: var(--space-3); }
+  body.bureau .leaflet-top.leaflet-right { top: calc(var(--topbar-bottom, 110px) + var(--space-4)); }
 }
-@media (min-width: 900px) and (prefers-reduced-motion: reduce) { body.bureau .desk-win { transition: none; } }
+
+/* l'option dans « Plus » (téléphone) */
+.view-card { border-radius: var(--radius-blob); padding: var(--space-7) var(--space-8); margin: var(--space-4) 0; background: var(--wash-card); }
+.view-card .btn { margin-top: var(--space-4); }
+
