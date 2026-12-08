@@ -21,11 +21,32 @@ a { color: var(--magenta); }
 .leaflet-control-attribution a { color: var(--ink-soft); }
 .leaflet-control-layers { border: 0 !important; border-radius: var(--radius-blob) !important; background: var(--paper) !important; box-shadow: var(--shadow-sm) !important; }
 
-.wc-pin { position: relative; width: 38px; height: 44px; isolation: isolate; }
+/* punaises plantées dans la carte (dessin : pinIcon dans app.js) */
+.wc-pin { position: relative; width: 40px; height: 50px; isolation: isolate; }
 .wc-pin svg { position: absolute; inset: 0; z-index: 0; overflow: visible; }
-.wc-pin .num { position: absolute; z-index: 2; transform: translateZ(0); left: 0; right: 0; top: 6px; text-shadow: 0 0 3px rgb(255 255 255 / .8); text-align: center; font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); line-height: 1; color: var(--ink); }
-.wc-pin.selected svg { filter: drop-shadow(0 0 5px var(--shine)) drop-shadow(0 0 3px var(--magenta)); }
-.wc-pin.done .num { text-decoration: line-through; opacity: .65; }
+.wc-pin .num { position: absolute; z-index: 2; transform: translateZ(0); left: 4px; width: 26px; top: 4px; height: 22px; display: grid; place-items: center; text-shadow: 0 0 3px rgb(var(--paper-rgb) / .85); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); line-height: 1; color: var(--ink); }
+.wc-pin .pin-body, .wc-pin .pin-shadow { transform-origin: 22px 46px; }
+.wc-pin .num { transform-origin: 18px 42px; } /* même pivot : la pointe de l'aiguille */
+.wc-pin.selected .pin-body { filter: drop-shadow(0 0 4px var(--shine)) drop-shadow(0 0 2px var(--magenta)); }
+/* lieu visité : la tête pâlit, le numéro est barré, un petit trait d'encre comme coché à la main */
+.wc-pin.done .pin-head { fill-opacity: .5; }
+.wc-pin.done .num { text-decoration: line-through; text-decoration-thickness: 2px; opacity: .7; }
+/* on la plante : elle arrive penchée d'en haut, s'enfonce, rebondit à peine ; l'ombre se pose avec elle */
+.wc-pin.plant .pin-body, .wc-pin.plant .num { animation: pin-plant .62s var(--ease-paper) both; animation-delay: inherit; }
+.wc-pin.plant .pin-shadow { animation: pin-shadow .62s var(--ease-paper) both; animation-delay: inherit; }
+@keyframes pin-plant {
+  0% { transform: translate(9px, -26px) rotate(14deg); opacity: 0; }
+  45% { opacity: 1; }
+  70% { transform: translate(0, 1.5px) scale(.97, 1.03); }
+  85% { transform: translate(0, -1px); }
+  100% { transform: none; }
+}
+@keyframes pin-shadow {
+  0% { transform: translate(14px, -4px) scale(1.6); opacity: 0; }
+  70% { opacity: 1; }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .wc-pin.plant .pin-body, .wc-pin.plant .num, .wc-pin.plant .pin-shadow { animation: none; } }
 
 .leaflet-popup-content-wrapper { border-radius: var(--radius-blob); background: var(--paper) var(--grain); color: var(--ink); box-shadow: var(--shadow-md); }
 .leaflet-popup-tip { background: var(--paper); }
@@ -200,8 +221,10 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
 .street-main img { width: 100%; height: 190px; object-fit: cover; border-radius: var(--radius-photo); display: block; background: var(--paper-2); }
 .street-main span { position: absolute; left: 10px; bottom: 10px; padding: var(--space-2) var(--space-5) var(--space-2); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); color: var(--ink);
   background: var(--wash-label); transform: rotate(-1deg); }
-.wc-pin.moving svg { filter: drop-shadow(0 6px 6px rgb(var(--ink-rgb) / .35)); }
-.wc-pin.moving { transform: translateY(-6px); }
+/* on la retire de la carte pour la déplacer : elle se soulève, son ombre s'éloigne */
+.wc-pin.moving .pin-body, .wc-pin.moving .num { transform: translateY(-8px) rotate(-4deg); }
+.wc-pin.moving .pin-shadow { transform: translate(5px, 2px) scale(1.25); opacity: .6; }
+.wc-pin .pin-body, .wc-pin .num, .wc-pin .pin-shadow { transition: transform var(--dur-fast) var(--ease-paper), opacity var(--dur-fast); }
 
 .pop-photo { cursor: pointer; }
 .place-note { padding: var(--space-4) var(--space-6); border-left: 3px solid var(--rose); background: var(--wash-note); font-size: var(--text-md); white-space: pre-wrap; }

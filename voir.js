@@ -59,8 +59,18 @@ function render(s) {
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap', className: 'wc-tiles' }).addTo(map);
   map.attributionControl.setPrefix('');
   const pts = [], markers = {};
-  const pin = (color, label) => L.divIcon({ className: '', iconSize: [30, 36], iconAnchor: [15, 34],
-    html: `<div class="wc-pin" style="width:30px;height:36px"><svg viewBox="0 0 38 44" width="30" height="36"><path d="M19 42 C13 33 3 26 3 16.5 A16 16 0 1 1 35 16.5 C35 26 25 33 19 42Z" fill="${color}" fill-opacity=".9" stroke="${color}" stroke-width="2.5" filter="url(#wc-edge)"/></svg><span class="num" style="font-size:17px;top:4px">${label}</span></div>` });
+  // même punaise que dans l'app (pinIcon, app.js), sans l'animation
+  const pin = (color, label) => L.divIcon({ className: '', iconSize: [40, 50], iconAnchor: [22, 46], popupAnchor: [-5, -38],
+    html: `<div class="wc-pin"><svg viewBox="0 0 40 50" width="40" height="50" aria-hidden="true">
+      <g class="pin-shadow" filter="url(#pin-soft)"><path d="M22 46 L33 41" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
+        <ellipse cx="33" cy="40" rx="8.5" ry="4.6" transform="rotate(-18 33 40)" fill="${tok('ink')}" fill-opacity=".2"/></g>
+      <g class="pin-body"><path d="M18.2 26 L22 46 L19.6 26Z" fill="${tok('pin-needle')}" stroke="${tok('pin-needle')}" stroke-width=".9" stroke-linejoin="round"/>
+        <ellipse cx="18.6" cy="26.3" rx="4.6" ry="2" fill="${color}" stroke="${tok('ink')}" stroke-opacity=".25" stroke-width=".9"/>
+        <circle cx="17" cy="15" r="12.5" fill="${color}" fill-opacity=".92" stroke="${color}" stroke-width="2" filter="url(#wc-edge)"/>
+        <circle cx="17" cy="15" r="12.5" fill="url(#pin-shade)"/>
+        <ellipse cx="11.6" cy="9.4" rx="4.2" ry="2.6" transform="rotate(-35 11.6 9.4)" fill="${tok('shine')}" fill-opacity=".75" filter="url(#pin-soft-sm)"/>
+        <circle cx="17" cy="15" r="13.1" fill="none" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.1" filter="url(#wc-edge)"/></g>
+    </svg><span class="num">${label}</span></div>` });
   s.days.forEach((d, di) => {
     const line = d.places.map((p) => [p.lat, p.lon]);
     if (line.length > 1) L.polyline(line, { color: d.color, weight: 4, opacity: .8, dashArray: '2 9', lineCap: 'round' }).addTo(map);

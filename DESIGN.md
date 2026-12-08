@@ -57,7 +57,7 @@ background: color-mix(in srgb, var(--day-3) 55%, transparent);
 
 ### Teintes des jours
 
-Chaque jour du planning a sa couleur : épingles, goutte devant le lieu, liseré du jour, trait du trajet.
+Chaque jour du planning a sa couleur : tête des punaises sur la carte (aiguille `--pin-needle`, dessin dans `pinIcon`), goutte devant le lieu, liseré du jour, trait du trajet.
 `--day-1` à `--day-12` (rose, bleu, vert, pêche, lavande, turquoise, corail, ocre, pervenche, anis, mauve, ciel), puis on reboucle.
 `--day-none` (gris rosé) pour un lieu pas encore placé. On peut en ajouter (`--day-13`…) : app.js les compte tout seul.
 
@@ -88,7 +88,7 @@ Deux voix seulement, toutes deux dans `fonts/` (aucune requête à Google Fonts)
 | Main | Taille | Exemple | | Texte | Taille | Exemple |
 |---|---|---|---|---|---|---|
 | `--hand-xs` | 18 | numéro d'étape | | `--text-2xs` | 11 | crédits |
-| `--hand-sm` | 20 | épingle, heure | | `--text-xs` | 12 | sous-ligne |
+| `--hand-sm` | 20 | numéro des punaises, heure | | `--text-xs` | 12 | sous-ligne |
 | `--hand-md` | 23 | onglets | | `--text-sm` | 13 | texte discret |
 | `--hand-lg` | 26 | titre de section, jour | | `--text-md` | 14 | popup, note |
 | `--hand-xl` | 30 | titre de fenêtre | | `--text-base` | 15 | corps |

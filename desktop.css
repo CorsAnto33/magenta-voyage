@@ -55,9 +55,9 @@
   .place:hover { background: rgb(var(--rose-rgb) / .22); }
   .place .info:hover .name { color: var(--magenta); }
   .icon-btn:hover:not(:disabled) { background: rgb(var(--ink-rgb) / .06); }
-  .wc-pin.hover svg { filter: drop-shadow(0 0 5px var(--shine)) drop-shadow(0 0 3px var(--magenta)); }
-  .wc-pin.hover { transform: translateY(-4px); }
-  .wc-pin { transition: transform var(--dur-fast); }
+  .wc-pin.hover .pin-body { filter: drop-shadow(0 0 4px var(--shine)) drop-shadow(0 0 2px var(--magenta)); }
+  .wc-pin.hover .pin-body, .wc-pin.hover .num { transform: translateY(-3px); }
+  .wc-pin.hover .pin-shadow { transform: translate(2px, 1px) scale(1.1); }
 }
 
 /* carnet élargi : planning et lieux sur deux colonnes (et plus si très large) */
@@ -74,7 +74,7 @@
 @media (min-width: 900px) and (max-height: 560px) { .widen, .to-desk { display: none; } .trip-btn { max-width: 100%; } }
 
 @media (min-width: 900px) and (prefers-reduced-motion: reduce) {
-  .panel-resize::before, .wc-pin, .place { transition: none; }
+  .panel-resize::before, .wc-pin, .wc-pin .pin-body, .wc-pin .num, .wc-pin .pin-shadow, .place { transition: none; }
 }
 
 /* ================= le petit bureau : des feuilles libres sur la carte =================

@@ -59,7 +59,8 @@
   --day-5: #bda6e6;  --day-6: #86cbc6;  --day-7: #f0a296;  --day-8: #d8c07f;
   --day-9: #a3aee8;  --day-10: #c3d784; --day-11: #e3a6d6; --day-12: #8ccfe6;
   --day-none: #cfc5cd;          /* lieu pas encore placé dans un jour */
-  --pin-new: var(--peach);      /* épingle temporaire « + » */
+  --pin-new: var(--peach);      /* punaise temporaire « + » */
+  --pin-needle: var(--ink-quiet); /* aiguille des punaises */
   --route-free: var(--magenta); /* trait d'un itinéraire hors planning */
 
   /* =========== 3. RÔLES (à utiliser dans le CSS) =========== */
