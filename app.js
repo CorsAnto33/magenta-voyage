@@ -912,11 +912,16 @@ function sizeSheet() {
 function setSheet(s) {
   sizeSheet();
   $('#sheet').dataset.state = s;
-  const base = { min: 'var(--sheet-min)', half: 'var(--sheet-half)', full: 'var(--sheet-full)' }[s];
+  // téléphone : « min » = carte entière, le volet disparaît complètement ; un bouton carnet le rouvre
+  const phone = innerWidth < 900;
+  const base = { min: phone ? 'calc(var(--safe-bottom) + var(--fab-size) + 18px)' : 'var(--sheet-min)', half: 'var(--sheet-half)', full: 'var(--sheet-full)' }[s];
   document.documentElement.style.setProperty('--fab-base', base);
-  $$('.fab').forEach((f) => (f.style.display = s === 'full' && innerWidth < 900 ? 'none' : ''));
+  $$('.fab').forEach((f) => (f.style.display = s === 'full' && phone ? 'none' : ''));
+  $('#sheetOpen').hidden = !(s === 'min' && phone);
+  $('#sheet').inert = s === 'min' && phone;
 }
-window.addEventListener('resize', () => sizeSheet());
+$('#sheetOpen').addEventListener('click', () => setSheet('half'));
+window.addEventListener('resize', () => setSheet($('#sheet').dataset.state));
 window.visualViewport?.addEventListener('resize', () => sizeSheet());
 $('#sheetHandle').addEventListener('click', () => {
   const s = $('#sheet').dataset.state; setSheet(s === 'min' ? 'half' : s === 'half' ? 'full' : 'half');
