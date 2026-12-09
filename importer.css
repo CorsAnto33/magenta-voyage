@@ -72,3 +72,7 @@ button.pv-where { cursor: pointer; }
 .pv-row:not(.off) .pen-tick { visibility: visible; }
 .pv-foot .modal-actions { margin-top: var(--space-2); align-items: center; }
 .pv-foot .text-link { padding-left: 0; }
+
+/* post-it « punaises tombées loin » (importer.js decorateFar), même papier que le post-it de pluie */
+.far-postit .row { gap: 0 var(--space-6); }
+.text-link.quiet { color: var(--ink-soft); }
