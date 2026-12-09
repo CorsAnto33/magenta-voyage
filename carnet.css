@@ -53,7 +53,7 @@
 .jtext { white-space: pre-wrap; font-size: 14.5px; line-height: 1.5; padding-left: 10px; border-left: 2px solid rgb(var(--magenta-rgb) / .25); margin-top: 4px; }
 
 /* ---------- partage ---------- */
-.share-link { font-size: var(--text-sm); padding: 8px 10px; margin: 4px 0 8px; word-break: break-all; user-select: all; background: rgb(255 255 255 / .6); border: 1.5px dashed var(--line); border-radius: 10px 7px 11px 6px; }
+.share-link { font-size: var(--text-sm); padding: 8px 10px; margin: 4px 0 8px; word-break: break-all; -webkit-user-select: all; user-select: all; background: rgb(255 255 255 / .6); border: 1.5px dashed var(--line); border-radius: 10px 7px 11px 6px; }
 
 /* ---------- photo en grand ---------- */
 .photo-view { width: min(96vw, 900px); max-height: 94vh; padding: 10px; }

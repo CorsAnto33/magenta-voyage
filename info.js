@@ -249,7 +249,7 @@
     const tags = info?.tags || {};
     let html = '';
     if (n.local) {
-      html += `<div class="local-name" lang="${esc((LOCAL_LANG[p.cc] || [''])[0])}">
+      html += `<div class="local-name can-copy" lang="${esc((LOCAL_LANG[p.cc] || [''])[0])}">
         <span class="lbl">${esc(n.label)}</span><span class="big">${esc(n.local)}</span>${n.reading ? `<span class="reading">${esc(n.reading)}</span>` : ''}
         <button type="button" class="text-link" data-showbig>Montrer en grand</button></div>`;
     }
@@ -273,7 +273,7 @@
     ov.setAttribute('role', 'dialog');
     ov.innerHTML = `<div class="big-inner" lang="${esc((LOCAL_LANG[p.cc] || [''])[0])}">
       <p class="big-local">${esc(n.local)}</p>${n.reading ? `<p class="big-reading">${esc(n.reading)}</p>` : ''}
-      ${n.address ? `<p class="big-address">${esc(n.address)}</p>` : ''}
+      ${n.address ? `<p class="big-address can-copy">${esc(n.address)}</p>` : ''}
       <p class="big-fr">${esc(p.name)}</p>
       <button type="button" class="btn light">Fermer</button></div>`;
     ov.addEventListener('click', () => ov.remove());

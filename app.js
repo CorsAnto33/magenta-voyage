@@ -368,7 +368,7 @@ function pinIcon(color, label, selected, done, plantId) {
 function popupHtml(p) {
   const d = p.dayId && dayById(p.dayId);
   return `<div class="pop-photo" data-pp="${p.id}" data-act="view" data-id="${p.id}"></div><b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Pas encore placé')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
-    (p.note ? `<div style="margin-top:var(--space-2)">${esc(p.note)}</div>` : '') +
+    (p.note ? `<div class="can-copy" style="margin-top:var(--space-2)">${esc(p.note)}</div>` : '') +
     `<div class="popup-actions">
       <button class="btn small" data-act="view" data-id="${p.id}">Voir la fiche</button>
       <button class="btn small light" data-act="edit" data-id="${p.id}">Modifier</button>
@@ -777,8 +777,8 @@ function showPlace(p) {
     <div class="place-info" id="placeInfo"></div>
     <div class="photos" id="placePhotos"></div>
     <div id="placeJournal"></div>
-    ${p.note ? `<div class="place-note">${esc(p.note)}</div>` : ''}
-    <p class="muted" style="margin:0">${esc(p.address)}</p>
+    ${p.note ? `<div class="place-note can-copy">${esc(p.note)}</div>` : ''}
+    <p class="muted can-copy" style="margin:0">${esc(p.address)}</p>
     <div class="modal-actions">
       <button class="text-link" value="from" formnovalidate>Temps depuis ici</button>
       <button class="text-link" value="move" formnovalidate>Déplacer le point</button>

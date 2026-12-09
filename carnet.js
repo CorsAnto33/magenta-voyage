@@ -276,7 +276,7 @@ async function renderCarnet() {
         ${g.list.map((p) => `<div class="jentry" data-jp="${p.id}">
           <div class="jentry-name">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : ''}</div>
           <div class="jthumbs" data-thumbs="${p.id}"></div>
-          ${p.journal ? `<div class="jtext">${esc(p.journal)}</div>` : '<div class="muted">Pas encore de souvenirs écrits.</div>'}
+          ${p.journal ? `<div class="jtext can-copy">${esc(p.journal)}</div>` : '<div class="muted">Pas encore de souvenirs écrits.</div>'}
         </div>`).join('')}</div>`).join('')
       : `<div class="empty-state" style="padding:12px"><span class="hand">Le carnet attend vos souvenirs</span>
         Ouvrez la fiche d'un lieu et cochez « visité », puis ajoutez vos photos et quelques mots.</div>`}
