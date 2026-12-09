@@ -1,7 +1,13 @@
 # Charte graphique de Magenta Voyage
 
-Un carnet de voyage peint à l'aquarelle : papier grain fin, lavis pastel, encre prune, écriture à la main.
-C'est un cadeau, donc chaque écran doit avoir l'air fait à la main pour elle, jamais sorti d'un modèle.
+Une table de voyage : une carte punaisée, de la ficelle rouge, des billets, un agenda, un album, des post-it.
+Le papier est peint à l'aquarelle pastel et écrit à l'encre prune. C'est un cadeau pour Magenta : chaque écran doit avoir l'air
+fait pour elle, jamais sorti d'un modèle.
+
+**Le principe qui décide de tout** : on montre des **objets réels qu'on manipule comme en vrai** (on plante une punaise,
+on composte un billet, on tourne une page, on froisse une feuille). On ne fait **pas** un look « dessiné à la main » ou
+« gribouillé » : les objets ont du volume, une ombre, une matière (laiton, cuir, papier thermique), et réagissent au doigt.
+Voir §12 et §13.
 
 - **Toutes les valeurs** vivent dans [`tokens.css`](tokens.css). On change une couleur, une police ou une taille là, et toute l'app suit.
 - **Les pictos** vivent dans `index.html`, dans le bloc `<svg>` caché du haut (`<symbol id="i-…">`).
@@ -19,6 +25,9 @@ C'est un cadeau, donc chaque écran doit avoir l'air fait à la main pour elle, 
 | Ombres teintées prune (`--shadow-*`) | `rgba(0,0,0,…)` |
 | Textes en phrases naturelles (« Rien de prévu ce jour-là ») | Jargon technique, MAJUSCULES, points d'exclamation |
 | Un rouge brique discret, souligné, pour supprimer | Bouton rouge vif |
+| Des objets avec volume, matière et ombre prune, qu'on touche (punaise, billet, post-it) | Des dessins plats « faits main », des gribouillis, du clip-art |
+| Une petite animation qui imite le geste réel (planter, composter, froisser, tamponner) | Des animations gratuites qui rebondissent ou clignotent |
+| Les mots doux : « Ranger » une photo, « Rien de prévu ce jour-là » | « Supprimer » une photo, messages d'erreur techniques |
 
 Les drapeaux de pays (emojis drapeaux) restent autorisés dans les listes de pays : c'est une donnée, pas une décoration.
 
@@ -55,9 +64,11 @@ background: rgb(var(--rose-rgb) / .45);
 background: color-mix(in srgb, var(--day-3) 55%, transparent);
 ```
 
-### Teintes des jours
+### Teintes des jours et punaises
 
-Chaque jour du planning a sa couleur : tête des punaises sur la carte (aiguille `--pin-needle`, dessin dans `pinIcon`), goutte devant le lieu, liseré du jour.
+Chaque jour du planning a sa couleur : tête des punaises sur la carte, goutte devant le lieu, liseré du jour, onglet de l'agenda, liseré du ticket de caisse.
+
+**Punaises** (`pinIcon` dans app.js, copie dans voir.js) : tête ronde de la couleur du jour avec reflet, longue aiguille `--pin-needle`, ombre portée floue (`#pin-soft`). Un lieu pas encore placé dans un jour a une punaise **magenta pastel** `--pin-unplaced` ; la punaise temporaire « + » est `--pin-new`. Elles rapetissent quand on dézoome (`--pin-scale` : 1 dès le zoom 12, 0,4 au zoom 4, numéro caché sous 0,62) et se plantent avec une petite animation à l'ajout. Lieu visité : tête pâlie, numéro barré.
 Les trajets sur la carte sont une **ficelle rouge** (`--yarn`) tendue de punaise en punaise, nouée sur l'aiguille, avec son ombre sur la carte (`drawYarn` dans app.js, styles dans objets.css).
 `--day-1` à `--day-12` (rose, bleu, vert, pêche, lavande, turquoise, corail, ocre, pervenche, anis, mauve, ciel), puis on reboucle.
 `--day-none` (gris rosé) pour un lieu pas encore placé. On peut en ajouter (`--day-13`…) : app.js les compte tout seul.
@@ -85,6 +96,9 @@ Deux voix seulement, toutes deux dans `fonts/` (aucune requête à Google Fonts)
 
 - **La main** `--font-hand` (Caveat 600/700) : titres, onglets, noms de jour, heures, chiffres clés, liens « + ajouter ».
 - **Le texte** `--font-text` (Nunito 400/600/700/800) : tout ce qui se lit en phrases, boutons, champs.
+- **Une seule exception** : `--font-receipt` (monospace du système), uniquement pour ce qui est *imprimé par une machine* : tickets de caisse du budget, bande lisible par machine du passeport.
+
+La liste « Avant de partir » est écrite à la main (Caveat `--hand-sm`) comme sur un vrai bout de papier.
 
 | Main | Taille | Exemple | | Texte | Taille | Exemple |
 |---|---|---|---|---|---|---|
@@ -133,7 +147,7 @@ Les couleurs à l'intérieur des textures ne peuvent pas lire les variables : si
 
 Trait fin, sans remplissage, bouts arrondis, dessinés sur une grille de 24. Taille `--icon-size` (20 px, 15 px pour `--icon-size-sm`), épaisseur `--icon-stroke` (1,6), couleur = celle du texte.
 
-Disponibles : `pencil` (modifier), `trash` (supprimer), `map` (voir sur la carte), `route` (ordre le plus court), `up`, `down`, `search`, `locate` (ma position), `fit` (tout voir), `swap` (inverser).
+Disponibles : `pencil` (modifier), `trash` (supprimer), `map` (voir sur la carte), `route` (ordre le plus court), `up`, `down`, `search`, `locate` (ma position), `fit` (tout voir), `swap` (inverser), `camera` (photo), `widen` (agrandir la feuille), `close` (fermer).
 
 - Utiliser : `icon('pencil')` dans app.js, ou `<svg class="ic"><use href="#i-pencil"/></svg>` en HTML.
 - Changer un picto : remplacer le `<path>` de son `<symbol>` dans index.html. Tous les écrans suivent.
@@ -169,14 +183,17 @@ Un nouvel écran réutilise ces classes avant d'en inventer. S'il faut un nouvea
 
 - Durées : `--dur-fast` (.25 s), `--dur-sheet` (.3 s), courbe `--ease-paper`. Appui : `scale(var(--press-scale))`. Tout est coupé si le téléphone demande moins d'animations.
 - Superposition : `--z-map` < `--z-fab` < `--z-sheet` < `--z-topbar` < `--z-toast`.
-- Téléphone d'abord. À partir de 900 px (ordinateur), la feuille devient un panneau de `--sheet-desktop-width` à gauche.
+- Téléphone d'abord : la feuille monte du bas. Baissée au plus bas, il ne reste que la poignée et les onglets (`--sheet-min` mesuré en JS), plus rien ne dépasse dessous.
+- Toucher à côté d'une fenêtre ou d'une feuille la ferme.
+- À partir de 900 px (ordinateur) : soit le « petit bureau » (§12), soit le carnet à gauche, de largeur `--panel-w` réglable à la souris.
+- À partir de 1024 px avec une souris, les textes et pictos montent d'un cran (tokens §12).
 
 ## 10. Valeurs qu'on ne peut pas mettre en variable
 
 À changer à la main si on change la couleur correspondante :
 
 - Couleur de la barre du téléphone `--theme` (`#f7d6e3`) : `<meta name="theme-color">` d'index.html et `theme_color` de manifest.webmanifest. Fond de démarrage `--paper` : `background_color` du manifeste.
-- Icônes de l'app (`icons/*.png`).
+- Icônes de l'app (`icons/*.png`) : la **même punaise** que sur la carte (dessin de `pinIcon` agrandi, tête `--magenta-brush`), plantée dans une carte pastel avec un bout de ficelle rouge. Source : `icons/source/icone-punaise.svg`, PNG rendus à partir de ce SVG. Sur iPhone, il faut supprimer puis réinstaller l'app pour voir une nouvelle icône.
 - Couleurs dans les data-URI des textures (voir §6).
 
 ## 11. Checklist avant de pousser un écran
@@ -186,8 +203,53 @@ Un nouvel écran réutilise ces classes avant d'en inventer. S'il faut un nouvea
 - [ ] Nouveau fichier ajouté à `SHELL` dans sw.js, et `VERSION` incrémentée.
 - [ ] Pas d'emoji, pas de pilule, pas de pastille derrière un onglet.
 - [ ] Textes lisibles : encre ou encre douce sur papier, jamais de pastel pour du texte.
+- [ ] Un nouvel objet : vrai volume et vraie matière, pas un dessin « fait main » ; ses valeurs dans tokens §14, ses styles dans objets.css, une ligne dans le tableau du §13 et une démo dans design.html.
+- [ ] Le passeport ne se touche pas (Magenta l'adore).
+- [ ] Après la fusion de deux branches : vérifier que tokens.css a autant de `{` que de `}`.
 
-## Objets du bureau (objets.css, tokens section 14)
+## 12. Le petit bureau (desktop.js, desktop.css, tokens §13)
 
-L'app ressemble à une vraie table de voyage : des objets qu'on manipule comme en vrai (punaises, post-it, ficelle…),
-pas un simple dessin « fait main ». Chaque nouvel objet a ses valeurs dans tokens.css (section 14) et ses styles dans objets.css.
+Sur ordinateur, chaque partie de l'app est une **feuille posée sur la carte**, comme des post-it sur une table :
+on la prend par son ruban adhésif pour la déplacer, par le coin corné (`--desk-fold`) pour la redimensionner.
+Les feuilles du dessous penchent un peu (`--desk-tilt`), celle qu'on soulève a une ombre plus grande (`--desk-shadow-lift`).
+
+| Feuille | Papier |
+|---|---|
+| Lieux | `--desk-paper-places` (tache rose) |
+| Planning | `--desk-paper-plan` (tache bleue) |
+| Trajets | `--desk-paper-times` (bleu et lavande) |
+| Préparer | `--desk-paper-prep` : un vrai post-it jaune, sans ruban |
+| Carnet | `--desk-paper-carnet` (pêche et rose) |
+| Plus | `--desk-paper-more` (vert d'eau) |
+
+- **Le texte suit la taille de la feuille** : réduire une feuille rapetisse tout son contenu (texte, pictos), entre `--desk-zoom-min` (0,5) et `--desk-zoom-max` (1,7). Plus petite taille : `--desk-min-w` × `--desk-min-h`.
+- **Téléphone** : « Vue bureau » s'active dans Plus (désactivée au départ). Feuilles de départ petites : `--desk-phone-w` (78 % de la largeur) × `--desk-phone-h` (42 % de la hauteur).
+- Positions et tailles retenues dans `localStorage` « mv.desk.v1 ».
+
+## 13. Les objets réels (objets.js, objets.css, tokens §14)
+
+Chaque objet a été choisi par Anthony. Ses couleurs et tailles sont dans tokens.css §14, ses styles dans objets.css.
+
+| Objet | Où dans l'app | Comme en vrai | Tokens |
+|---|---|---|---|
+| **Punaises** | Lieux sur la carte | Tête ronde couleur du jour, longue aiguille, ombre ; magenta pastel si pas encore placée ; rapetissent au dézoom | `--pin-needle`, `--pin-unplaced`, `--pin-new`, `--day-*` |
+| **Ficelle rouge** | Trajets sur la carte | Fil de laine torsadé à deux brins, nouée sur l'aiguille, qui s'affaisse un peu entre deux punaises, avec son ombre floue sur la carte | `--yarn`, `--yarn-dark`, `--yarn-weight`, `--yarn-knot-*`, `--yarn-shadow-*` |
+| **Billets à composter** | Trajets en train ou en avion du planning | Billet guilloché, talon perforé ; on le composte une fois le trajet fait (trou + date imprimée) | `--ticket-train`, `--ticket-avion`, `--ticket-guilloche`, `--ticket-stub`, `--ticket-notch` |
+| **Agenda à spirale** | Planning | Une page par jour, on feuillette ; onglets intercalaires aux couleurs des jours ; lignes et spirale de métal | `--agenda-spiral`, `--agenda-line`, `--agenda-step`, `--agenda-paper` |
+| **Post-it** | Agenda (jour de pluie), note « hors ligne » scotchée | Papier jaune collé de travers, bande de colle en haut | `--postit`, `--postit-glue`, `--postit-tilt`, `--note-tape` |
+| **Album photo** | Carnet | Couverture en toile, pages crème, coins photo collés ; on tourne les pages au doigt ou à la souris (double page dès 900 px) | `--album-cloth`, `--album-cloth-weave`, `--album-page`, `--album-corner`, `--album-mat`, `--album-turn`, `--album-ratio` |
+| **Passeport à tampons** | Carnet (pays visités) | Cuir prune doré à chaud, page d'identité au nom de Magenta, un tampon par pays qui s'abat sur la page. **Ne pas y toucher** : Magenta l'adore | `--passport-*`, `--stamp-ink-1…5`, `--stamp-wood*` |
+| **Enveloppe scellée** | Partage du voyage | La carte glisse dans l'enveloppe, cachet de cire, elle s'envole | `--env-paper`, `--env-inside`, `--env-seal`, `--env-w` |
+| **Corbeille** | Tout ce qu'on supprime (lieu, jour, ligne de liste…) | La feuille est froissée en boule et jetée dans une corbeille (`crumple` dans app.js) | `--day-8` (osier), ombres prune |
+| **Coche au stylo bleu** | « Avant de partir » | Liste simple écrite à la main ; la case est imprimée, la coche est un vrai trait de stylo bille qui déborde un peu | `--pen-ink` |
+| **Tickets de caisse agrafés** | Budget, jour par jour | Papier thermique, bas déchiré en dents de scie, plusieurs tickets agrafés en liasse, code-barres au liseré du jour | `--font-receipt`, `--receipt-paper`, `--receipt-ink`, `--staple` |
+| **Boussole** | Sur la carte | Boîtier en laiton, cadran crème, verre bombé ; l'aiguille magenta montre le prochain lieu du jour | `--brass*`, `--compass-dial`, `--compass-size`, `--steel*` |
+
+Essayés puis **retirés** : étiquettes de bagage sur la checklist (bizarre sur une feuille déjà post-it), volet entièrement caché sur téléphone.
+
+## 14. Les mots
+
+- Une photo, on la **range** (« Ranger », « Vraiment la ranger ? »), on ne la supprime jamais dans le texte, et pas de corbeille pour les photos. Les photos d'un lieu retiré du voyage restent dans l'album.
+- Pour le reste, « Supprimer » en brique soulignée, puis la feuille part à la corbeille.
+- Le prénom de la voyageuse est **Magenta** (titulaire du passeport, textes personnels).
+- Phrases naturelles, à la deuxième personne de politesse ou sans sujet : « Rien de prévu ce jour-là », « Tout est prêt. ».

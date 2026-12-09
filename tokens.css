@@ -5,6 +5,9 @@
    taille, un espacement, un arrondi, une ombre ou une texture.
    style.css et app.js ne font que lire ces variables.
    Mode d'emploi et règles : DESIGN.md · aperçu visuel : design.html
+   Sections : 1 palette · 2 jours et punaises · 3 rôles · 4 typo · 5 espaces
+   6 formes · 7 ombres · 8 textures · 9 pictos · 10 mouvement · 11 plans
+   12 ordinateur · 13 petit bureau · 14 objets du bureau (objets.css)
    ===================================================================== */
 
 /* ---------- polices (auto-hébergées, aucune requête externe) ---------- */
@@ -50,7 +53,7 @@
      index.html (<meta name="theme-color">) et manifest.webmanifest. */
   --theme: #f7d6e3;
 
-  /* =========== 2. TEINTES DES JOURS ===========
+  /* =========== 2. TEINTES DES JOURS ET PUNAISES ===========
      Jour 1 = --day-1, jour 13 repart à --day-1. Lues par app.js
      (épingles, pastille du lieu, trait du trajet, liseré du jour).
      Assez soutenues pour se lire sur la carte, assez douces pour
@@ -211,30 +214,6 @@
   --text: var(--font-text);
 }
 
-/* =========== 13. LE PETIT BUREAU (ordinateur, desktop.js / desktop.css) ===========
-   Chaque partie de l'app est une feuille posée sur la carte : on la prend par son ruban pour la déplacer,
-   par le coin corné pour l'agrandir. Une teinte de papier par feuille. */
-:root {
-  --desk-paper-places: radial-gradient(70% 45% at 0% 0%, rgb(var(--rose-rgb) / .5), transparent 70%);
-  --desk-paper-plan:   radial-gradient(60% 35% at 100% 0%, rgb(var(--sky-rgb) / .55), transparent 70%);
-  --desk-paper-times:  radial-gradient(70% 45% at 0% 0%, rgb(var(--sky-rgb) / .55), transparent 70%), radial-gradient(50% 30% at 100% 100%, rgb(var(--lavender-rgb) / .45), transparent 70%);
-  --desk-paper-prep:   radial-gradient(ellipse at 30% 20%, var(--butter-light), rgb(var(--butter-rgb) / .75) 80%); /* le post-it */
-  --desk-paper-carnet: radial-gradient(70% 45% at 0% 0%, rgb(var(--peach-rgb) / .6), transparent 70%), radial-gradient(60% 40% at 100% 100%, rgb(var(--rose-rgb) / .35), transparent 70%);
-  --desk-paper-more:   radial-gradient(70% 45% at 0% 0%, rgb(var(--mint-rgb) / .6), transparent 70%);
-  --desk-tilt: .7deg;                 /* les feuilles du dessous penchent un peu ; celle du dessus est droite */
-  --desk-shadow: 0 2px 4px rgb(var(--ink-rgb) / .10), 0 10px 26px rgb(var(--ink-rgb) / .16);
-  --desk-shadow-lift: 0 6px 10px rgb(var(--ink-rgb) / .12), 0 22px 48px rgb(var(--ink-rgb) / .24); /* feuille qu'on soulève */
-  --desk-fold: 22px;                  /* coin corné pour agrandir */
-  /* taille des feuilles (lues par desktop.js) : le texte suit la taille de la feuille entre ces deux bornes */
-  --desk-zoom-min: .5;                /* feuille réduite au plus petit : texte à moitié */
-  --desk-zoom-max: 1.7;
-  --desk-min-w: 150px;                /* on peut réduire une feuille jusqu'à cette taille */
-  --desk-min-h: 110px;
-  --desk-phone-w: .78;                /* téléphone : feuilles de départ = 78 % de la largeur, 42 % de la hauteur */
-  --desk-phone-h: .42;
-  --z-desk: 600;                      /* au-dessus de la carte, sous les boutons et la recherche */
-}
-
 /* =========== 12. ORDINATEUR (souris, grand écran) ===========
    Lu de plus loin qu'un téléphone : textes un cran au-dessus, pictos et zones de clic un peu plus grands.
    Le téléphone et la tablette tactile gardent les valeurs du haut. */
@@ -260,6 +239,29 @@
   }
 }
 
+/* =========== 13. LE PETIT BUREAU (ordinateur, et téléphone avec « Vue bureau » ; desktop.js / desktop.css) ===========
+   Chaque partie de l'app est une feuille posée sur la carte : on la prend par son ruban pour la déplacer,
+   par le coin corné pour l'agrandir. Une teinte de papier par feuille. */
+:root {
+  --desk-paper-places: radial-gradient(70% 45% at 0% 0%, rgb(var(--rose-rgb) / .5), transparent 70%);
+  --desk-paper-plan:   radial-gradient(60% 35% at 100% 0%, rgb(var(--sky-rgb) / .55), transparent 70%);
+  --desk-paper-times:  radial-gradient(70% 45% at 0% 0%, rgb(var(--sky-rgb) / .55), transparent 70%), radial-gradient(50% 30% at 100% 100%, rgb(var(--lavender-rgb) / .45), transparent 70%);
+  --desk-paper-prep:   radial-gradient(ellipse at 30% 20%, var(--butter-light), rgb(var(--butter-rgb) / .75) 80%); /* le post-it */
+  --desk-paper-carnet: radial-gradient(70% 45% at 0% 0%, rgb(var(--peach-rgb) / .6), transparent 70%), radial-gradient(60% 40% at 100% 100%, rgb(var(--rose-rgb) / .35), transparent 70%);
+  --desk-paper-more:   radial-gradient(70% 45% at 0% 0%, rgb(var(--mint-rgb) / .6), transparent 70%);
+  --desk-tilt: .7deg;                 /* les feuilles du dessous penchent un peu ; celle du dessus est droite */
+  --desk-shadow: 0 2px 4px rgb(var(--ink-rgb) / .10), 0 10px 26px rgb(var(--ink-rgb) / .16);
+  --desk-shadow-lift: 0 6px 10px rgb(var(--ink-rgb) / .12), 0 22px 48px rgb(var(--ink-rgb) / .24); /* feuille qu'on soulève */
+  --desk-fold: 22px;                  /* coin corné pour agrandir */
+  /* taille des feuilles (lues par desktop.js) : le texte suit la taille de la feuille entre ces deux bornes */
+  --desk-zoom-min: .5;                /* feuille réduite au plus petit : texte à moitié */
+  --desk-zoom-max: 1.7;
+  --desk-min-w: 150px;                /* on peut réduire une feuille jusqu'à cette taille */
+  --desk-min-h: 110px;
+  --desk-phone-w: .78;                /* téléphone : feuilles de départ = 78 % de la largeur, 42 % de la hauteur */
+  --desk-phone-h: .42;
+  --z-desk: 600;                      /* au-dessus de la carte, sous les boutons et la recherche */
+}
 
 /* =========== 14. OBJETS DU BUREAU (objets.css) ===========
    Des choses qu'on aurait vraiment sur une table de voyage, qu'on manipule comme en vrai. */
@@ -289,6 +291,7 @@
   --album-cloth-weave: repeating-linear-gradient(0deg, rgb(255 255 255 / .07) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgb(var(--ink-rgb) / .08) 0 1px, transparent 1px 3px);
   --album-page: #fbf6ec;              /* pages crème */
   --album-corner: #5a3e58;            /* coins photo collés */
+  --album-mat: #ffffff;               /* marge blanche du tirage photo */
   --album-turn: .6s;                  /* durée d'une page qui tourne */
   --album-ratio: 1.38;                /* hauteur / largeur d'une page */
 }
@@ -349,5 +352,7 @@
   --brass-dark: #8a6a2e;
   --brass-light: #f0d9a0;
   --compass-dial: #fbf6ec;            /* cadran crème, comme les pages de l'album */
+  --steel: #d9dce0;                   /* moitié acier de l'aiguille */
+  --steel-dark: #a3a8ae;
   --compass-size: 66px;
 }
