@@ -101,13 +101,13 @@ function fmtRange(s) {
 /* ================= coûts ================= */
 const CATS = {
   transport: 'Trains et transports',
-  hotel: 'Hébergement',
+  hotel: 'Logement',
   entree: 'Entrées et visites',
   repas: 'Repas',
   achats: 'Achats et souvenirs',
   autre: 'Autre',
 };
-const CAT_SHORT = { transport: 'Transport', entree: 'Entrée', repas: 'Repas', achats: 'Achats', autre: 'Autre' };
+const CAT_SHORT = { transport: 'Transport', hotel: 'Logement', entree: 'Entrée', repas: 'Repas', achats: 'Achats', autre: 'Autre' };
 const expDay = (e) => { const p = e.placeId && placeById(e.placeId); return p ? p.dayId : e.dayId || null; };
 /** Toutes les dépenses du voyage, hôtels compris, en euros. */
 function costs() {
@@ -322,6 +322,7 @@ function editExpense(e = null, preset = {}) {
       ${chipRow('cur', Object.entries(CURRENCIES).map(([k, c]) => [k, c.unit]), e.cur)}</div>
     <div class="amount-eur muted" id="amountEur"></div>
     ${chipRow('cat', Object.entries(CAT_SHORT), e.cat)}
+    <p class="muted cat-hint" id="catHint" hidden></p>
     <label>Quoi<input type="text" name="label" value="${esc(e.label)}" placeholder="ex. Eurostar Paris → Londres, entrée de la Tour de Londres…" autocomplete="off"></label>
     <label>Pour quel lieu (facultatif)<select name="placeId"><option value="">Aucun lieu en particulier</option>${t.places.map((p) => `<option value="${p.id}" ${p.id === e.placeId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
     <label id="dayField" ${e.placeId ? 'hidden' : ''}>Jour<select name="dayId">${dayChoices(e.dayId)}</select></label>
@@ -372,6 +373,16 @@ function editExpense(e = null, preset = {}) {
     if (f && $('#splitInfo', form)) { const n = f.value.split(',').filter(Boolean).length; $('#splitInfo', form).textContent = a && n > 1 ? money(a / n, cur) + ' chacun' : ''; }
   };
   form.addEventListener('input', upd); form.addEventListener('change', upd); upd();
+  // Logement : les hôtels de l'onglet Hôtels sont déjà dans le budget, on le rappelle pour éviter de les compter deux fois
+  const priced = (t.stays || []).filter((s) => +s.amount > 0);
+  const hint = () => {
+    const on = $('[name=cat]', form).value === 'hotel'; const h = $('#catHint', form);
+    h.hidden = !on;
+    if (on) h.textContent = priced.length
+      ? 'Déjà comptés dans le budget, depuis l\'onglet Hôtels : ' + priced.map((s) => s.name || 'hébergement').join(', ') + '. Notez ici seulement ce qui s\'y ajoute (taxe de séjour, caution, nuit en plus…).'
+      : 'Pour un hôtel avec ses dates, l\'onglet Hôtels le met aussi sur la carte et le répartit nuit par nuit.';
+  };
+  $('[name=cat]', form).addEventListener('change', hint); hint();
   $('[name=placeId]', form).addEventListener('change', (ev) => { $('#dayField', form).hidden = !!ev.target.value; });
   // photo du billet ou du ticket
   const pendingPhoto = { has: !!e.photo };
