@@ -287,3 +287,11 @@ Demandé par Anthony le 9/12 : coller une liste en vrac (« 7 h 30 Arrivée à G
 - **Heure prévue** (`p.at`) : l'agenda n'affiche jamais un lieu plus tôt ; si le trajet fait arriver plus tard, l'heure est soulignée d'une vague `--late`. Monter/descendre un lieu efface les heures prévues de la journée ; on en remet une dans « Modifier ».
 - **Mots** : « Coller un programme », « Lire la liste », « Vérifier avant d'ajouter », « Ajouter au voyage », « pas trouvé sur la carte : ce sera une note ».
 - **La bonne ville** (correctif du 9/12, punaises de Londres tombées près de Paris) : la ville n'est jamais prise sur la carte, la position du téléphone ou les lieux déjà là. Les premiers lieux de la liste sont cherchés dans le monde entier et la ville est là où ils se regroupent ; rien n'est accepté à plus de 120 km. Si une journée importée a des punaises loin de cette ville, un **post-it** propose « Les remettre au bon endroit » (les notes restées faute de lieu sont aussi retentées) ou « C'est voulu ».
+
+## 18. Changer l'adresse d'un lieu (app.js editPlace, style.css « changer l'adresse »)
+Demandé par Anthony le 9/12 : pouvoir modifier une adresse après coup.
+- **Où** : dans « Modifier » d'un lieu, champ « Adresse » (prérempli) + « Chercher ». Les hôtels se changent déjà par la recherche « Hôtel ou adresse » de leur fiche.
+- **Recherche** : IGN + Nominatim (`geocodeAll(q, près de)`), les résultats proches du lieu passent devant.
+- **Choisir** un résultat : « La punaise sera replantée ici en enregistrant » (+ la distance si plus d'1 km). En enregistrant, la punaise est replantée (animation `.plant`), la carte va dessus, toast « Punaise replantée à la nouvelle adresse ». Ville, pays, infos et horaires suivent la nouvelle place.
+- **Sans choisir** : enregistrer avec une adresse changée lance la recherche (« Où est cette adresse ? ») ; lien pointillé « Garder ce texte, sans déplacer la punaise » pour juste corriger le texte (n° d'appartement, code…).
+- Liste de résultats = même dessin que celle des hôtels : lignes en pointillés `--c-field-border`, nom en gras, adresse en `--ink-soft`.

@@ -291,8 +291,8 @@ async function geocodeFR(q) {
       lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], country: 'France', cc: 'FR', city: pr.city || '', precise: pr.type === 'housenumber' };
   });
 }
-async function geocodeAll(q) {
-  const [fr, osm] = await Promise.allSettled([geocodeFR(q), geocode(q)]);
+async function geocodeAll(q, near) {
+  const [fr, osm] = await Promise.allSettled([geocodeFR(q), geocode(q, near)]);
   const a = fr.status === 'fulfilled' ? fr.value : [], b = osm.status === 'fulfilled' ? osm.value : [];
   if (fr.status === 'rejected' && osm.status === 'rejected') throw new Error('offline');
   // un numéro dans la recherche : les adresses exactes françaises passent devant
@@ -301,8 +301,9 @@ async function geocodeAll(q) {
   for (const r of first) if (!out.some((o) => haversine(o, r) < 40)) out.push(r);
   return out.slice(0, 8);
 }
-async function geocode(q) {
-  const c = map.getCenter();
+async function geocode(q, near) {
+  // les résultats proches passent devant : autour du lieu qu'on modifie, sinon autour de la carte
+  const c = near ? { lat: near.lat, lng: near.lon } : map.getCenter();
   const url = NOMINATIM + 'search?format=jsonv2&addressdetails=1&namedetails=1&limit=8&accept-language=fr&q=' + encodeURIComponent(q) +
     '&viewbox=' + [c.lng - 5, c.lat + 5, c.lng + 5, c.lat - 5].map((x) => x.toFixed(3)).join(',');
   return (await fetchJSON(url)).map(placeFromNominatim);
@@ -837,7 +838,8 @@ function editPlace(p) {
       <label style="flex-direction:row;align-items:center;gap:var(--space-4)"><input type="checkbox" name="done" ${p.done ? 'checked' : ''}> Déjà visité, le</label>
       <input type="date" name="visitedAt" aria-label="Date de la visite" value="${esc(p.visitedAt || '')}" max="${localISO()}" ${p.done ? '' : 'disabled'}>
     </div>
-    <p class="muted" style="margin:0">${esc(p.address)}</p>
+    <label>Adresse<span class="row"><input type="search" name="address" class="grow" value="${esc(p.address)}" autocomplete="off" enterkeyhint="search" placeholder="ex. 12 rue de la Paix, Paris"><button type="button" class="btn small light" id="addrFind">Chercher</button></span></label>
+    <div class="addr-results" id="addrRes" hidden></div>
     <div class="modal-actions">
       <button class="btn danger" value="delete" formnovalidate>Supprimer</button>
       <span class="grow"></span>
@@ -854,6 +856,9 @@ function editPlace(p) {
       }, 50);
       return;
     }
+    // nouvelle adresse écrite mais pas choisie dans la liste : on cherche d'abord où planter la punaise
+    const addr = (fd.address || '').trim();
+    if (!picked && addr && addr !== (p.address || '').trim() && !keepText) { findAddr(true); return false; }
     p.name = fd.name.trim() || p.name;
     p.duration = Math.max(0, parseInt(fd.duration, 10) || 0);
     p.note = fd.note || '';
@@ -864,8 +869,45 @@ function editPlace(p) {
     if (dayId === '__new') dayId = addDay().id;
     if (dayId !== p.dayId) movePlaceToDay(p, dayId);
     if (at) p.at = at; else delete p.at;
+    if (picked) {
+      Object.assign(p, { address: picked.address || addr, lat: picked.lat, lon: picked.lon,
+        city: picked.city || p.city, country: picked.country || p.country, cc: picked.cc || p.cc });
+      if (picked.osm) p.osm = picked.osm; else delete p.osm;      // infos et horaires recherchés à la nouvelle place
+      if (picked.local) p.local = picked.local; else delete p.local;
+      plantedAt[p.id] = Date.now();
+    } else if (addr) p.address = addr;
     save(); renderAll();
+    if (picked) { setTimeout(() => focusPlace(p, false), 80); toast('Punaise replantée à la nouvelle adresse'); }
   });
+  /* ---- changer l'adresse : on cherche, on choisit, et la punaise est replantée en enregistrant ---- */
+  let picked = null, keepText = false;
+  const form = $('#modalForm'), addrIn = $('[name=address]', form), res = $('#addrRes', form);
+  const note = (html) => { res.hidden = false; res.innerHTML = `<p class="addr-note">${html}</p>`; };
+  async function findAddr(fromSave) {
+    const q = addrIn.value.trim(); if (!q) return;
+    picked = null; keepText = false;
+    note('Recherche…');
+    let list;
+    try { list = await geocodeAll(q, p); } catch (e) { list = null; }
+    const keep = `<button type="button" class="addr-keep" data-keep>Garder ce texte, sans déplacer la punaise</button>`;
+    if (!list) res.innerHTML = `<p class="addr-note">Recherche impossible (pas de réseau ?).</p>` + keep;
+    else if (!list.length) res.innerHTML = `<p class="addr-note">Rien trouvé. Essayez « numéro, rue, ville ».</p>` + keep;
+    else {
+      res.innerHTML = (fromSave ? `<p class="addr-note">Où est cette adresse ? Choisissez-la, la punaise ira s'y planter.</p>` : '') +
+        list.map((r, i) => `<button type="button" data-ri="${i}">${esc(r.name)}<small>${esc(r.address)}</small></button>`).join('') + keep;
+      $$('[data-ri]', res).forEach((b) => b.addEventListener('click', () => {
+        picked = list[+b.dataset.ri];
+        addrIn.value = picked.address || picked.name;
+        const far = haversine(p, picked);
+        note(`La punaise sera replantée ici en enregistrant${far > 1000 ? ', à ' + (Math.round(far / 100) / 10).toLocaleString('fr-FR') + ' km de sa place actuelle' : ''}.`);
+      }));
+    }
+    $('[data-keep]', res)?.addEventListener('click', () => { keepText = true; note('L\'adresse sera changée, la punaise reste où elle est.'); });
+    if (fromSave) res.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  $('#addrFind', form).addEventListener('click', () => findAddr(false));
+  addrIn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); findAddr(false); } });
+  addrIn.addEventListener('input', () => { picked = null; keepText = false; res.hidden = true; });
   // cocher « Déjà visité » propose la date du jour, qu'on peut changer
   const done = $('#modalForm [name=done]'), when = $('#modalForm [name=visitedAt]');
   done?.addEventListener('change', () => { when.disabled = !done.checked; if (done.checked && !when.value) when.value = localISO(); });
