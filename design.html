@@ -287,6 +287,18 @@
       <div class="place"><div class="dot" style="background:var(--day-1)">3</div><div class="info"><div class="name">Leake Street Tunnel</div><div class="sub">Londres</div></div><span class="arr late">14 h 50</span></div>
     </div></div></div>
   </div>
+  <h2>Changer l'adresse d'un lieu</h2>
+  <p>Dans « Modifier » : on change l'adresse, on cherche, on choisit ; la punaise est replantée à la bonne place en enregistrant.
+    Un lien pointillé permet de garder juste le texte, sans déplacer la punaise.</p>
+  <form id="modalForm" onsubmit="return false" style="width:min(100%,380px);padding:0;background:none">
+    <label>Adresse<span class="row"><input type="search" class="grow" value="Tower Bridge Road, London"><button type="button" class="btn small light">Chercher</button></span></label>
+    <div class="addr-results">
+      <button type="button">Tower Bridge<small>Tower Bridge, Tower Bridge Road, Londres, SE1 2UP, Royaume-Uni</small></button>
+      <button type="button">Tower Bridge Road<small>Tower Bridge Road, Bermondsey, Londres, SE1, Royaume-Uni</small></button>
+      <button type="button" class="addr-keep">Garder ce texte, sans déplacer la punaise</button>
+    </div>
+    <p class="addr-note">La punaise sera replantée ici en enregistrant, à 1,8 km de sa place actuelle.</p>
+  </form>
 </main>
 <script>
   const css = getComputedStyle(document.documentElement);
