@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="prep.css">
   <link rel="stylesheet" href="info.css">
   <link rel="stylesheet" href="objets.css">
+  <link rel="stylesheet" href="nav.css">
   <style>
     /* Page d'aperçu : tout vient de tokens.css et style.css, comme dans l'app. */
     html, body { height: auto; overflow: auto; }
@@ -228,6 +229,28 @@
     <div style="width:52px;height:52px;background:var(--paper);border-radius:var(--radius-pebble);box-shadow:var(--shadow-sm),var(--pebble-light)"></div>
     <div style="position:relative;width:110px;height:80px;padding:4px;background:var(--album-mat);box-shadow:1px 1px 2px rgb(var(--ink-rgb) / .25),3px 4px 8px rgb(var(--ink-rgb) / .12)"><div style="height:100%;background:linear-gradient(160deg,var(--sky),var(--lavender))"></div><div style="position:absolute;inset:4px;background:var(--gloss);mix-blend-mode:screen"></div></div>
   </div>
+
+  <h2>Se déplacer avec l'app</h2>
+  <p>« Y aller » (papier de la boussole, popup d'un lieu, fiche, ou flèche du jour dans l'agenda) guide jusqu'au lieu avec les codes de Google Maps : indication en haut, temps restant en bas,
+    point bleu avec son faisceau, trajet à pied en points bleus, métro à la couleur de sa ligne, « Recentrer » si l'on a bougé la carte. La carte tourne dans le sens de la marche.</p>
+  <div class="nav-demo">
+    <div class="nav-top"><div class="nav-step"><span class="nav-arrow"><svg viewBox="0 0 24 24"><path d="M12 21 V12 Q12 11 14 11 L20 11 M15.1 7.6 L20 11 L15.1 14.4"/></svg></span>
+      <div class="nav-say"><b class="nav-dist">150 m</b><span class="nav-text">Tournez à droite sur New Oxford Street</span></div></div>
+      <div class="nav-then">Ensuite <svg viewBox="0 0 24 24"><path d="M12 21 V12 Q12 11 10 11 L4 11 M8.9 7.6 L4 11 L8.9 14.4"/></svg> <span>Tournez à gauche sur Bloomsbury Street</span></div></div>
+    <div class="nav-demo-map"><span class="nav-demo-dots"></span><span class="nav-demo-tube"></span><div class="nav-me" style="position:absolute;left:calc(50% - 32px);top:110px;width:64px;height:64px"><span class="nav-cone" style="transform:rotate(-20deg)"></span><span class="nav-dot"></span></div>
+      <button type="button" class="nav-recenter" style="position:absolute;left:12px;bottom:12px"><svg class="ic"><use href="#i-locate"/></svg><span>Recentrer</span></button></div>
+    <div class="nav-foot"><div class="nav-sum"><span class="nav-handle"></span><b class="nav-time">12 min</b><span class="nav-info">850 m · arrivée à 14 h 32</span><span class="nav-to">vers British Museum</span></div>
+      <div class="nav-row"><div class="nav-modes"><button type="button" class="active">À pied</button><button type="button">Transports</button></div><span class="grow"></span>
+        <button type="button" class="icon-btn nav-voice"><svg class="ic"><use href="#i-voice"/></svg></button><button type="button" class="nav-stop">Arrêter</button></div></div>
+  </div>
+  <style>
+    .nav-demo { position: relative; max-width: 420px; padding: 18px 12px 0; background: var(--paper-2); border-radius: var(--radius-blob); overflow: hidden; }
+    .nav-demo .nav-top, .nav-demo .nav-foot, .nav-demo .nav-recenter { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
+    .nav-demo .nav-foot { margin: 0 -12px; max-width: none; }
+    .nav-demo-map { position: relative; height: 220px; }
+    .nav-demo-dots { position: absolute; left: 50%; top: 0; height: 140px; width: 8px; margin-left: -4px; background: radial-gradient(circle, var(--nav-route) 3.5px, var(--shine) 4px 5px, transparent 5.5px) center top / 8px 14px repeat-y; }
+    .nav-demo-tube { position: absolute; left: 62%; top: 120px; width: 140px; height: 7px; background: var(--day-4); box-shadow: 0 0 0 2px rgb(var(--ink-rgb) / .5); transform: rotate(-24deg); border-radius: 4px; }
+  </style>
 </main>
 <script>
   const css = getComputedStyle(document.documentElement);
@@ -275,7 +298,7 @@
     <text y="-22" class="compass-n">N</text><text x="24" y="3.5">E</text><text y="29">S</text><text x="-24" y="3.5">O</text>
     <path class="compass-rose" d="M0 -14 L3 -3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3 -3 Z"/></svg>
     <span class="compass-needle" style="transform:rotate(38deg)"><i></i><i></i></span><span class="compass-pivot"></span><span class="compass-glass"></span></span></span>
-    <span class="compass-label"><b>Tate Modern</b><small>à 850 m d'ici</small></span>`;
+    <span class="compass-label"><b>Tate Modern</b><small>à 850 m, un peu sur la droite</small><span class="compass-go">Y aller</span></span>`;
   // feuilles du petit bureau
   document.querySelectorAll('[data-desk]').forEach((g) => { g.innerHTML = g.dataset.desk.split(' ').map((x) => { const [n, l] = x.split(':'); return `<div class="sw"><i style="background:var(--desk-paper-${n}), var(--grain), var(--paper)"></i><div><b>${l}</b>--desk-paper-${n}</div></div>`; }).join(''); });
   // enveloppe et corbeille : mêmes animations que dans l'app (carnet.js playEnvelope, app.js crumple)

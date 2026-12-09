@@ -138,26 +138,30 @@
 })();
 
 /* ================= la boussole ================= */
+/* Vraie boussole : sur téléphone, une fois touchée, elle suit l'orientation du téléphone (window.mvHeading, nav.js) :
+   le N du cadran montre le vrai nord et l'aiguille magenta montre le prochain lieu, là où il est vraiment.
+   Sans boussole dans l'appareil (ordinateur), elle se règle sur la carte, nord en haut.
+   Toucher la boussole : la réveiller (1re fois), puis montrer le lieu. Toucher son papier : « Y aller » (guidage, nav.js). */
 (() => {
-  const el = document.createElement('button');
-  el.type = 'button'; el.className = 'compass'; el.hidden = true;
-  el.innerHTML = `<span class="compass-body" aria-hidden="true">
+  const el = document.createElement('div');
+  el.className = 'compass'; el.hidden = true;
+  el.innerHTML = `<button type="button" class="compass-body">
       <span class="compass-bail"></span>
       <span class="compass-dial">
-        <svg viewBox="-50 -50 100 100"><g class="compass-ticks">${Array.from({ length: 36 }, (_, i) => `<path d="M0 -40 V${i % 9 === 0 ? -33 : i % 3 === 0 ? -35.5 : -37.5}" transform="rotate(${i * 10})"/>`).join('')}</g>
+        <svg viewBox="-50 -50 100 100"><g class="compass-card"><g class="compass-ticks">${Array.from({ length: 36 }, (_, i) => `<path d="M0 -40 V${i % 9 === 0 ? -33 : i % 3 === 0 ? -35.5 : -37.5}" transform="rotate(${i * 10})"/>`).join('')}</g>
           <text y="-22" class="compass-n">N</text><text x="24" y="3.5">E</text><text y="29">S</text><text x="-24" y="3.5">O</text>
-          <path class="compass-rose" d="M0 -14 L3 -3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3 -3 Z"/>
+          <path class="compass-rose" d="M0 -14 L3 -3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3 -3 Z"/></g>
         </svg>
         <span class="compass-needle"><i></i><i></i></span>
         <span class="compass-pivot"></span>
         <span class="compass-glass"></span>
       </span>
-    </span>
-    <span class="compass-label"><b></b><small></small></span>`;
+    </button>
+    <button type="button" class="compass-label"><b></b><small class="compass-dist"></small><small class="compass-hint" hidden>touchez la boussole pour l'orienter</small><span class="compass-go">Y aller</span></button>`;
   document.body.append(el);
-  const needle = $('.compass-needle', el);
+  const needle = $('.compass-needle', el), card = $('.compass-card', el), body = $('.compass-body', el);
 
-  let target = null, angle = 0, shown = 0, vel = 0, raf = 0, me = null;
+  let target = null, angle = 0, shown = 0, vel = 0, dial = 0, dialShown = 0, dialVel = 0, raf = 0, me = null;
 
   /** Le jour qui compte : aujourd'hui s'il est dans le voyage, sinon la page ouverte de l'agenda, sinon le premier jour. */
   function currentDay() {
@@ -167,46 +171,79 @@
   }
   function nextPlace() {
     const d = currentDay(); if (!d) return null;
-    return placesOfDay(d.id).find((p) => !p.done && isFinite(p.lat)) || null;
+    const p = placesOfDay(d.id).find((x) => !x.done && isFinite(x.lat));
+    return p ? { p, dayId: d.id } : null;
   }
   const bearing = (a, b) => {
     const r = Math.PI / 180, y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r);
     const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r);
     return (Math.atan2(y, x) / r + 360) % 360;
   };
-  /* l'aiguille ne saute pas : elle tourne, dépasse un peu et se stabilise, comme une vraie aiguille aimantée */
-  function spin() {
-    let diff = ((angle - shown + 540) % 360) - 180;
-    vel = vel * 0.86 + diff * 0.035;
-    shown += vel;
-    needle.style.transform = `rotate(${shown.toFixed(2)}deg)`;
-    raf = Math.abs(diff) > 0.15 || Math.abs(vel) > 0.05 ? requestAnimationFrame(spin) : 0;
+  const rel = (a) => ((a % 360) + 540) % 360 - 180;   // -180…180
+  function side(a) {
+    const r = rel(a), abs = Math.abs(r);
+    if (abs < 22) return 'droit devant';
+    if (abs < 70) return r > 0 ? 'un peu sur la droite' : 'un peu sur la gauche';
+    if (abs < 135) return r > 0 ? 'sur votre droite' : 'sur votre gauche';
+    return 'derrière vous';
   }
+  /* l'aiguille ne saute pas : elle tourne, dépasse un peu et se stabilise, comme une vraie aiguille aimantée.
+     Le cadran tourne plus lourdement, comme la rose d'une boussole de marine. */
+  function spin() {
+    const d1 = rel(angle - shown), d2 = rel(dial - dialShown);
+    vel = vel * 0.86 + d1 * 0.035; shown += vel;
+    dialVel = dialVel * 0.8 + d2 * 0.05; dialShown += dialVel;
+    needle.style.transform = `rotate(${shown.toFixed(2)}deg)`;
+    card.setAttribute('transform', `rotate(${dialShown.toFixed(2)})`);
+    raf = Math.abs(d1) > 0.15 || Math.abs(vel) > 0.05 || Math.abs(d2) > 0.15 || Math.abs(dialVel) > 0.05 ? requestAnimationFrame(spin) : 0;
+  }
+  const oriented = () => mvHeading.active && !!me;
   function update() {
-    target = nextPlace();
+    const n = window.mvNav?.active ? null : nextPlace();
+    target = n?.p || null; el.dataset.day = n?.dayId || '';
     el.hidden = !target;
     if (!target) return;
-    // d'où l'on part : ma position si le téléphone la donne déjà, sinon le centre de la carte
+    // d'où l'on part : ma position si le téléphone la donne, sinon le centre de la carte
     const c = me || (() => { const m = map.getCenter(); return { lat: m.lat, lon: m.lng }; })();
-    const dist = haversine(c, target);
-    angle = dist < 25 ? angle : bearing(c, target);
+    const dist = haversine(c, target), b = dist < 25 ? null : bearing(c, target);
+    const h = oriented() ? mvHeading.value : 0;
+    dial = -h;
+    if (b != null) angle = b - h;
+    el.classList.toggle('oriented', oriented());
     $('.compass-label b', el).textContent = target.name;
-    $('.compass-label small', el).textContent = dist < 25 ? (me ? 'vous y êtes' : 'au centre de la carte') : 'à ' + fmtDist(dist) + (me ? ' d\'ici' : ' du centre');
-    el.setAttribute('aria-label', 'Boussole : prochain lieu, ' + target.name + ', ' + fmtDist(dist));
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { shown = angle; needle.style.transform = `rotate(${angle}deg)`; return; }
+    $('.compass-dist', el).textContent = dist < 25 ? (me ? 'vous y êtes' : 'au centre de la carte')
+      : 'à ' + fmtDist(dist) + (oriented() ? ', ' + side(b - h) : me ? ' d\'ici' : ' du centre');
+    $('.compass-hint', el).hidden = !(mvHeading.supported && !mvHeading.asked);
+    body.setAttribute('aria-label', mvHeading.supported && !mvHeading.asked ? 'Orienter la boussole avec le téléphone' : 'Montrer ' + target.name + ' sur la carte');
+    $('.compass-label', el).setAttribute('aria-label', 'Y aller : ' + target.name + ', ' + fmtDist(dist));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { shown = angle; dialShown = dial; needle.style.transform = `rotate(${angle}deg)`; card.setAttribute('transform', `rotate(${dial})`); return; }
     if (!raf) raf = requestAnimationFrame(spin);
   }
-  el.addEventListener('click', () => { if (target) focusPlace(target); });
+  body.addEventListener('click', async () => {
+    if (!target) return;
+    if (mvHeading.supported && !mvHeading.asked) {
+      // 1er toucher : la boussole se règle sur le téléphone (l'iPhone demande la permission) et sur la position
+      const ok = await mvHeading.enable();
+      mvGeo.start(false);
+      toast(ok ? 'La boussole suit votre téléphone : tenez-le à plat devant vous.' : 'Le téléphone refuse sa boussole : elle reste réglée sur la carte.', 3500);
+      update(); return;
+    }
+    focusPlace(target);
+  });
+  $('.compass-label', el).addEventListener('click', () => { if (target) window.mvNav?.start(target, { dayId: el.dataset.day || null }); });
   map.on('move', update);
   document.addEventListener('mv:save', () => setTimeout(update, 0));
   document.addEventListener('mv:synced', () => setTimeout(update, 0));
   // la page de l'agenda change : la boussole suit le jour affiché
   document.addEventListener('scroll', (e) => { if (e.target.classList?.contains('agenda')) { clearTimeout(update.t); update.t = setTimeout(update, 200); } }, true);
   document.addEventListener('click', (e) => { if (e.target.closest('[data-agday], .tabs, .trip-list, [data-trip]')) setTimeout(update, 400); }, true);
-  // la position n'est suivie que si elle est déjà autorisée : la boussole ne demande rien toute seule
+  // le téléphone tourne : l'aiguille et le cadran suivent (au plus une fois par image)
+  let hq = 0;
+  mvHeading.sub(() => { if (!hq) hq = requestAnimationFrame(() => { hq = 0; if (!el.hidden) update(); }); });
+  mvGeo.sub((p) => { me = p; update(); });
+  // la position n'est suivie d'office que si elle est déjà autorisée : la boussole ne demande rien toute seule
   navigator.permissions?.query({ name: 'geolocation' }).then((p) => {
-    const watch = () => navigator.geolocation.watchPosition((pos) => { me = { lat: pos.coords.latitude, lon: pos.coords.longitude }; update(); }, () => { me = null; }, { enableHighAccuracy: false, maximumAge: 30000 });
-    if (p.state === 'granted') watch(); else p.onchange = () => { if (p.state === 'granted') watch(); };
+    if (p.state === 'granted' || mvHeading.asked) mvGeo.start(false); else p.onchange = () => { if (p.state === 'granted') mvGeo.start(false); };
   }).catch(() => {});
   setTimeout(update, 300);
   window.mvCompass = { update };
