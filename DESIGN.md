@@ -246,7 +246,7 @@ Chaque objet a été choisi par Anthony. Ses couleurs et tailles sont dans token
 | **Corbeille** | Tout ce qu'on supprime (lieu, jour, ligne de liste…) | La feuille est froissée en boule et jetée dans une corbeille (`crumple` dans app.js) | `--day-8` (osier), ombres prune |
 | **Coche au stylo bleu** | « Avant de partir » | Liste simple écrite à la main ; la case est imprimée, la coche est un vrai trait de stylo bille qui déborde un peu | `--pen-ink` |
 | **Tickets de caisse agrafés** | Budget, jour par jour | Papier thermique, bas déchiré en dents de scie, plusieurs tickets agrafés en liasse, code-barres au liseré du jour | `--font-receipt`, `--receipt-paper`, `--receipt-ink`, `--staple` |
-| **Boussole** | Sur la carte | Boîtier en laiton, cadran crème, verre bombé ; l'aiguille magenta montre le prochain lieu du jour | `--brass*`, `--compass-dial`, `--compass-size`, `--steel*` |
+| **Boussole** | Sur la carte | Boîtier en laiton, cadran crème, verre bombé ; l'aiguille magenta montre le prochain lieu du jour. Sur téléphone, une fois touchée, elle suit le téléphone : le N du cadran montre le vrai nord et l'aiguille le lieu, là où il est vraiment (« à 850 m, sur votre droite »). Son papier porte « Y aller » | `--brass*`, `--compass-dial`, `--compass-size`, `--steel*` |
 
 Essayés puis **retirés** : étiquettes de bagage sur la checklist (bizarre sur une feuille déjà post-it), volet entièrement caché sur téléphone.
 
@@ -263,3 +263,12 @@ Une seule lampe, en haut à gauche, pour toute l'app. Toute nouvelle ombre tombe
 - --pebble-light : boutons ronds bombés comme des galets (enfoncés au toucher).
 - --lamp : lumière chaude sur la carte, coins éloignés un peu dans l'ombre (#map::after, sous les punaises).
 - --gloss : reflet en diagonale sur les tirages de l'album ; la toile de la couverture prend aussi la lumière.
+
+## 16. Se déplacer avec l'app (nav.js, nav.css, tokens §15)
+Demandé par Anthony le 9/12 : que Magenta puisse se déplacer directement avec l'app. Elle utilise Google Maps, on reprend donc ses codes, en version papier.
+- **Où démarrer** : « Y aller » sur le papier de la boussole, dans la popup d'une punaise et dans la fiche d'un lieu ; flèche « Démarrer la journée » dans l'en-tête d'un jour de l'agenda (1er lieu pas encore visité).
+- **Pendant le trajet** il ne reste que la carte : fiche d'indication scotchée en haut (grosse flèche au trait, distance en Caveat magenta, « Ensuite » si deux indications se suivent), temps restant en bas (gros chiffres magenta, distance, heure d'arrivée, « vers … »), « À pied / Transports » soulignés au pinceau, voix, « Arrêter » en brique. Toucher le bas déplie la liste des étapes, « nord en haut », la limite écran éteint et « Ouvrir ce trajet dans Google Maps ».
+- **Codes Google Maps gardés** : point bleu `--nav-route` avec faisceau `--nav-cone`, trajet à pied en points bleus, métro/bus à la couleur de sa ligne (donnée par Transitous) bordée d'encre, carte qui tourne dans le sens de la marche avec le point bleu aux 2/3 de l'écran (`--nav-follow-y`), « Recentrer » dès qu'on fait glisser la carte (elle se remet alors nord en haut).
+- **Arrivée** : « Vous y êtes », « C'est visité » (coche le carnet), « La suite : … » (lieu suivant de la journée), « Terminer ».
+- **Mots** : « Y aller », « Démarrer la journée », « Recentrer », « Arrêter », « Vous y êtes ». Indications à l'impératif poli : « Tournez à droite sur … », « Prenez le métro District direction Upminster », « Descendez à Tower Hill ».
+- **Limite** : un site installé ne guide pas écran éteint. L'écran reste allumé (Wake Lock) ; pour un long trajet, Google Maps (bloqué en Chine).

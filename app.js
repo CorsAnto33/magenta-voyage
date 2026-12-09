@@ -370,7 +370,8 @@ function popupHtml(p) {
   return `<div class="pop-photo" data-pp="${p.id}" data-act="view" data-id="${p.id}"></div><b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Pas encore placé')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
     (p.note ? `<div class="can-copy" style="margin-top:var(--space-2)">${esc(p.note)}</div>` : '') +
     `<div class="popup-actions">
-      <button class="btn small" data-act="view" data-id="${p.id}">Voir la fiche</button>
+      <button class="btn small" data-act="go" data-id="${p.id}">Y aller</button>
+      <button class="btn small light" data-act="view" data-id="${p.id}">Voir la fiche</button>
       <button class="btn small light" data-act="edit" data-id="${p.id}">Modifier</button>
       <button class="text-link" data-act="from" data-id="${p.id}">Temps depuis ici</button>
       <button class="text-link" data-act="move" data-id="${p.id}">Déplacer le point</button>
@@ -506,6 +507,7 @@ document.addEventListener('click', (e) => {
   map.closePopup();
   if (b.dataset.act === 'edit') editPlace(p);
   if (b.dataset.act === 'view') showPlace(p);
+  if (b.dataset.act === 'go') window.mvNav?.start(p);
   if (b.dataset.act === 'move') startMove(p);
   if (b.dataset.act === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
   if (b.dataset.act === 'add-temp') addTempPlace();
@@ -784,8 +786,10 @@ function showPlace(p) {
       <button class="text-link" value="move" formnovalidate>Déplacer le point</button>
       <span class="grow"></span>
       <button class="btn light" value="cancel" formnovalidate>Fermer</button>
-      <button class="btn" value="edit" formnovalidate>Modifier</button>
+      <button class="btn light" value="edit" formnovalidate>Modifier</button>
+      <button class="btn" value="go" formnovalidate>Y aller</button>
     </div>`, (v) => {
+    if (v === 'go') window.mvNav?.start(p);   // tout de suite : l'iPhone ne demande la boussole que pendant le toucher
     if (v === 'edit') setTimeout(() => editPlace(p), 50);
     if (v === 'move') { focusPlace(p, false); setTimeout(() => startMove(p), 700); }
     if (v === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
@@ -1052,6 +1056,7 @@ function renderPlan() {
         <div class="day-head"><span class="swatch" style="background:${dayColor(d.id)}"></span>
           ${dt ? `<div class="ag-date" aria-hidden="true"><b>${dt.getDate()}</b><span>${WEEKDAY[dt.getDay()]}<br>${MONTH[dt.getMonth()]}</span></div>` : ''}
           <div class="title">${esc(dayTitle(d))}<small>${d.date ? `<span class="ag-full">${esc(fmtDate(d.date))}, </span>` : ''}départ à ${esc(frHour(parseHHMM(d.start)))}</small></div>
+          <button class="icon-btn" data-go="${d.id}" aria-label="Démarrer la journée : guidage jusqu'au premier lieu" title="Démarrer la journée">${icon('go')}</button>
           <button class="icon-btn" data-show="${d.id}" aria-label="Voir la journée sur la carte" title="Voir sur la carte">${icon('map')}</button>
           <button class="icon-btn" data-optim="${d.id}" aria-label="Ordre le plus court" title="Ordre le plus court">${icon('route')}</button>
           <button class="icon-btn" data-editday="${d.id}" aria-label="Modifier le jour" title="Modifier le jour">${icon('pencil')}</button>
@@ -1083,6 +1088,7 @@ function renderPlan() {
   $('#addDayBtn').addEventListener('click', () => { agendaAt = trip().days.length; addDay(); toast('Jour ajouté'); });
   $$('[data-editday]', el).forEach((b) => b.addEventListener('click', () => editDay(dayById(b.dataset.editday))));
   $$('[data-optim]', el).forEach((b) => b.addEventListener('click', () => optimizeDay(b.dataset.optim)));
+  $$('[data-go]', el).forEach((b) => b.addEventListener('click', () => window.mvNav?.startDay(b.dataset.go)));
   $$('[data-up]', el).forEach((b) => b.addEventListener('click', () => moveInDay(placeById(b.dataset.up), -1)));
   $$('[data-down]', el).forEach((b) => b.addEventListener('click', () => moveInDay(placeById(b.dataset.down), 1)));
   $$('[data-assign]', el).forEach((s) => s.addEventListener('change', () => {

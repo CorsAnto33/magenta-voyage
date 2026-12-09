@@ -8,6 +8,7 @@
    Sections : 1 palette · 2 jours et punaises · 3 rôles · 4 typo · 5 espaces
    6 formes · 7 ombres · 8 textures · 9 pictos · 10 mouvement · 11 plans
    12 ordinateur · 13 petit bureau · 14 objets du bureau (objets.css)
+   15 se déplacer avec l'app (nav.js, nav.css)
    ===================================================================== */
 
 /* ---------- polices (auto-hébergées, aucune requête externe) ---------- */
@@ -369,4 +370,17 @@
   --steel: #d9dce0;                   /* moitié acier de l'aiguille */
   --steel-dark: #a3a8ae;
   --compass-size: 66px;
+}
+
+/* =========== 15. SE DÉPLACER AVEC L'APP (nav.js, nav.css) ===========
+   Les codes de Google Maps (l'app de Magenta) en version papier : point bleu, trajet à pied en
+   points bleus, lignes de métro à leur couleur, indication en haut, temps restant en bas. */
+:root {
+  --nav-route: var(--gps);            /* trajet à pied (points) et point « moi » : le bleu GPS, convention universelle */
+  --nav-me-size: 20px;                /* point bleu */
+  --nav-cone: color-mix(in srgb, var(--gps) 28%, transparent);  /* faisceau « je regarde par là » */
+  --nav-arrow-size: 56px;             /* grosse flèche de la prochaine indication */
+  --nav-card-tilt: -.6deg;            /* la fiche d'indication est scotchée un peu de travers */
+  --nav-follow-y: .66;                /* le point bleu est aux 2/3 de l'écran, la route devant soi (lu par nav.js) */
+  --z-nav: 1500;                      /* au-dessus de tout, sous le toast */
 }
