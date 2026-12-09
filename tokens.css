@@ -324,15 +324,6 @@
   --stamp-wood: #b98a5e;              /* manche en bois du tampon */
   --stamp-wood-dark: #7d5534;
 }
-/* l'étiquette de bagage de « Avant de partir » (prep.js renderChecklist, objets.css) */
-:root {
-  --tag-card: #ecd8b6;                /* carton kraft clair */
-  --tag-card-2: #f3e6c9;              /* carton manille, une étiquette sur deux */
-  --tag-fiber: repeating-linear-gradient(83deg, rgb(var(--ink-rgb) / .035) 0 1px, transparent 1px 4px), repeating-linear-gradient(-7deg, rgb(255 255 255 / .12) 0 1px, transparent 1px 6px);
-  --tag-ring: #c9a870;                /* œillet de renfort autour du trou */
-  --tag-string: #b99567;              /* ficelle de chanvre */
-  --pen-ink: #2e4c8c;                 /* stylo bille bleu qui coche */
-}
 /* les tickets de caisse agrafés du budget (prep.js renderBudget, objets.css) */
 :root {
   --font-receipt: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;  /* seule police hors charte : celle d'une imprimante à ticket */
