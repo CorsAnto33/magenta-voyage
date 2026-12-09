@@ -31,3 +31,29 @@
 .big-reading { margin: var(--space-4, 8px) 0 0; font-size: var(--hand-sm, 20px); color: var(--c-text-soft, var(--ink-soft)); }
 .big-address { margin: 22px 0 0; font-size: clamp(22px, 6vw, 34px); line-height: 1.35; color: var(--c-text, var(--ink)); }
 .big-fr { margin: 22px 0 18px; color: var(--c-text-soft, var(--ink-soft)); }
+
+/* ---------- agenda : météo écrite sous le titre, post-it les jours de pluie ---------- */
+.agenda .day-weather { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 4px) var(--space-3, 6px); margin: 0 0 var(--space-2, 4px); padding-left: var(--space-2, 4px);
+  font-family: var(--font-hand); font-weight: var(--weight-semi); font-size: var(--hand-sm); line-height: 1.2; color: var(--ink-soft); }
+.agenda .day-weather > span { flex: 1 1 auto; min-width: 0; }
+.wx-postit { flex: 0 0 100%; box-sizing: border-box; max-width: 300px; margin: var(--space-3, 6px) 0 var(--space-4, 8px) auto; padding: var(--space-6, 12px) var(--space-6, 12px) var(--space-4, 8px);
+  background: linear-gradient(var(--postit-glue), var(--postit-glue)) top / 100% 14px no-repeat, var(--postit);
+  box-shadow: 2px 5px 10px rgb(var(--ink-rgb) / .16); transform: rotate(var(--postit-tilt)); border-radius: 1px 1px 3px 14px / 1px 1px 3px 6px; }
+.wx-postit p { margin: 0; font-family: var(--font-hand); font-weight: var(--weight-semi); font-size: var(--hand-sm); line-height: 1.15; color: var(--ink); }
+.wx-postit .text-link { padding-left: 0; font-family: var(--font-text); }
+/* ---------- horaires sous chaque visite ---------- */
+.oh-line { font-size: var(--text-xs); color: var(--ink-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oh-warn .oh-move { display: inline-block; padding: 0; font-size: var(--text-xs); white-space: nowrap; }
+/* ---------- note scotchée « hors ligne » en haut du planning ---------- */
+.off-note { position: relative; margin: var(--space-6, 12px) var(--space-2, 4px) var(--space-7, 14px); padding: var(--space-7, 14px) var(--space-7, 14px) var(--space-4, 8px);
+  background: var(--agenda-paper); box-shadow: var(--shadow-sm); border-radius: var(--radius-field); transform: rotate(.4deg); }
+.off-note::before { content: ""; position: absolute; top: -9px; left: 50%; width: 84px; height: 20px; translate: -50% 0; rotate: -3deg; background: var(--note-tape); filter: var(--shadow-tape); }
+.off-note p { margin: 0 0 var(--space-4, 8px); font-size: var(--text-md); }
+.off-note b { font-family: var(--font-hand); font-size: var(--hand-sm); }
+.off-note .off-status:empty { display: none; }
+.off-ok { margin: var(--space-4, 8px) var(--space-2, 4px); font-size: var(--text-xs); color: var(--ink-quiet); }
+/* ---------- étiquette « sans réseau » ---------- */
+.net-label { position: fixed; z-index: 1500; top: calc(var(--topbar-bottom, 64px) + 6px); left: 50%; translate: -50% 0; rotate: -1deg; width: max-content; max-width: calc(100vw - 100px);
+  padding: var(--space-2, 4px) var(--space-6, 12px); background: var(--wash-label); filter: var(--shadow-tape); pointer-events: none;
+  font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); color: var(--ink); text-align: center; }
+.net-label[hidden] { display: none; }

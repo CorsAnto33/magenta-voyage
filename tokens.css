@@ -300,3 +300,10 @@
   --agenda-step: 30px;                         /* interligne */
   --agenda-paper: #fffdf9;
 }
+/* le post-it collé dans l'agenda (info.js rainNote) et la note scotchée « hors ligne » */
+:root {
+  --postit: radial-gradient(ellipse at 30% 25%, var(--butter-light), var(--butter-deep) 85%);
+  --postit-glue: rgb(var(--ink-rgb) / .06);   /* bande collante en haut, un peu plus foncée */
+  --postit-tilt: -1.6deg;
+  --note-tape: rgb(var(--butter-rgb) / .8);   /* bout de scotch sur la note hors ligne */
+}

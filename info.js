@@ -294,14 +294,35 @@
   }
 
   /* ---------- alertes dans le planning ---------- */
+  // un autre jour du voyage (pas encore passé) où le lieu est ouvert, le plus proche du jour prévu
+  function openDay(rules, d) {
+    const today = todayISO();
+    return trip().days.filter((x) => x.id !== d.id && x.date && x.date >= today && hoursOn(rules, x.date)?.length)
+      .sort((a, b) => Math.abs(daysBetween(d.date, a.date)) - Math.abs(daysBetween(d.date, b.date)))[0] || null;
+  }
   function checkDay(el, d, list, arrivals) {
     if (!d.date) return;
     list.forEach((p) => {
       const row = el.querySelector(`.place[data-pid="${p.id}"] .info`); if (!row) return;
       const show = (info) => {
-        row.querySelector('.oh-warn')?.remove();
-        const w = info?.tags?.opening_hours && visitWarning(parseOH(info.tags.opening_hours), d.date, arrivals[p.id], p.duration || 0);
+        row.querySelectorAll('.oh-warn, .oh-line').forEach((x) => x.remove());
+        const rules = info?.tags?.opening_hours && parseOH(info.tags.opening_hours);
+        if (!rules) return;
+        const t = hoursOn(rules, d.date);
+        if (t && !t.length) {
+          // fermé toute la journée : on dit quel autre jour du voyage il est ouvert
+          const alt = openDay(rules, d);
+          row.insertAdjacentHTML('beforeend', `<div class="oh-warn closed">Fermé le ${esc(WD_FR[(dateOf(d.date).getDay() + 6) % 7])}.${alt
+            ? ` <button type="button" class="text-link oh-move" data-ohmove="${esc(alt.id)}" title="Ouvert ce jour-là">Mettre au ${esc(fmtDate(alt.date))}</button>` : ''}</div>`);
+          row.querySelector('[data-ohmove]')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            movePlaceToDay(p, alt.id); toast(p.name + ' déplacé au ' + fmtDate(alt.date));
+          });
+          return;
+        }
+        const w = visitWarning(rules, d.date, arrivals[p.id], p.duration || 0);
         if (w) row.insertAdjacentHTML('beforeend', `<div class="oh-warn ${w.level}">${esc(w.text)}</div>`);
+        else if (t?.length) row.insertAdjacentHTML('beforeend', `<div class="oh-line">ouvert ${esc(t.map(([a, b]) => b - a >= 1440 ? '24\u00a0h sur\u00a024' : fmtH(a) + '\u00a0–\u00a0' + fmtH(b)).join(', '))}</div>`);
       };
       const c = cachedInfo(p);
       if (c) show(c);
@@ -365,20 +386,62 @@
     })());
   }
   function pruneWx() { const k = Object.keys(wxCache); for (let i = 0; i < k.length - 60; i++) delete wxCache[k[i]]; }
+  // lieux en plein air, d'après OpenStreetMap (les musées, gares, marchés couverts… restent à l'abri)
+  function outdoor(tags) {
+    if (!tags) return false;
+    return /^(park|garden|nature_reserve|common|beach_resort)$/.test(tags.leisure || '') ||
+      /^(viewpoint|zoo|theme_park|picnic_site|camp_site)$/.test(tags.tourism || '') ||
+      /^(beach|peak|wood|cliff|water|bay)$/.test(tags.natural || '') ||
+      (tags.amenity === 'marketplace' && tags.covered === 'no');
+  }
+  const isWet = (w) => !!w && (w.rain != null ? w.rain >= 60 : /rain|storm|snow/.test(wxDesc(w.code)[2]));
+  const isDry = (w) => !!w && (w.rain != null ? w.rain < 35 : !/rain|storm|snow/.test(wxDesc(w.code)[2]));
+  const upper = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  const listFr = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1];
+  /** Jour de pluie avec des lieux en plein air : un post-it propose un jour sec du voyage. */
+  async function rainNote(el, d, byDay) {
+    const box = el.querySelector(`[data-wx="${d.id}"]`); const w = byDay[d.id];
+    if (!box || !isWet(w)) return;
+    const list = placesOfDay(d.id); if (!list.length) return;
+    const infos = await Promise.all(list.map((p) => cachedInfo(p) || queued(p)));
+    const out = list.filter((p, i) => outdoor(infos[i]?.tags));
+    if (!out.length || !box.isConnected) return;
+    const dry = trip().days.filter((x) => x.id !== d.id && isDry(byDay[x.id]))
+      .sort((a, b) => (byDay[a.id].rain ?? 0) - (byDay[b.id].rain ?? 0) || Math.abs(daysBetween(d.date, a.date)) - Math.abs(daysBetween(d.date, b.date)))[0];
+    const names = listFr(out.map((p) => p.name));
+    const txt = dry
+      ? `Pluie annoncée ce jour-là. ${names} ${out.length > 1 ? 'seront plus agréables' : 'sera plus agréable'} le ${fmtDate(dry.date)}, annoncé sec.`
+      : `Pluie annoncée ce jour-là. Un parapluie pour ${names}, et les visites à l'abri aux heures les plus mouillées.`;
+    box.querySelector('.wx-postit')?.remove();
+    box.insertAdjacentHTML('beforeend', `<div class="wx-postit"><p>${esc(txt)}</p>${dry ? `<button type="button" class="text-link" data-wxmove>Y ${out.length > 1 ? 'mettre ces visites' : 'mettre la visite'}</button>` : ''}</div>`);
+    box.querySelector('[data-wxmove]')?.addEventListener('click', () => {
+      out.forEach((p) => movePlaceToDay(p, dry.id));
+      toast(upper(names) + (out.length > 1 ? ' déplacés' : ' déplacé') + ' au ' + fmtDate(dry.date));
+    });
+  }
   function fillWeather(el) {
     const t = trip(); const today = todayISO();
     const far = {}; // dates lointaines regroupées par lieu
+    const near = [];
     t.days.forEach((d) => {
       const box = el.querySelector(`[data-wx="${d.id}"]`); if (!box || !d.date || d.date < today) return;
       const loc = wxLoc(d); if (!loc) return;
       if (daysBetween(today, d.date) <= 15) {
-        forecast(loc).then((f) => {
-          const w = f.days[d.date]; if (!w || !box.isConnected) return;
-          const [, txt, ic] = wxDesc(w.code);
-          box.innerHTML = `${svg(ICONS[ic])}<span>${esc(txt)}, ${Math.round(w.min)}° à ${Math.round(w.max)}°${w.rain >= 30 ? ', pluie ' + w.rain + ' %' : ''}</span>`;
-          box.title = 'Prévision Open-Meteo';
-        }).catch(() => {});
+        near.push(forecast(loc).then((f) => {
+          const w = f.days[d.date]; if (!w) return null;
+          if (box.isConnected) {
+            const [, txt, ic] = wxDesc(w.code);
+            box.innerHTML = `${svg(ICONS[ic])}<span>${esc(upper(txt))}, ${Math.round(w.min)}° à ${Math.round(w.max)}°${w.rain >= 30 ? ', pluie ' + w.rain + ' %' : ''}</span>`;
+            box.title = 'Prévision Open-Meteo';
+          }
+          return [d.id, w];
+        }).catch(() => null));
       } else (far[locKey(loc)] ||= { loc, items: [] }).items.push({ d, box });
+    });
+    // une fois toutes les prévisions là : conseils pour les jours de pluie
+    if (near.length) Promise.all(near).then((r) => {
+      const byDay = Object.fromEntries(r.filter(Boolean));
+      t.days.forEach((d) => rainNote(el, d, byDay).catch(() => {}));
     });
     Object.values(far).forEach(({ loc, items }) => {
       const dates = items.map((x) => x.d.date).sort();
@@ -386,7 +449,7 @@
       normals(loc, from, to).then((n) => items.forEach(({ d, box }) => {
         const r = n.days[d.date.slice(5)]; if (!r || !r.n || !box.isConnected) return;
         const wet = r.wet / r.n;
-        box.innerHTML = `${svg(ICONS[wet >= 0.5 ? 'rain' : wet > 0 ? 'part' : 'sun'])}<span>d'habitude ${Math.round(r.min / r.n)}° à ${Math.round(r.max / r.n)}°, ${r.wet ? 'pluie ' + r.wet + ' année' + (r.wet > 1 ? 's' : '') + ' sur ' + r.n : 'sec les ' + r.n + ' dernières années'}</span>`;
+        box.innerHTML = `${svg(ICONS[wet >= 0.5 ? 'rain' : wet > 0 ? 'part' : 'sun'])}<span>D'habitude ${Math.round(r.min / r.n)}° à ${Math.round(r.max / r.n)}°, ${r.wet ? 'pluie ' + r.wet + ' année' + (r.wet > 1 ? 's' : '') + ' sur ' + r.n : 'sec les ' + r.n + ' dernières années'}</span>`;
         box.title = 'Météo des années passées à cette date (Open-Meteo). La prévision arrive 16 jours avant.';
       })).catch(() => {});
     });
@@ -463,57 +526,106 @@
     return { done, failed };
   }
   const MAX_VIEW_TILES = 500;
+  // voyages déjà gardés sur ce téléphone : { [id du voyage]: { at, sig } }
+  const OFF_KEY = 'mv.offline.v1';
+  const offDone = loadJSON(OFF_KEY);
+  // empreinte des lieux : si on en ajoute ou en déplace un, il faudra les garder à nouveau
+  const placesSig = (t) => t.places.map((p) => p.lat.toFixed(3) + ',' + p.lon.toFixed(3)).sort().join(';');
+  /** Lance un téléchargement (un seul à la fois) ; un second appel l'arrête. */
+  async function runOffline(job, say) {
+    if (offlineRun) { offlineRun.stop = true; return null; }
+    if (!navigator.onLine) { say('Pas de réseau pour le moment. Réessayez avec le wifi.'); return null; }
+    offlineRun = { stop: false };
+    navigator.storage?.persist?.().catch(() => {});
+    refreshOfflineUI();
+    try { return await job(); }
+    finally {
+      const stopped = offlineRun.stop; offlineRun = null;
+      refreshOfflineUI();
+      if (stopped) say('Arrêté. Ce qui est déjà téléchargé reste disponible.');
+    }
+  }
+  // carte autour des lieux, puis photos, horaires, noms locaux et météo de chaque lieu
+  async function prepareTrip(say) {
+    const t = trip(); const list = [...tripTiles(t.places)];
+    const r = await runPool(list, fetchTile, (n) => { if (n % 10 === 0 || n === list.length) say(`Carte : ${n} sur ${list.length}…`); });
+    if (offlineRun.stop) return;
+    const places = t.places;
+    await runPool(places, async (p) => {
+      await infoFor(p).catch(() => null);
+      const ph = await photosFor(p);
+      const imgs = [ph.wiki?.img, ...(ph.photos || []).slice(0, 6).map((x) => x.src), ...(ph.street || []).slice(0, 3).map((x) => x.big || x.small)].filter(Boolean);
+      await Promise.all(imgs.map((u) => fetch(u, { mode: 'no-cors' }).catch(() => null)));
+    }, (n) => say(`Photos, horaires et noms : ${n} lieux sur ${places.length}…`), 1);
+    if (offlineRun.stop) return;
+    await Promise.all(t.days.map((d) => { const l = wxLoc(d); return l && d.date ? forecast(l).catch(() => {}) : null; }));
+    if (r.failed <= r.done * 0.2) { offDone[t.id] = { at: todayISO(), sig: placesSig(t) }; saveJSON(OFF_KEY, offDone); }
+    lastSay = `C'est prêt : ${r.done - r.failed} morceaux de carte et ${places.length} lieux gardés sur ce téléphone.` + (r.failed ? ` ${r.failed} morceaux n'ont pas pu se charger, relancez plus tard pour les compléter.` : '');
+    return true;
+  }
+  let lastSay = '';
+  const sayAll = (txt) => { lastSay = txt; $$('.off-status').forEach((x) => { x.textContent = txt; }); };
+  function refreshOfflineUI() {
+    const b = $('#offlineBox'); if (b) fillOffline(b);
+    const n = $('#offlineNote'); if (n) fillOfflineNote(n);
+  }
   function fillOffline(box) {
     if (!box) return;
     const t = trip(); const tiles = tripTiles(t.places);
     const mb = Math.max(1, Math.round(tiles.size * 0.025));
+    const done = offDone[t.id]; const fresh = done && done.sig === placesSig(t);
     box.innerHTML = `<h3>Hors ligne</h3>
-      <p class="muted">Avant de partir, avec le wifi : l'app garde la carte autour de chaque lieu du voyage, les photos, les horaires et les noms locaux. Utile en Chine, où beaucoup de services sont bloqués, et dans le train.</p>
+      <p class="muted">Avant de partir, avec le wifi : l'app garde la carte autour de chaque lieu du voyage, les photos, les horaires et les noms locaux. Le planning, lui, est toujours sur le téléphone. Utile dans le métro, l'avion, et en Chine où beaucoup de services sont bloqués.</p>
       <div class="row wrap">
-        <button class="btn" id="offTrip" ${t.places.length ? '' : 'disabled'}>Préparer « ${esc(t.name)} »</button>
-        <button class="btn light" id="offView">Garder la zone affichée</button>
+        <button class="btn" id="offTrip" ${t.places.length ? '' : 'disabled'}>${offlineRun ? 'Arrêter' : `Préparer « ${esc(t.name)} »`}</button>
+        <button class="btn light" id="offView">${offlineRun ? 'Arrêter' : 'Garder la zone affichée'}</button>
       </div>
-      <p class="muted" id="offStatus">${t.places.length ? `Environ ${tiles.size} morceaux de carte, ${mb} Mo.` : 'Ajoutez des lieux pour préparer le voyage.'}</p>`;
-    const status = $('#offStatus', box);
-    if (offlineRun) status.textContent = 'Téléchargement en cours…';
-    const start = async (label, job) => {
-      if (offlineRun) { offlineRun.stop = true; return; }
-      if (!navigator.onLine) { status.textContent = 'Pas de réseau pour le moment. Réessayez avec le wifi.'; return; }
-      offlineRun = { stop: false };
-      navigator.storage?.persist?.().catch(() => {});
-      $$('#offTrip, #offView', box).forEach((b) => { b.textContent = 'Arrêter'; });
-      try { await job((txt) => { const s = $('#offStatus'); if (s) s.textContent = txt; }); }
-      finally {
-        const stopped = offlineRun.stop; offlineRun = null;
-        const s = $('#offStatus');
-        if (s && stopped) s.textContent = 'Arrêté. Ce qui est déjà téléchargé reste disponible.';
-        const b = $('#offlineBox'); if (b) { const keep = s?.textContent; fillOffline(b); if (keep) $('#offStatus').textContent = keep; }
-      }
-    };
-    $('#offTrip', box).addEventListener('click', () => start('trip', async (say) => {
-      const list = [...tiles];
-      let r = await runPool(list, fetchTile, (n) => { if (n % 10 === 0 || n === list.length) say(`Carte : ${n} sur ${list.length}…`); });
-      if (offlineRun.stop) return;
-      const places = trip().places;
-      await runPool(places, async (p) => {
-        await infoFor(p).catch(() => null);
-        const ph = await photosFor(p);
-        const imgs = [ph.wiki?.img, ...(ph.photos || []).slice(0, 6).map((x) => x.src), ...(ph.street || []).slice(0, 3).map((x) => x.big || x.small)].filter(Boolean);
-        await Promise.all(imgs.map((u) => fetch(u, { mode: 'no-cors' }).catch(() => null)));
-      }, (n) => say(`Photos, horaires et noms : ${n} lieux sur ${places.length}…`), 1);
-      trip().days.forEach((d) => { const l = wxLoc(d); if (l && d.date) forecast(l).catch(() => {}); });
-      say(`C'est prêt : ${r.done - r.failed} morceaux de carte et ${places.length} lieux gardés sur ce téléphone.` + (r.failed ? ` ${r.failed} morceaux n'ont pas pu se charger, relancez plus tard pour les compléter.` : ''));
-    }));
+      <p class="muted off-status">${offlineRun ? esc(lastSay || 'Téléchargement en cours…') : lastSay ? esc(lastSay)
+        : fresh ? `Gardé sur ce téléphone le ${esc(fmtDate(done.at))}.` : t.places.length ? `Environ ${tiles.size} morceaux de carte, ${mb} Mo.` : 'Ajoutez des lieux pour préparer le voyage.'}</p>`;
+    $('#offTrip', box).addEventListener('click', () => runOffline(() => prepareTrip(sayAll), sayAll));
     $('#offView', box).addEventListener('click', () => {
+      if (offlineRun) { offlineRun.stop = true; return; }
       const list = [...viewTiles()];
-      if (list.length > MAX_VIEW_TILES) { status.textContent = `La zone affichée est trop grande (${list.length} morceaux). Zoomez sur une ville ou un quartier, puis réessayez.`; return; }
-      start('view', async (say) => {
-        const r = await runPool(list, fetchTile, (n) => { if (n % 10 === 0 || n === list.length) say(`Carte : ${n} sur ${list.length}…`); });
-        if (!offlineRun.stop) say(`C'est gardé : ${r.done - r.failed} morceaux de carte de cette zone, avec les zooms plus détaillés.`);
-      });
+      if (list.length > MAX_VIEW_TILES) { sayAll(`La zone affichée est trop grande (${list.length} morceaux). Zoomez sur une ville ou un quartier, puis réessayez.`); return; }
+      runOffline(async () => {
+        const r = await runPool(list, fetchTile, (n) => { if (n % 10 === 0 || n === list.length) sayAll(`Carte : ${n} sur ${list.length}…`); });
+        if (!offlineRun.stop) lastSay = `C'est gardé : ${r.done - r.failed} morceaux de carte de cette zone, avec les zooms plus détaillés.`;
+      }, sayAll);
     });
   }
+  /** En haut du planning, dans les deux semaines avant le départ : rappel pour garder le voyage hors ligne. */
+  function fillOfflineNote(box) {
+    if (!box) return;
+    const t = trip(); const today = todayISO();
+    const dates = t.days.map((d) => d.date).filter(Boolean).sort();
+    const first = dates[0], last = dates[dates.length - 1];
+    if (!t.places.length || !first || last < today || daysBetween(today, first) > 14) { box.innerHTML = ''; return; }
+    const done = offDone[t.id]; const fresh = done && done.sig === placesSig(t);
+    if (fresh && !offlineRun) {
+      box.innerHTML = `<p class="off-ok">Carte, photos et horaires gardés sur ce téléphone le ${esc(fmtDate(done.at))} : tout reste lisible sans réseau.</p>`;
+      return;
+    }
+    const n = daysBetween(today, first);
+    const when = n > 1 ? `${t.name} dans ${n} jours.` : n === 1 ? `${t.name}, c'est demain.` : `Bon voyage à ${t.name} !`;
+    const mb = Math.max(1, Math.round(tripTiles(t.places).size * 0.025));
+    box.innerHTML = `<div class="off-note">
+      <p><b>${esc(when)}</b> ${done ? 'Des lieux ont changé depuis la dernière fois : gardez-les aussi' : 'Pour lire la carte dans le métro ou l\'avion, sans réseau, gardez-la sur ce téléphone avec les photos et les horaires'} (environ ${mb} Mo, plutôt en wifi).</p>
+      <button type="button" class="btn small" data-offgo>${offlineRun ? 'Arrêter' : 'Garder sur le téléphone'}</button>
+      <p class="muted off-status">${offlineRun ? esc(lastSay || 'Téléchargement en cours…') : ''}</p></div>`;
+    $('[data-offgo]', box).addEventListener('click', () => runOffline(() => prepareTrip(sayAll), sayAll));
+  }
 
-  window.MVInfo = { fillPlace, checkDay, fillWeather, fillTrains, fillOffline,
-    _test: { parseOH, hoursOn, weekText, visitWarning, localNames, pickElement, tripTiles } };
+  /* ---------- sans réseau : une étiquette le dit, pour ne pas croire à une panne ---------- */
+  function netLabel() {
+    const el = document.getElementById('netLabel');
+    if (navigator.onLine) { if (el) el.hidden = true; return; }
+    if (el) { el.hidden = false; return; }
+    document.body.insertAdjacentHTML('beforeend', '<div id="netLabel" class="net-label" role="status">Hors ligne : carte et planning gardés</div>');
+  }
+  addEventListener('online', () => { netLabel(); refreshOfflineUI(); });
+  addEventListener('offline', netLabel);
+  netLabel();
+
+  window.MVInfo = { fillPlace, checkDay, fillWeather, fillTrains, fillOffline, fillOfflineNote,
+    _test: { parseOH, hoursOn, weekText, visitWarning, localNames, pickElement, tripTiles, outdoor, isWet, isDry } };
 })();

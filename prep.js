@@ -32,6 +32,8 @@ function money(v, cur = 'EUR') {
   return s + ' ' + (Math.abs(v) < 2 ? c.one : c.unit);
 }
 const toEUR = (v, cur) => (cur === 'EUR' || !rates.rates[cur] ? +v || 0 : (+v || 0) / rates.rates[cur]);
+// une dépense en devise garde le taux du jour où elle a été notée (comme sur le relevé de la carte bancaire)
+const expEUR = (e) => (e.cur !== 'EUR' && e.rate > 0 ? (+e.amount || 0) / e.rate : toEUR(e.amount, e.cur));
 const fromEUR = (v, cur) => (cur === 'EUR' || !rates.rates[cur] ? v : v * rates.rates[cur]);
 async function refreshRates(force = false) {
   if (!navigator.onLine) return false;
@@ -110,7 +112,7 @@ const expDay = (e) => { const p = e.placeId && placeById(e.placeId); return p ? 
 /** Toutes les dépenses du voyage, hôtels compris, en euros. */
 function costs() {
   const t = trip();
-  const out = (t.expenses || []).map((e) => ({ src: e, kind: 'exp', cat: e.cat || 'autre', eur: toEUR(e.amount, e.cur), dayId: expDay(e), paid: !!e.paid }));
+  const out = (t.expenses || []).map((e) => ({ src: e, kind: 'exp', cat: e.cat || 'autre', eur: expEUR(e), dayId: expDay(e), paid: !!e.paid }));
   for (const s of t.stays || []) out.push({ src: s, kind: 'stay', cat: 'hotel', eur: toEUR(s.amount, s.cur), dayId: null, paid: !!s.paid });
   return out;
 }
@@ -229,7 +231,7 @@ function renderBudget(el) {
         <span class="exp-cat c-${esc(e.cat || 'autre')}"></span>
         <span class="grow"><span class="exp-label">${esc(e.label || CATS[e.cat] || 'Dépense')}</span>
           <small>${esc([CAT_SHORT[e.cat] || '', p && p.name !== e.label ? p.name : '', who, e.paid ? 'payé' : 'prévu'].filter(Boolean).join(' · '))}${e.photo ? ' · photo' : ''}</small></span>
-        <span class="exp-amt">${money(e.amount, e.cur)}${e.cur !== 'EUR' ? `<small>${money(toEUR(e.amount, e.cur), 'EUR')}</small>` : ''}</span></button>`;
+        <span class="exp-amt">${money(e.amount, e.cur)}${e.cur !== 'EUR' ? `<small>${money(expEUR(e), 'EUR')}</small>` : ''}</span></button>`;
     };
     html += rows.map(({ d, m }) => {
       const list = items(d.id); const s = d.date && stayForNight(d.date);
@@ -246,7 +248,7 @@ function renderBudget(el) {
       return { s, rest, eur: n ? toEUR(s.amount, s.cur) * rest / n : toEUR(s.amount, s.cur) };
     }).filter((x) => x.rest > 0 || !nightsOf(x.s));
     if (loose.length || restStays.length) {
-      html += `<div class="budget-day"><div class="bd-head"><span class="grow">Hors planning</span><b>${money(loose.reduce((a, e) => a + toEUR(e.amount, e.cur), 0) + restStays.reduce((a, x) => a + x.eur, 0), 'EUR')}</b></div>
+      html += `<div class="budget-day"><div class="bd-head"><span class="grow">Hors planning</span><b>${money(loose.reduce((a, e) => a + expEUR(e), 0) + restStays.reduce((a, x) => a + x.eur, 0), 'EUR')}</b></div>
         ${loose.map(expRow).join('')}
         ${restStays.map(({ s, rest, eur }) => `<button class="exp-row" data-stay="${s.id}"><span class="exp-cat c-hotel"></span><span class="grow"><span class="exp-label">${rest ? (rest > 1 ? rest + ' nuits' : 'Nuit') + ' à ' : ''}${esc(s.name)}</span><small>${esc(fmtRange(s))}</small></span><span class="exp-amt">${money(eur, 'EUR')}</span></button>`).join('')}</div>`;
     }
@@ -332,7 +334,13 @@ function editExpense(e = null, preset = {}) {
     }
     const amount = parseFloat(String(fd.amount).replace(/\s/g, '').replace(',', '.'));
     if (!(amount >= 0)) { toast('Le montant n\'est pas un nombre'); return false; }
-    Object.assign(e, { amount, cur: fd.cur || 'EUR', cat: fd.cat || 'autre', label: fd.label.trim(), placeId: fd.placeId || null,
+    const cur = fd.cur || 'EUR';
+    // taux figé : à la création, ou si le montant ou la devise changent ; jamais avec les taux de secours approximatifs
+    if (cur === 'EUR') { delete e.rate; delete e.rateDate; }
+    else if (!e.rate || e.cur !== cur || +e.amount !== amount) {
+      if (!rates.approx && rates.rates[cur]) { e.rate = rates.rates[cur]; e.rateDate = rates.date; } else { delete e.rate; delete e.rateDate; }
+    }
+    Object.assign(e, { amount, cur, cat: fd.cat || 'autre', label: fd.label.trim(), placeId: fd.placeId || null,
       dayId: fd.placeId ? null : fd.dayId || null, paid: fd.paid === '1', note: fd.note || '', updatedAt: Date.now() });
     if (!e.label && e.placeId) e.label = (e.cat === 'entree' ? 'Entrée : ' : '') + placeById(e.placeId).name;
     if (fd.paidBy) e.paidBy = fd.paidBy;
@@ -347,7 +355,9 @@ function editExpense(e = null, preset = {}) {
   bindChips(form);
   const upd = () => {
     const a = parseFloat(String($('[name=amount]', form).value).replace(/\s/g, '').replace(',', '.')) || 0, cur = $('[name=cur]', form).value;
-    $('#amountEur', form).textContent = a && cur !== 'EUR' ? 'soit ' + money(toEUR(a, cur), 'EUR') : '';
+    const kept = e.rate > 0 && cur === e.cur && a === +e.amount;   // dépense déjà notée : son taux reste celui du jour
+    const day = kept ? e.rateDate : rates.approx ? '' : rates.date;
+    $('#amountEur', form).textContent = a && cur !== 'EUR' ? 'soit ' + money(kept ? a / e.rate : toEUR(a, cur), 'EUR') + (day ? ', au taux du ' + fmtDate(day) : ', taux approximatif') : '';
     const f = $('[name=forIds]', form);
     if (f && $('#splitInfo', form)) { const n = f.value.split(',').filter(Boolean).length; $('#splitInfo', form).textContent = a && n > 1 ? money(a / n, cur) + ' chacun' : ''; }
   };
