@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="prep.css">
   <link rel="stylesheet" href="info.css">
+  <link rel="stylesheet" href="carnet.css">
   <link rel="stylesheet" href="objets.css">
   <link rel="stylesheet" href="nav.css">
   <style>
@@ -188,6 +189,12 @@
     </figure>
     <figure><figcaption>« Avant de partir » : écrit à la main, coché au stylo bleu</figcaption>
       <div class="checkdemo" id="checkdemo"></div>
+    </figure>
+    <figure><figcaption>« Visité le » : la date écrite au stylo bleu (fiche d'un lieu, Mon carnet)</figcaption>
+      <div class="journal" style="margin:0"><div class="journal-head"><span class="journal-title">Mon carnet</span>
+        <div class="visit-line"><label class="visit-check"><input type="checkbox" checked><span class="box"></span> Visité le</label>
+          <label class="visit-date"><span class="visit-date-ink">14 décembre</span><input type="date" value="2026-12-14" aria-label="Date de la visite"></label></div></div></div>
+      <p class="muted">Cocher écrit la date du jour ; un appui sur la date ouvre le calendrier pour en choisir une autre.</p>
     </figure>
     <figure><figcaption>Tickets de caisse agrafés (budget)</figcaption>
       <div class="receipts stapled" style="--day:var(--day-2)"><span class="staple" aria-hidden="true"></span><span class="rc-under" aria-hidden="true"></span>
