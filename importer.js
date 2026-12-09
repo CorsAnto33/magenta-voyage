@@ -182,24 +182,45 @@ async function nominatim(params) {
 }
 const vbox = (c, k) => 'viewbox=' + [c.lon - k * 1.6, c.lat + k, c.lon + k * 1.6, c.lat - k].map((x) => x.toFixed(3)).join(',');
 const median = (a) => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
-/** La ville du voyage : le milieu des lieux déjà posés, sinon le nom du voyage (« Londres »), sinon la carte. */
-async function tripCenter() {
-  const pts = trip().places.filter((p) => Number.isFinite(p.lat));
-  if (pts.length) return { lat: median(pts.map((p) => p.lat)), lon: median(pts.map((p) => p.lon)) };
+const NEAR_M = 120000;   // un lieu du programme à plus de 120 km de la ville du voyage est forcément un homonyme
+/** Le centre du groupe le plus serré : le point qui a le plus de voisins à moins de 50 km, puis le milieu de ces voisins. */
+function clusterCenter(pts) {
+  if (!pts.length) return null;
+  let best = pts[0], bn = -1;
+  for (const a of pts) { const n = pts.filter((b) => haversine(a, b) < 50000).length; if (n > bn) { bn = n; best = a; } }
+  const near = pts.filter((b) => haversine(best, b) < 50000);
+  return { lat: median(near.map((x) => x.lat)), lon: median(near.map((x) => x.lon)), n: near.length };
+}
+/** La ville du programme. On ne se fie ni à la carte ni à la position du téléphone (Magenta prépare Londres depuis Paris) :
+    les premiers lieux de la liste sont cherchés dans le monde entier (Buckingham Palace n'existe qu'à Londres),
+    et la ville est là où ils se regroupent. Sinon : les lieux du voyage, puis son nom. */
+async function programmeCenter(days) {
+  const probes = [];
+  for (const d of days) for (const e of d.entries) if (e.kind === 'place' && probes.length < 6) probes.push(e);
+  const pts = [];
+  for (const e of probes) {
+    try { const r = await nominatim('q=' + encodeURIComponent(e.queries[0])); if (r[0]) { e.probe = r[0]; pts.push(r[0]); } } catch (err) { throw err; }
+  }
+  const c = clusterCenter(pts);
+  if (c && c.n >= 2) return c;
+  const placed = clusterCenter(trip().places.filter((x) => Number.isFinite(x.lat)));
+  if (placed && placed.n >= 2) return placed;
   const name = (trip().name || '').trim();
   if (name && !/^mon voyage$/i.test(name)) {
-    try { const r = await nominatim('q=' + encodeURIComponent(name)); if (r[0]) return { lat: r[0].lat, lon: r[0].lon }; } catch (e) { /* hors ligne */ }
+    const r = await nominatim('q=' + encodeURIComponent(name)); if (r[0]) return { lat: r[0].lat, lon: r[0].lon };
   }
-  const c = map.getCenter(); return { lat: c.lat, lng: c.lng, lon: c.lng };
+  return c || placed || null;
 }
-/** Cherche une ligne : d'abord tout près de la ville du voyage, puis un peu plus loin (≤ 250 km). */
+/** Cherche une ligne autour de la ville du programme, jamais à plus de 120 km. */
 async function locate(e, c) {
+  if (!c) { const r = await nominatim('q=' + encodeURIComponent(e.queries[0])); return r[0] || null; }
+  if (e.probe && haversine(e.probe, c) < NEAR_M) return e.probe;
   for (const q of e.queries.slice(0, 3)) {
     const r = await nominatim('bounded=1&' + vbox(c, 0.3) + '&q=' + encodeURIComponent(q));
     if (r.length) return r[0];
   }
-  const r = await nominatim(vbox(c, 3) + '&q=' + encodeURIComponent(e.queries[0]));
-  return r.find((x) => haversine(x, c) < 250000) || null;
+  const r = await nominatim('bounded=1&' + vbox(c, 1.2) + '&q=' + encodeURIComponent(e.queries[0]));
+  return r.find((x) => haversine(x, c) < NEAR_M) || null;
 }
 const norm = (s) => plain(String(s || '')).replace(/[^a-z0-9]+/g, ' ').trim();
 /** Un lieu déjà dans le voyage (même nom, ou au même endroit), encore libre ou déjà dans ce jour : on le reprend. */
@@ -288,7 +309,7 @@ function renderPreview() {
 }
 async function searchAll() {
   const token = S.token = (S.token || 0) + 1;
-  try { S.center ||= await tripCenter(); } catch (e) { S.center = { lat: map.getCenter().lat, lon: map.getCenter().lng }; }
+  try { S.center ||= await programmeCenter(S.days); } catch (e) { S.offline = true; }
   for (let k = 0; k < S.days.length; k++) for (let i = 0; i < S.days[k].entries.length; i++) {
     const e = S.days[k].entries[i];
     if (e.kind !== 'place' || e.geo !== undefined) continue;
@@ -326,7 +347,10 @@ function commit() {
       const at = e.start != null ? hhmm(e.start) : '';
       if (e.kind === 'place' && e.geo) {
         let p = e.reuse && t.places.includes(e.reuse) ? e.reuse : null;
-        if (p) { if (p.dayId !== d.id) { p.dayId = d.id; p.order = order++; } }
+        if (p) {
+          if (p.dayId !== d.id) { p.dayId = d.id; p.order = order++; }
+          if (haversine(p, e.geo) > 20000) { Object.assign(p, { lat: e.geo.lat, lon: e.geo.lon, address: e.geo.address, country: e.geo.country, cc: e.geo.cc, city: e.geo.city }); plantedAt[p.id] = Date.now(); }
+        }
         else {
           const g = e.geo;
           p = { id: uid(), name: e.text, address: g.address, lat: g.lat, lon: g.lon, country: g.country, cc: g.cc, city: g.city,
@@ -368,7 +392,7 @@ function open(prefill) {
       const r = parseProgramme(lastText);
       if (!r.days.some((d) => d.entries.length)) { toast('Je n\'ai trouvé aucune ligne à lire.'); return false; }
       r.days.forEach((d) => d.entries.forEach((e) => { e.on = true; if (e.kind !== 'place') e.geo = null; }));
-      S = { days: r.days, alive: true, open: null, center: S?.center && S.tripId === trip().id ? S.center : null, tripId: trip().id };
+      S = { days: r.days, alive: true, open: null, center: null, tripId: trip().id };
       renderPreview(); $('#modalForm').scrollTop = 0; searchAll();
       return false;
     }
@@ -381,8 +405,8 @@ function open(prefill) {
     const e = S.days[k].entries[i]; const q = $('[data-fixq]', form)?.value.trim(); if (!q) return;
     e.fixQ = q; const btn = $('[data-fixgo]', form); if (btn) btn.disabled = true;
     try {
-      const c = S.center || await tripCenter();
-      e.fixResults = (await nominatim(vbox(c, 1.5) + '&q=' + encodeURIComponent(q))).slice(0, 4);
+      const c = S.center;
+      e.fixResults = (await nominatim((c ? vbox(c, 1.5) + '&' : '') + 'q=' + encodeURIComponent(q))).slice(0, 4);
       if (!e.fixResults.length) e.fixResults = (await nominatim('q=' + encodeURIComponent(q))).slice(0, 4);
     } catch (err) { toast('Pas de réseau pour chercher.'); }
     refresh(k, i); $('[data-fixq]', form)?.focus();
@@ -416,5 +440,93 @@ function open(prefill) {
   }, { signal: ac.signal });
   $('#modal').addEventListener('close', () => { ac.abort(); if (S) S.alive = false; form.classList.remove('paste-form'); }, { once: true });
 }
-Object.assign(window.mvImport, { open });
+/* ---------- 4. punaises d'un programme tombées loin (homonyme dans une autre ville) ----------
+   Pour chaque journée qui a des lieux venus d'un programme collé (ils ont une heure prévue), on cherche une fois
+   leurs noms dans le monde entier : là où ils se regroupent, c'est la bonne ville (Buckingham Palace = Londres).
+   Les punaises à plus de 120 km de cette ville sont signalées par un post-it, qui propose de les remettre au bon endroit
+   ou de dire que c'est voulu (p.farOk). Résultat gardé dans mv.farcheck.v1 (signature des lieux -> ville). */
+const FAR_KEY = 'mv.farcheck.v1';
+let farCache = {}; try { farCache = JSON.parse(localStorage.getItem(FAR_KEY)) || {}; } catch (e) { /* vide */ }
+const timedOf = (dayId) => placesOfDay(dayId).filter((x) => x.at && Number.isFinite(x.lat));
+const farSig = (list) => list.map((x) => norm(x.name)).sort().join('|');
+function farPlaces(dayId) {
+  const list = timedOf(dayId).filter((x) => !x.farOk);
+  const c = farCache[farSig(timedOf(dayId))]; if (!c || !list.length) return [];
+  return list.filter((x) => haversine(x, c) > NEAR_M);
+}
+let farBusy = false;
+async function checkFarDays() {
+  if (farBusy || !navigator.onLine) return; farBusy = true;
+  let found = false;
+  try {
+    for (const d of trip().days) {
+      const list = timedOf(d.id); if (list.length < 2) continue;
+      const sig = farSig(list); if (sig in farCache) continue;
+      const days = [{ entries: list.map((x) => ({ kind: 'place', text: x.name, queries: queriesFor(x.name) })) }];
+      // seulement la recherche dans le monde entier : pas de repli sur les lieux du voyage (ce sont eux qui sont peut-être faux)
+      const probes = [];
+      for (const e of days[0].entries.slice(0, 6)) { const r = await nominatim('q=' + encodeURIComponent(e.queries[0])); if (r[0]) probes.push(r[0]); }
+      const c = clusterCenter(probes);
+      farCache[sig] = c && c.n >= 2 ? { lat: c.lat, lon: c.lon } : null;
+      try { localStorage.setItem(FAR_KEY, JSON.stringify(farCache)); } catch (e) { /* plein */ }
+      if (farPlaces(d.id).length) found = true;
+    }
+  } catch (e) { /* hors ligne : on réessaiera */ }
+  farBusy = false;
+  if (found && currentTab === 'plan') renderPlan();
+}
+async function repairDay(dayId, btn) {
+  const d = dayById(dayId); const list = farPlaces(dayId);
+  const c = farCache[farSig(timedOf(dayId))]; if (!list.length || !c) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Je les cherche dans la bonne ville…'; }
+  let moved = 0, notes = 0;
+  try {
+    for (const x of list) {
+      const g = await locate({ queries: queriesFor(x.name), text: x.name }, c);
+      if (g) { Object.assign(x, { lat: g.lat, lon: g.lon, address: g.address, country: g.country, cc: g.cc, city: g.city }); plantedAt[x.id] = Date.now(); moved++; }
+      else {   // introuvable dans la bonne ville : une note au crayon, à la même heure
+        (d.slots ||= []).push({ id: uid(), at: x.at, text: x.name, kind: 'note', ...(x.note ? { note: x.note } : {}) });
+        trip().places = trip().places.filter((y) => y !== x); notes++;
+      }
+    }
+    // les lignes restées en note parce qu'elles étaient cherchées au mauvais endroit : on les retente dans la bonne ville
+    for (const x of (d.slots || []).filter((s) => s.kind === 'note').slice()) {
+      const g = await locate({ queries: queriesFor(x.text), text: x.text }, c); if (!g) continue;
+      const p = { id: uid(), name: x.text, address: g.address, lat: g.lat, lon: g.lon, country: g.country, cc: g.cc, city: g.city,
+        dayId, order: 999, duration: 60, note: x.note || '', done: false };
+      if (x.at) p.at = x.at;
+      trip().places.push(p); plantedAt[p.id] = Date.now(); d.slots = d.slots.filter((s) => s !== x); moved++;
+    }
+    // tout a une heure prévue : on remet les lieux dans l'ordre des heures, avec des durées jusqu'au suivant
+    const all = placesOfDay(dayId);
+    if (all.every((x) => x.at)) {
+      all.sort((a, b) => parseHHMM(a.at) - parseHHMM(b.at)).forEach((x, i) => (x.order = i));
+      all.forEach((x, i) => { const n = all[i + 1]; if (x.duration === 60) x.duration = n ? Math.max(10, parseHHMM(n.at) - parseHHMM(x.at) - Math.round(estimate(x, n, haversine(x, n) < AUTO_WALK_M ? 'foot' : 'train').dur / 60)) : 60; });
+    }
+    farCache[farSig(timedOf(dayId))] = c;   // la ville reste connue pour cette journée
+    try { localStorage.setItem(FAR_KEY, JSON.stringify(farCache)); } catch (e) { /* plein */ }
+  } catch (err) { toast('Pas de réseau pour replacer les punaises. Réessayez plus tard.'); }
+  renumber(dayId); save(); renderAll();
+  const pins = timedOf(dayId).map((x) => [x.lat, x.lon]);
+  if (pins.length) map.fitBounds(pins, { padding: [40, 40], paddingBottomRight: [0, sheetPx()], maxZoom: 15 });
+  if (moved || notes) toast([moved ? moved + (moved > 1 ? ' punaises replacées' : ' punaise replacée') : '', notes ? notes + (notes > 1 ? ' devenues des notes' : ' devenue une note') : ''].filter(Boolean).join(', ') + '.', 3500);
+}
+function decorateFar() {
+  const el = $('#tab-plan'); if (!el) return;
+  trip().days.forEach((d) => {
+    const list = farPlaces(d.id); const box = $(`.day[data-day="${d.id}"] .day-body`, el);
+    if (!list.length || !box) return;
+    const names = list.map((x) => x.name);
+    box.insertAdjacentHTML('beforebegin', `<div class="wx-postit far-postit" data-far="${d.id}"><p>${list.length > 1 ? list.length + ' punaises de ce jour sont tombées' : 'Une punaise de ce jour est tombée'} dans une autre ville, qui porte le même nom : ${esc(names.slice(0, 3).join(', '))}${names.length > 3 ? '…' : ''}.</p>
+      <div class="row wrap"><button type="button" class="text-link" data-farfix>Les remettre au bon endroit</button><button type="button" class="text-link quiet" data-farok>C'est voulu</button></div></div>`);
+    const note = $(`[data-far="${d.id}"]`, el);
+    $('[data-farfix]', note).addEventListener('click', (ev) => repairDay(d.id, ev.currentTarget));
+    $('[data-farok]', note).addEventListener('click', () => { list.forEach((x) => (x.farOk = true)); save(); renderAll(); });
+  });
+  checkFarDays();
+}
+const baseRenderPlanImport = renderPlan;
+renderPlan = function () { baseRenderPlanImport(); decorateFar(); };
+if (currentTab === 'plan') renderPlan();
+Object.assign(window.mvImport, { open, repairDay, farPlaces });
 })();
