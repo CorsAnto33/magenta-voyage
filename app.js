@@ -908,19 +908,18 @@ function sizeSheet() {
   const root = document.documentElement.style;
   root.setProperty('--sheet-full', Math.max(240, vh - topBottom) + 'px');
   root.setProperty('--sheet-half', Math.round(vh * 0.46) + 'px');
+  // volet baissé : juste la poignée et les onglets, rien du contenu ne dépasse dessous
+  const safe = parseFloat(getComputedStyle($('.sheet-paper')).paddingBottom) || 0;
+  const minH = $('#sheetHandle').offsetHeight + $('.tabs').offsetHeight + safe;
+  if (minH > 40) root.setProperty('--sheet-min', Math.ceil(minH) + 'px');
 }
 function setSheet(s) {
   sizeSheet();
   $('#sheet').dataset.state = s;
-  // téléphone : « min » = carte entière, le volet disparaît complètement ; un bouton carnet le rouvre
-  const phone = innerWidth < 900;
-  const base = { min: phone ? 'calc(var(--safe-bottom) + var(--fab-size) + 18px)' : 'var(--sheet-min)', half: 'var(--sheet-half)', full: 'var(--sheet-full)' }[s];
+  const base = { min: 'var(--sheet-min)', half: 'var(--sheet-half)', full: 'var(--sheet-full)' }[s];
   document.documentElement.style.setProperty('--fab-base', base);
-  $$('.fab').forEach((f) => (f.style.display = s === 'full' && phone ? 'none' : ''));
-  $('#sheetOpen').hidden = !(s === 'min' && phone);
-  $('#sheet').inert = s === 'min' && phone;
+  $$('.fab').forEach((f) => (f.style.display = s === 'full' && innerWidth < 900 ? 'none' : ''));
 }
-$('#sheetOpen').addEventListener('click', () => setSheet('half'));
 window.addEventListener('resize', () => setSheet($('#sheet').dataset.state));
 window.visualViewport?.addEventListener('resize', () => sizeSheet());
 $('#sheetHandle').addEventListener('click', () => {
