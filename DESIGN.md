@@ -139,7 +139,7 @@ Contours : `--border` (1,5 px). Pointillés entre lignes : `--border-dashed`.
 Ombres : `--shadow-sm` (bouton flottant), `--shadow-md` (popup, résultat, toast), `--shadow-lg` (fenêtre), `--shadow-sheet` et `--shadow-tape` (à mettre dans `filter:`).
 
 Textures : `--grain` (papier, à superposer : `background: var(--paper) var(--grain)`), `--deckle` (bord déchiré du haut de la feuille), `--brush` (coup de pinceau sous l'élément choisi), `--tape-edge` (bords dentelés du ruban, dans `clip-path`), `--map-tiles-filter` (carte OSM passée à l'aquarelle).
-Fonds de carte (sélecteur en haut à droite) : **Aquarelle** (OSM + `--map-tiles-filter`, par défaut) et **Satellite** (photos Esri, sans filtre, noms de rues et quartiers par-dessus ; classe `.map-sat` sur la carte). Pas d'autre fond : la carte OSM brute « Détaillée » a été retirée le 9/12.
+Fonds de carte (sélecteur en haut à droite) : **Normal** (OSM adoucie à l'aquarelle par `--map-tiles-filter`, par défaut ; s'appelait « Aquarelle ») et **Satellite** (photos Esri, sans filtre, noms de rues et quartiers par-dessus ; classe `.map-sat` sur la carte). Pas d'autre fond : la carte OSM brute « Détaillée » a été retirée le 9/12.
 Filtres SVG dans index.html : `#wc-edge` (bords baveux des gouttes) et `#wc-stroke` (trait de pinceau des itinéraires).
 
 Les couleurs à l'intérieur des textures ne peuvent pas lire les variables : si on change `--magenta-brush`, remplacer aussi `%23e58fb4` dans `--brush`.
