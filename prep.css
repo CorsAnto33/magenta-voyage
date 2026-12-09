@@ -110,3 +110,9 @@
 .check.done span { color: var(--ink-soft); text-decoration: line-through; text-decoration-color: rgb(var(--magenta-rgb, 196 90 140) / .6); }
 /* rappel sous les catégories quand on choisit Logement */
 .cat-hint { margin: calc(-1 * var(--space-2, 4px)) 0 var(--space-4, 8px); font-size: var(--text-xs, 12px); line-height: 1.35; }
+/* remboursements déjà faits, sous « Qui doit quoi » : cochés au stylo bleu, comme la liste « Avant de partir » */
+.per-row .repay-btn { padding: 0; flex: none; }
+.repaid { margin-top: var(--space-4); }
+.repaid-row { display: flex; align-items: center; gap: var(--space-5); width: 100%; padding: var(--space-3) 0; border: 0; background: none; text-align: left; color: var(--ink-soft); font: inherit; }
+.repaid-row .pen-tick { visibility: visible; }
+.repaid-row small { color: var(--ink-quiet); white-space: nowrap; }

@@ -8,6 +8,7 @@
      trip.expenses  [{id, label, amount, cur, cat, dayId, placeId, paidBy, forIds, paid, note, photo, updatedAt}]
      trip.stays     [{id, name, address, lat, lon, from, to, amount, cur, paidBy, forIds, paid, ref, note, updatedAt}]
      trip.checklist [{id, group, text, done, updatedAt}]
+     trip.repays    [{id, from, to, amount, cur, eur, date, updatedAt}]  remboursements entre voyageurs (hors budget)
    Les photos de billets restent sur l'appareil (IndexedDB) : trop lourdes pour la synchro. */
 
 /* ================= devises ================= */
@@ -135,6 +136,11 @@ function settle() {
     bal[payerOf(c.src)] += c.eur;
     for (const [id, v] of Object.entries(shares(c))) bal[id] -= v;
   }
+  // un remboursement déjà fait règle une partie des comptes, sans changer le total du voyage
+  for (const r of trip().repays || []) {
+    if (!(r.from in bal) || !(r.to in bal) || !(r.eur > 0)) continue;
+    bal[r.from] += r.eur; bal[r.to] -= r.eur;
+  }
   const debt = Object.entries(bal).filter(([, v]) => v < -0.01).map(([id, v]) => ({ id, v: -v })).sort((a, b) => b.v - a.v);
   const cred = Object.entries(bal).filter(([, v]) => v > 0.01).map(([id, v]) => ({ id, v })).sort((a, b) => b.v - a.v);
   const moves = [];
@@ -215,10 +221,17 @@ function renderBudget(el) {
       const per = Object.fromEntries(ppl.map((p) => [p.id, 0]));
       cs.forEach((c) => { for (const [id, v] of Object.entries(shares(c))) per[id] += v; });
       const { moves } = settle();
+      const repays = (t.repays || []).filter((r) => ppl.some((p) => p.id === r.from) && ppl.some((p) => p.id === r.to))
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
       html += `<h3>Par personne</h3>${ppl.map((p) => `<div class="per-row"><span class="grow">${esc(p.name)}</span><b>${both(per[p.id])}</b></div>`).join('')}
         <h3>Qui doit quoi</h3>${moves.length
-          ? moves.map((m) => `<div class="per-row"><span class="grow"><b>${esc(personName(m.from))}</b> doit <b>${money(m.eur, 'EUR')}</b> à <b>${esc(personName(m.to))}</b></span></div>`).join('')
-          : '<p class="muted">Personne ne doit rien à personne pour l\'instant. Seules les dépenses marquées « déjà payé » comptent ici.</p>'}`;
+          ? moves.map((m) => `<div class="per-row"><span class="grow"><b>${esc(personName(m.from))}</b> doit <b>${money(m.eur, 'EUR')}</b> à <b>${esc(personName(m.to))}</b></span>
+              <button class="text-link repay-btn" data-repay="${m.from}|${m.to}|${m.eur.toFixed(2)}">C'est remboursé</button></div>`).join('')
+          : `<p class="muted">${repays.length ? 'Tout le monde est quitte.' : 'Personne ne doit rien à personne pour l\'instant. Seules les dépenses marquées « déjà payé » comptent ici.'}</p>`}
+        ${repays.length ? `<div class="repaid">${repays.map((r) => `<button class="repaid-row" data-repaid="${r.id}">
+            <span class="pen-box" aria-hidden="true">${penTick()}</span>
+            <span class="grow">${esc(personName(r.from))} a remboursé ${money(r.amount, r.cur)} à ${esc(personName(r.to))}</span>
+            <small>${r.date ? esc(fmtDate(r.date)) : ''}</small></button>`).join('')}</div>` : ''}`;
     }
     // jour par jour
     html += '<h3>Jour par jour</h3>';
@@ -273,6 +286,8 @@ function renderBudget(el) {
   el.innerHTML = html;
   $('#peopleBtn', el).addEventListener('click', editPeople);
   $('#addExp', el)?.addEventListener('click', () => editExpense());
+  $$('[data-repay]', el).forEach((b) => b.addEventListener('click', () => { const [from, to, eur] = b.dataset.repay.split('|'); editRepay(null, { from, to, eur: +eur }); }));
+  $$('[data-repaid]', el).forEach((b) => b.addEventListener('click', () => editRepay((trip().repays || []).find((r) => r.id === b.dataset.repaid))));
   $$('[data-exp]', el).forEach((b) => b.addEventListener('click', () => editExpense((trip().expenses || []).find((e) => e.id === b.dataset.exp))));
   $$('[data-stay]', el).forEach((b) => b.addEventListener('click', () => editStay((trip().stays || []).find((s) => s.id === b.dataset.stay))));
   const doConv = () => {
@@ -401,6 +416,48 @@ function editExpense(e = null, preset = {}) {
   drawReceipt(null);
   if (e.photo) photoDB.get(e.id).then((b) => { if (b && box.isConnected) drawReceipt(URL.createObjectURL(b)); }).catch(() => {});
   if (isNew) setTimeout(() => $('[name=amount]', form).focus(), 60);
+}
+
+/** Un remboursement entre voyageurs : « Untel a rendu tant à Untel ». Il règle « Qui doit quoi », pas le budget. */
+function editRepay(r = null, preset = {}) {
+  const t = trip(); const isNew = !r;
+  r ||= { id: uid(), from: preset.from, to: preset.to, amount: preset.eur ? Math.round(preset.eur * 100) / 100 : '', cur: 'EUR', date: localISO() };  // ce qu'on doit est compté en euros
+  const ppl = people().map((p) => [p.id, p.name]);
+  const form = openModal(`<h2>${isNew ? 'C\'est remboursé' : 'Remboursement'}</h2>
+    <div class="amount-line"><input type="text" inputmode="decimal" name="amount" class="amount" value="${esc(r.amount === '' ? '' : String(r.amount).replace('.', ','))}" placeholder="0" required autocomplete="off" aria-label="Montant rendu">
+      ${chipRow('cur', Object.entries(CURRENCIES).map(([k, c]) => [k, c.unit]), r.cur)}</div>
+    <div class="amount-eur muted" id="amountEur"></div>
+    <div class="field"><span class="field-label">Qui a remboursé</span>${chipRow('from', ppl, r.from || ppl[0][0])}</div>
+    <div class="field"><span class="field-label">À qui</span>${chipRow('to', ppl, r.to || ppl[1][0])}</div>
+    <label>Le<input type="date" name="date" value="${esc(r.date || '')}"></label>
+    <p class="muted">Le total du voyage ne change pas : un remboursement règle seulement les comptes entre vous.</p>
+    <div class="modal-actions">
+      ${isNew ? '' : '<button class="btn danger" value="delete" formnovalidate>Supprimer</button>'}<span class="grow"></span>
+      <button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button>
+    </div>`, (v, fd) => {
+    if (v === 'delete') {
+      setTimeout(async () => {
+        if (await ask('Supprimer ce remboursement ?', personName(r.from) + ' a remboursé ' + money(r.amount, r.cur), 'Supprimer', true)) {
+          t.repays = (t.repays || []).filter((x) => x.id !== r.id); save(); renderAll();
+        }
+      }, 50);
+      return;
+    }
+    const amount = parseFloat(String(fd.amount).replace(/\s/g, '').replace(',', '.'));
+    if (!(amount > 0)) { toast('Le montant n\'est pas un nombre'); return false; }
+    if (fd.from === fd.to) { toast('Choisissez deux personnes différentes'); return false; }
+    const cur = fd.cur || 'EUR';
+    Object.assign(r, { amount, cur, eur: toEUR(amount, cur), from: fd.from, to: fd.to, date: fd.date || '', updatedAt: Date.now() });
+    if (isNew) (t.repays ||= []).push(r);
+    save(); renderAll();
+    if (isNew) toast('Remboursement noté');
+  });
+  bindChips(form);
+  const upd = () => {
+    const a = parseFloat(String($('[name=amount]', form).value).replace(/\s/g, '').replace(',', '.')) || 0, cur = $('[name=cur]', form).value;
+    $('#amountEur', form).textContent = a && cur !== 'EUR' ? 'soit ' + money(toEUR(a, cur), 'EUR') : '';
+  };
+  form.addEventListener('input', upd); form.addEventListener('change', upd); upd();
 }
 
 function editPeople() {
