@@ -91,12 +91,12 @@
 
   body.bureau .desk-win { display: block; position: fixed; z-index: calc(var(--z-desk) + var(--z, 0));
     transform: rotate(calc(var(--tilt, 1) * var(--desk-tilt)));
-    filter: drop-shadow(0 2px 3px rgb(var(--ink-rgb) / .10)) drop-shadow(0 9px 16px rgb(var(--ink-rgb) / .14));
+    filter: var(--desk-drop);
     transition: transform var(--dur-fast) var(--ease-paper), filter var(--dur-fast); }
   body.bureau .desk-win[hidden] { display: none; }
   body.bureau .desk-win.front { transform: none; }
   body.bureau .desk-win.lifting { transform: rotate(calc(var(--tilt, 1) * -.4deg)) scale(1.012);
-    filter: drop-shadow(0 6px 6px rgb(var(--ink-rgb) / .12)) drop-shadow(0 22px 30px rgb(var(--ink-rgb) / .22)); transition: none; }
+    filter: var(--desk-drop-lift); transition: none; }
 
   /* la feuille : papier teinté, coin bas droit replié (découpé ici, le pli est dessiné par .win-fold) */
   .win-paper { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; zoom: var(--k, 1); /* --k : desktop.js, suit la taille de la feuille */
