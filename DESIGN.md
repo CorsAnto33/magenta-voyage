@@ -258,6 +258,7 @@ Essayés puis **retirés** : étiquettes de bagage sur la checklist (bizarre sur
 - Une photo, on la **range** (« Ranger », « Vraiment la ranger ? »), on ne la supprime jamais dans le texte, et pas de corbeille pour les photos. Les photos d'un lieu retiré du voyage restent dans l'album.
 - Pour le reste, « Supprimer » en brique soulignée, puis la feuille part à la corbeille.
 - Le prénom de la voyageuse est **Magenta** (titulaire du passeport, textes personnels).
+- Catégories de dépense, dans cet ordre : Transport, **Logement**, Entrée, Repas, Achats, Autre. Dans les barres du budget : « Trains et transports », « Logement », « Entrées et visites »… Les hôtels de l'onglet Hôtels comptent en Logement (même lavis `--day-5`) ; quand on choisit Logement dans une dépense, une phrase rappelle lesquels sont déjà comptés, pour ne pas les noter deux fois.
 - Phrases naturelles, à la deuxième personne de politesse ou sans sujet : « Rien de prévu ce jour-là », « Tout est prêt. ».
 
 ## 15. La lumière (tokens §7, objets.css « LUMIÈRE »)
