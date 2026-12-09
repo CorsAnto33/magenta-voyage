@@ -306,6 +306,7 @@
   --postit-glue: rgb(var(--ink-rgb) / .06);   /* bande collante en haut, un peu plus foncée */
   --postit-tilt: -1.6deg;
   --note-tape: rgb(var(--butter-rgb) / .8);   /* bout de scotch sur la note hors ligne */
+}
 /* le passeport à tampons (objets.js, objets.css) */
 :root {
   --passport-cover: #5b2a45;          /* cuir grainé prune-bordeaux */
@@ -323,6 +324,10 @@
   --stamp-ink-5: #5a3e7a;             /* violet */
   --stamp-wood: #b98a5e;              /* manche en bois du tampon */
   --stamp-wood-dark: #7d5534;
+}
+/* « Avant de partir » (prep.js renderChecklist, objets.css) */
+:root {
+  --pen-ink: #2e4c8c;                 /* stylo bille bleu qui coche */
 }
 /* les tickets de caisse agrafés du budget (prep.js renderBudget, objets.css) */
 :root {

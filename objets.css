@@ -329,6 +329,20 @@ dialog.nudge { animation: dlg-nudge .35s ease; }
 @keyframes stamp-press { 0%, 42% { opacity: 0; transform: rotate(var(--rot)) scale(1.06); filter: blur(1px); } 50% { opacity: .95; transform: rotate(var(--rot)) scale(.98); filter: none; } 100% { opacity: .86; transform: rotate(var(--rot)) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .pp-new.pressing .stamp { animation: none; opacity: .86; } .pp-new.pressing::before { display: none; } }
 
+/* ---------- « Avant de partir » : on coche au stylo bille (prep.js renderChecklist) ----------
+   La case est imprimée sur le papier ; la coche est un vrai trait de stylo bleu qui se trace sous le doigt et déborde un peu. */
+.check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.check label { align-items: center; }
+.pen-box { position: relative; flex: none; width: 20px; height: 20px; border: 1.5px solid rgb(var(--ink-rgb) / .5); border-radius: 2px 3px 2px 3px; }
+.check input:focus-visible + .pen-box { outline: 2px solid var(--magenta); outline-offset: 3px; }
+.pen-tick { position: absolute; left: -2px; top: -9px; width: 28px; height: 24px; overflow: visible; visibility: hidden; }
+.pen-tick path { fill: none; stroke: var(--pen-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; opacity: .92; }
+.check.done .pen-tick { visibility: visible; }
+.pen-tick.fresh path { animation: pen-tick .32s cubic-bezier(.4, 0, .6, 1) both; }
+@keyframes pen-tick { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.check.done span:last-child { color: var(--ink-soft); text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .pen-tick.fresh path { animation: none; } }
+
 /* ---------- les tickets de caisse agrafés du budget (prep.js renderBudget) ----------
    Un ticket par jour, imprimé en thermique ; s'il y a plusieurs dépenses, les tickets sont agrafés en liasse. */
 .receipts { position: relative; margin: var(--space-6) auto var(--space-10); max-width: 380px; transform: rotate(-.5deg); }

@@ -573,6 +573,11 @@ const CHECK_TEMPLATES = {
   ] },
 };
 let checkEditing = false;
+let justTicked = null;   // la case qu'on vient de cocher : le trait de stylo se trace
+/** Une coche au stylo bille bleu, qui déborde un peu de la case. */
+function penTick(fresh) {
+  return `<svg class="pen-tick ${fresh ? 'fresh' : ''}" viewBox="0 0 28 24"><path pathLength="1" d="M3.5 12.5 C6 14 8 16.5 10 20.5 C13 12 18.5 5.5 25.5 1.5"/></svg>`;
+}
 function renderChecklist(el) {
   const t = trip(); const list = t.checklist || [];
   const ccs = [...new Set(t.places.map((p) => p.cc).filter((c) => CHECK_TEMPLATES[c]))];
@@ -593,7 +598,7 @@ function renderChecklist(el) {
       groups.map((g) => {
         const items = list.filter((x) => (x.group || 'À moi') === g); if (!items.length) return '';
         return `<h3>${esc(g)}</h3>` + items.map((x) => `<div class="check ${x.done ? 'done' : ''}">
-          <label class="grow"><input type="checkbox" data-ck="${x.id}" ${x.done ? 'checked' : ''}><span>${esc(x.text)}</span></label>
+          <label class="grow"><input type="checkbox" data-ck="${x.id}" ${x.done ? 'checked' : ''}><span class="pen-box" aria-hidden="true">${penTick(x.id === justTicked)}</span><span>${esc(x.text)}</span></label>
           ${checkEditing ? `<button class="icon-btn" data-ckedit="${x.id}" aria-label="Modifier">${icon('pencil')}</button>` : ''}</div>`).join('');
       }).join('') +
       `<button class="add-link" id="addCheck">+ ajouter une chose à faire</button>
@@ -601,7 +606,8 @@ function renderChecklist(el) {
       <div class="row wrap tpl-row">${tplButtons(false)}</div>`;
   }
   $$('[data-ck]', el).forEach((c) => c.addEventListener('change', () => {
-    const x = list.find((i) => i.id === c.dataset.ck); x.done = c.checked; x.updatedAt = Date.now(); save(); renderPrep();
+    const x = list.find((i) => i.id === c.dataset.ck); x.done = c.checked; x.updatedAt = Date.now();
+    justTicked = x.done ? x.id : null; save(); renderPrep(); justTicked = null;
   }));
   $$('[data-ckedit]', el).forEach((b) => b.addEventListener('click', () => editCheck(list.find((i) => i.id === b.dataset.ckedit))));
   $('#checkEdit', el)?.addEventListener('click', () => { checkEditing = !checkEditing; renderPrep(); });
