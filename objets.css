@@ -418,3 +418,7 @@ dialog.nudge { animation: dlg-nudge .35s ease; }
 @media (max-width: 899px) { body.bureau .compass { bottom: calc(130px + var(--fab-size) + 18px + var(--safe-bottom)); } }
 @media (orientation: landscape) and (max-height: 560px) and (min-width: 830px) { .compass { --fab-base: 0px; } }
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 829px) { .compass { bottom: calc(var(--fab-base, var(--sheet-half)) + 18px + var(--fab-size) + 14px); } }
+
+/* « Avant de partir » : chaque ligne de la liste écrite à la main, comme les titres (coche toujours au stylo bleu) */
+.check label > span:last-child { font-family: var(--font-hand); font-weight: var(--weight-semi, 600); font-size: var(--hand-sm); line-height: 1.15; color: var(--ink); }
+.check.done label > span:last-child { color: var(--ink-soft); }
