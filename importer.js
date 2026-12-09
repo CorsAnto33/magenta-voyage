@@ -67,6 +67,9 @@ function cleanText(s) {
 const MEAL = /^(petit[- ]d[ée]j(?:euner)?|d[ée]jeuner|d[îi]ner|souper|brunch|go[ûu]ter|pause(?:[- ]caf[ée])?|ap[ée]ro|ap[ée]ritif|repas|lunch|dinner|breakfast|tea ?time|afternoon tea|sieste|repos|temps libre|check[- ]?in|check[- ]?out|retour (?:à|a) l'h[ôo]tel|h[ôo]tel|nuit)\b/i;
 const MEAL_AT = /^(?:petit[- ]d[ée]j(?:euner)?|d[ée]jeuner|d[îi]ner|souper|brunch|go[ûu]ter|pause|ap[ée]ro|lunch|dinner|breakfast|afternoon tea|tea ?time|caf[ée]|verre)\s+(?:au|à la|à l'|à|a|chez|at|dans|sur)\s+(.+)$/i;
 const TRAVEL = /^(trajet|train|m[ée]tro|metro|tube|bus|tram|taxi|uber|vol|avion|ferry|bateau|navette|eurostar|transfert|marche|correspondance|underground|overground|dlr|cab|car)\b/i;
+// l'avion : une ligne « vol / avion » entre deux lieux, ou deux aéroports qui se suivent
+const FLY = /\b(vol|avion|flight|plane|fly|envol|d[ée]collage|atterrissage)\b/i;
+const AIRPORT = /\b(a[ée]roport|airport|a[ée]rogare|terminal|gatwick|heathrow|stansted|luton|roissy|cdg|orly|beauvais|narita|haneda|kansai|itami|chubu|pudong|hongqiao|daxing|capital airport|baiyun|chek lap kok|incheon|changi|schiphol)\b/i;
 const PREFIX = /^(?:arriv[ée]e|d[ée]part|visite|balade|promenade|tour|shopping|voir|d[ée]couverte|passage|halte|arr[êe]t|stop|rendez-vous|rdv)\s*(?:(?:de|du|des|à|au|aux|a|dans|sur|en|par|vers|devant|le long de|chez)\s+)?(?:(?:la|le|les|l')\s*)?/i;
 
 /** Ce qu'il faut chercher sur la carte pour une ligne (plusieurs essais, du plus précis au plus court). */
@@ -324,7 +327,8 @@ async function searchAll() {
 const travelMin = (a, b) => {
   if (!a.geo || !b.geo) return 0;
   const d = haversine(a.geo, b.geo);
-  return Math.round(estimate(a.geo, b.geo, d < AUTO_WALK_M ? 'foot' : 'train').dur / 60);
+  const plane = d >= AUTO_PLANE_M || (AIRPORT.test(a.text) && AIRPORT.test(b.text));
+  return Math.round(estimate(a.geo, b.geo, plane ? 'plane' : d < AUTO_WALK_M ? 'foot' : 'train').dur / 60);
 };
 function commit() {
   const t = trip(); const pins = []; let firstDay = null, nP = 0, nN = 0;
@@ -343,7 +347,9 @@ function commit() {
     }
     firstDay ??= t.days.indexOf(d);
     let order = placesOfDay(d.id).length;
+    let prev = null, fly = false;
     for (const e of on) {
+      if (e.kind === 'travel' && FLY.test(e.text)) fly = true;
       const at = e.start != null ? hhmm(e.start) : '';
       if (e.kind === 'place' && e.geo) {
         let p = e.reuse && t.places.includes(e.reuse) ? e.reuse : null;
@@ -360,6 +366,8 @@ function commit() {
         if (e.dur != null) p.duration = e.dur;
         if (at) p.at = at;
         if (e.note && !(p.note || '').includes(e.note)) p.note = [p.note, e.note].filter(Boolean).join('\n');
+        if (prev && prev !== p && (fly || (AIRPORT.test(prev.name) && AIRPORT.test(p.name)))) (t.legModes ||= {})[prev.id + '>' + p.id] = 'plane';
+        prev = p; fly = false;
         pins.push([p.lat, p.lon]); nP++;
       } else {
         const x = { id: uid(), at, text: e.text, kind: e.kind === 'place' ? 'note' : e.kind };

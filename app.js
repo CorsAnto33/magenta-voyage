@@ -221,19 +221,49 @@ function withOverrides(points, legs, mode) {
     return m != null ? { ...l, dur: m * 60, approx: false, manual: true } : l;
   });
 }
-/** Trajets d'une liste de lieux, en tenant compte des durées saisies à la main. */
-async function legsFor(points, mode, withGeom = false) {
+/* ---- le moyen de transport de chaque trajet ----
+   Par défaut, celui choisi en haut (« Se déplacer »). Un trajet peut en avoir un autre :
+   trip.legModes[« idA>idB »] = 'plane', 'train'… (synchronisé avec le voyage). En « Pied + train »,
+   au-delà de 1 000 km on prend l'avion. */
+const AUTO_PLANE_M = 1000000;
+const legKey = (a, b) => a.id + '>' + b.id;
+function legModeOf(a, b, mode = state.mode) {
+  const m = a?.id && b?.id && trip()?.legModes?.[legKey(a, b)];
+  return m && MODES[m] ? m : mode;
+}
+const legIsPlane = (a, b, mode) => { const m = legModeOf(a, b, mode); return m === 'plane' || (MODES[m]?.auto && haversine(a, b) >= AUTO_PLANE_M); };
+async function legsForMode(points, mode, withGeom) {
   let r;
   if (MODES[mode].transit || MODES[mode].auto) {
     const legs = [];
     for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1], b = points[i];
-      if (MODES[mode].auto && haversine(a, b) < AUTO_WALK_M) legs.push({ ...(await routeOne(a, b, 'foot')), how: 'à pied' });
+      const a = points[i - 1], b = points[i]; const d = haversine(a, b);
+      if (MODES[mode].auto && d < AUTO_WALK_M) legs.push({ ...(await routeOne(a, b, 'foot')), how: 'à pied' });
+      else if (MODES[mode].auto && d >= AUTO_PLANE_M) legs.push({ ...estimate(a, b, 'plane'), how: 'en avion' });
       else legs.push({ ...(await routeTransit(a, b)), how: 'en train' });
     }
     r = { legs, geom: null };
-  } else r = await routeMulti(points, mode, withGeom);
+  } else {
+    r = await routeMulti(points, mode, withGeom);
+    r = { ...r, legs: r.legs.map((l) => ({ ...l, how: MODES[mode].how })) };
+  }
   return { ...r, legs: withOverrides(points, r.legs, mode) };
+}
+/** Trajets d'une liste de lieux, en tenant compte des durées saisies à la main et du moyen choisi pour chaque trajet. */
+async function legsFor(points, mode, withGeom = false) {
+  if (points.length < 2) return { legs: [], geom: null };
+  const modes = points.slice(1).map((p, i) => legModeOf(points[i], p, mode));
+  if (modes.every((m) => m === mode)) return legsForMode(points, mode, withGeom);
+  // des trajets d'un autre moyen (ex. l'avion pour un seul trajet) : on calcule par tronçons du même moyen
+  const legs = [], geom = []; let geomOk = withGeom;
+  for (let i = 0; i < modes.length;) {
+    let j = i; while (j + 1 < modes.length && modes[j + 1] === modes[i]) j++;
+    const r = await legsForMode(points.slice(i, j + 2), modes[i], withGeom);
+    legs.push(...r.legs);
+    if (r.geom) geom.push(...(geom.length ? r.geom.slice(1) : r.geom)); else geomOk = false;
+    i = j + 1;
+  }
+  return { legs, geom: geomOk ? geom : null };
 }
 async function routeOne(a, b, mode) { return (await routeMulti([a, b], mode, false)).legs[0]; }
 
@@ -443,14 +473,15 @@ const yarnLayer = L.layerGroup().addTo(map);
 const freeYarn = L.layerGroup();                   // ficelle d'un itinéraire libre (onglet Trajets)
 let yarnSeen = new Set();   // tronçons déjà tendus : seuls les nouveaux se déroulent
 let yarnSegs = [];          // [{ layer, a, b, until }] pour les redessiner à chaque zoom
-function yarnShape(a, b) {
+function yarnShape(a, b, fly) {
   const k = pinScaleFor(map.getZoom());
   const w = (parseFloat(tok('yarn-weight')) || 2.6) * Math.max(0.65, k);
   const A = map.latLngToLayerPoint([a.lat, a.lon]), B = map.latLngToLayerPoint([b.lat, b.lon]);
   const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy);
   if (len < 2) return null;
   // affaissement : plus marqué pour un fil couché que pour un fil presque vertical
-  const sag = Math.min(len * 0.045, 18 * k) * (0.3 + 0.7 * Math.abs(dx) / len);
+  // un vol : la ficelle est bien tendue (l'avion en papier y est accroché)
+  const sag = Math.min(len * 0.045, 18 * k) * (0.3 + 0.7 * Math.abs(dx) / len) * (fly ? 0.25 : 1);
   const C = L.point((A.x + B.x) / 2, (A.y + B.y) / 2 + sag * 2);
   const at = (t) => { const u = 1 - t; return L.point(u * u * A.x + 2 * u * t * C.x + t * t * B.x, u * u * A.y + 2 * u * t * C.y + t * t * B.y); };
   // points tous les ~1,5 px, avec la distance parcourue
@@ -474,10 +505,13 @@ function yarnShape(a, b) {
     const nx = -(q.y - p.y) / sl, ny = (q.x - p.x) / sl; const sgn = ny > 0 ? -1 : 1;
     hi.push(ll(L.point(p.x + sgn * nx * w * 0.22, p.y + sgn * ny * w * 0.22)));
   }
-  return { w, curve, strands, hi };
+  const mid = at(0.5), d1 = at(0.52);
+  return { w, curve, strands, hi, mid: ll(mid), angle: Math.atan2(d1.y - mid.y, d1.x - mid.x) * 180 / Math.PI, len };
 }
-function drawYarn(layer, a, b, animate) {
-  const g = yarnShape(a, b); if (!g) return;
+/* l'avion en papier plié, accroché au milieu de la ficelle d'un vol */
+const PAPER_PLANE = `<svg viewBox="0 0 34 22" aria-hidden="true"><path class="pp-top" d="M2 2.5 32 11 13 11z"/><path class="pp-under" d="M2 19.5 32 11 13 11z"/><path class="pp-keel" d="M13 11 32 11 9.5 14.5z"/></svg>`;
+function drawYarn(layer, a, b, animate, fly) {
+  const g = yarnShape(a, b, fly); if (!g) return;
   const o = { interactive: false, lineCap: 'round', lineJoin: 'round', smoothFactor: 0 };
   const parts = [
     L.polyline(g.curve, { ...o, pane: 'yarnShadow', color: tok('ink'), weight: g.w + 1, opacity: 0.2, className: 'yarn-shadow' }),
@@ -491,11 +525,18 @@ function drawYarn(layer, a, b, animate) {
     l.addTo(layer);
     if (animate) { const el = l.getElement(); el.classList.add('yarn-new'); if (!el.classList.contains('yarn-strands')) el.setAttribute('pathLength', '1'); }
   }
+  if (fly && g.len > 60) {
+    // l'avion suit le sens du vol ; s'il irait la tête en bas, on le retourne comme on l'aurait posé
+    const flip = Math.abs(g.angle) > 90; const s = Math.max(1.1, Math.min(1.6, 1.6 * pinScaleFor(map.getZoom())));
+    L.marker(g.mid, { pane: 'yarn', interactive: false, keyboard: false,
+      icon: L.divIcon({ className: 'paper-plane' + (animate ? ' pp-new' : ''), iconSize: [34, 22], iconAnchor: [17, 11],
+        html: `<span style="transform: rotate(${g.angle.toFixed(1)}deg) scale(${s.toFixed(2)}, ${(flip ? -s : s).toFixed(2)})">${PAPER_PLANE}</span>` }) }).addTo(layer);
+  }
 }
 function paintYarn() {
   yarnLayer.clearLayers(); freeYarn.clearLayers();
   const now = Date.now();
-  for (const s of yarnSegs) drawYarn(s.layer, s.a, s.b, now < s.until);
+  for (const s of yarnSegs) drawYarn(s.layer, s.a, s.b, now < s.until, s.fly);
 }
 function renderYarn(replayDayId) {
   const seen = new Set(); const now = Date.now();
@@ -505,7 +546,7 @@ function renderYarn(replayDayId) {
     for (let i = 1; i < list.length; i++) {
       const key = list[i - 1].id + '>' + list[i].id; seen.add(key);
       const anim = d.id === replayDayId || !yarnSeen.has(key);
-      yarnSegs.push({ layer: yarnLayer, a: list[i - 1], b: list[i], until: anim ? now + 1200 : 0 });
+      yarnSegs.push({ layer: yarnLayer, a: list[i - 1], b: list[i], until: anim ? now + 1200 : 0, fly: legIsPlane(list[i - 1], list[i]) });
     }
   }
   yarnSeen = seen;
@@ -519,7 +560,7 @@ function drawRoute(points, geom, color, straight, dayId) {
   // un jour du planning : sa ficelle est déjà là, on la retend ; un itinéraire libre : une ficelle à part
   if (!dayId) {
     freeYarn.addTo(routeLayer);
-    for (let i = 1; i < points.length; i++) yarnSegs.push({ layer: freeYarn, a: points[i - 1], b: points[i], until: Date.now() + 1200 });
+    for (let i = 1; i < points.length; i++) yarnSegs.push({ layer: freeYarn, a: points[i - 1], b: points[i], until: Date.now() + 1200, fly: legIsPlane(points[i - 1], points[i]) });
   }
   map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), { padding: [40, 40], paddingBottomRight: [0, sheetPx()], maxZoom: 16, animate: false });
   if (dayId) renderYarn(dayId); else paintYarn();
@@ -1064,7 +1105,8 @@ function renderTab() {
   (({ places: renderPlaces, plan: renderPlan, times: renderTimes, more: renderMore })[currentTab] || window.mvTabs?.[currentTab])?.();
 }
 function modeChips(onChange) {
-  const html = `<div class="modes"><span class="modes-label">Se déplacer</span>${Object.entries(MODES).map(([k, m]) =>
+  // le moyen « par défaut » ; chaque trajet peut en avoir un autre (choisi sur le trajet lui-même). L'avion se choisit trajet par trajet.
+  const html = `<div class="modes"><span class="modes-label">Par défaut</span>${Object.entries(MODES).filter(([k]) => k !== 'plane' || state.mode === 'plane').map(([k, m]) =>
     `<button class="mode ${state.mode === k ? 'active' : ''}" data-mode="${k}" aria-pressed="${state.mode === k}">${m.label}</button>`).join('')}</div>`;
   setTimeout(() => $$('[data-mode]').forEach((b) => b.addEventListener('click', () => { state.mode = b.dataset.mode; save(); onChange(); })), 0);
   return html;
@@ -1261,10 +1303,10 @@ function renderPlan() {
       travel += l.dur; dist += l.dist || 0; approx ||= !!l.approx;
       const legEl = $(`[data-leg="${d.id}:${i}"]`, el);
       if (legEl) {
-        legEl.innerHTML = legTicket(l, list[i], list[i + 1]) || `<span>${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b> ${l.how || MODES[state.mode].how}, ${fmtDist(l.dist)}${legNote(l)}</span>`;
-        legEl.insertAdjacentHTML('beforeend', `<button class="leg-edit" aria-label="Corriger la durée">${icon('pencil')}</button>`);
+        legEl.innerHTML = legTicket(l, list[i], list[i + 1]) || `<span>${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b> ${howPick(list[i], list[i + 1], l, esc(l.how || MODES[state.mode].how))}, ${fmtDist(l.dist)}${legNote(l)}</span>`;
+        legEl.insertAdjacentHTML('beforeend', `<button class="leg-edit" aria-label="Changer ce trajet (moyen, durée, billet)">${icon('pencil')}</button>`);
         legEl.querySelector('.leg-edit').addEventListener('click', () => editLeg(list[i], list[i + 1], l));
-        bindTicket(legEl);
+        bindTicket(legEl); bindHowPick(legEl);
       }
     });
     const end = setArrivals(r.legs);
@@ -1276,19 +1318,43 @@ function renderPlan() {
    trip.punched[« idA>idB »] = date du compostage (synchronisé avec le voyage). */
 const punchKey = (a, b) => a.id + '>' + b.id;
 let justPunched = null;
+/* « à pied ▾ » / « TRAIN ▾ » : sur chaque trajet, on choisit son moyen de transport, d'un lieu à l'autre */
+const HOW_MODE = { 'à pied': 'foot', 'en train': 'train', 'en avion': 'plane', 'en voiture': 'car', 'à vélo': 'bike' };
+function howPick(a, b, l, text, cls = 'how-pick') {
+  const curMode = HOW_MODE[l.how] || legModeOf(a, b);
+  const opts = ['foot', 'train', 'plane', 'car', 'bike'].map((k) => `<option value="${k}" ${k === curMode ? 'selected' : ''}>${esc(MODES[k].label)}</option>`).join('');
+  return `<label class="${cls}">${text}${icon('down')}<select data-legmode="${esc(legKey(a, b))}" aria-label="Moyen de transport de ${esc(a.name)} à ${esc(b.name)}">${opts}</select></label>`;
+}
+function bindHowPick(root) {
+  $$('[data-legmode]', root).forEach((s) => {
+    s.addEventListener('click', (e) => e.stopPropagation());
+    s.addEventListener('change', () => {
+      const t = trip(); const k = s.dataset.legmode; const v = s.value;
+      t.legModes ||= {};
+      if (v === state.mode) delete t.legModes[k]; else t.legModes[k] = v;
+      save(); renderAll();
+      toast(v === 'plane' ? 'En avion : touchez le crayon pour recopier le vol et le siège' : 'Ce trajet se fera ' + MODES[v].how, 2600);
+    });
+  });
+}
 function legTicket(l, a, b) {
   const how = l.how || MODES[state.mode].how;
   const kind = how === 'en train' ? 'train' : how === 'en avion' ? 'avion' : null;
   if (!kind) return '';
   const k = punchKey(a, b); const at = trip().punched?.[k];
+  // l'avion : une carte d'embarquement, avec ce qu'on a recopié du billet (vol, décollage, porte, siège)
+  const f = kind === 'avion' ? trip().flights?.[k] || {} : {};
+  const fields = [['vol', f.no], ['décolle', f.dep], ['porte', f.gate], ['siège', f.seat]].filter(([, v]) => v);
+  const word = kind === 'avion' ? ['embarqué', 'embarquer'] : ['composté', 'composter'];
   const stub = at
-    ? `<span class="tk-hole"></span><span class="tk-done">composté<small>${esc(fmtDate(at))}</small></span>`
-    : '<span class="tk-todo">composter</span>';
+    ? `<span class="tk-hole"></span><span class="tk-done">${word[0]}<small>${esc(fmtDate(at))}</small></span>`
+    : `<span class="tk-todo">${word[1]}</span>`;
   return `<div class="ticket tk-${kind}${at ? ' punched' : ''}${justPunched === k ? ' fresh' : ''}"><div class="ticket-paper">
-    <div class="tk-main"><span class="tk-kind">${kind}</span>
+    <div class="tk-main">${howPick(a, b, l, kind, 'tk-kind how-pick')}
       <span class="tk-route">${esc(a.name)} <span aria-hidden="true">→</span> ${esc(b.name)}</span>
+      ${fields.length ? `<span class="tk-fields">${fields.map(([n, v]) => `<span><small>${n}</small>${esc(v)}</span>`).join('')}</span>` : ''}
       <span class="tk-info">${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b>, ${fmtDist(l.dist)}${legNote(l)}</span></div>
-    <button type="button" class="tk-stub" data-punch="${esc(k)}" aria-pressed="${!!at}" aria-label="${at ? 'Billet composté. Toucher pour annuler' : 'Composter le billet une fois le trajet fait'}">${stub}</button>
+    <button type="button" class="tk-stub" data-punch="${esc(k)}" aria-pressed="${!!at}" aria-label="${at ? 'Billet ' + word[0] + '. Toucher pour annuler' : kind === 'avion' ? 'Marquer le vol comme fait' : 'Composter le billet une fois le trajet fait'}">${stub}</button>
   </div></div>`;
 }
 function bindTicket(root) {
@@ -1309,19 +1375,48 @@ function legNote(l) {
 }
 function editLeg(a, b, l) {
   const t = trip(); t.legOverrides ||= {};
-  const key = overrideKey(state.mode, a, b);
-  const cur = t.legOverrides[key];
-  const gm = `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=${MODES[state.mode].transit || l.how === 'en train' ? 'transit' : state.mode === 'foot' ? 'walking' : state.mode === 'bike' ? 'bicycling' : 'driving'}`;
-  openModal(`<h2>Durée réelle du trajet</h2>
+  const lk = legKey(a, b); const chosen = t.legModes?.[lk] || '';
+  const effMode = legModeOf(a, b);
+  const cur = t.legOverrides[overrideKey(effMode, a, b)];
+  const f = t.flights?.[lk] || {};
+  const plane = legIsPlane(a, b);
+  const gmMode = effMode === 'foot' ? 'walking' : effMode === 'bike' ? 'bicycling' : effMode === 'car' ? 'driving' : 'transit';
+  const gm = `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=${gmMode}`;
+  const opts = `<option value="">${esc(MODES[state.mode].label)}, comme les autres trajets</option>` +
+    Object.entries(MODES).filter(([k, m]) => k !== state.mode && !m.auto).map(([k, m]) => `<option value="${k}" ${chosen === k ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
+  const form = openModal(`<h2>Ce trajet</h2>
     <p class="muted" style="margin:0">${esc(a.name)} → ${esc(b.name)}<br>Calculé : ${l.approx && !l.manual ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how}</p>
-    <label>Durée en minutes (ex. horaire du train réservé)<input type="number" name="min" min="0" step="1" value="${cur ?? ''}" placeholder="${Math.round(l.dur / 60)}"></label>
-    <p class="muted" style="margin:0">Pour vérifier : <a href="${gm}" target="_blank" rel="noopener">Google Maps</a> (hors Chine) ou l'appli de la compagnie (JR, 12306, Trip.com…).</p>
+    <label>Comment<select name="how">${opts}</select></label>
+    <fieldset class="flight" ${plane ? '' : 'hidden'}><legend>Recopié du billet d'avion</legend>
+      <label>Vol<input type="text" name="no" value="${esc(f.no || '')}" placeholder="BA 2763" autocomplete="off" autocapitalize="characters"></label>
+      <label>Décolle à<input type="time" name="dep" value="${esc(f.dep || '')}"></label>
+      <label>Porte<input type="text" name="gate" value="${esc(f.gate || '')}" placeholder="plus tard" autocomplete="off"></label>
+      <label>Siège<input type="text" name="seat" value="${esc(f.seat || '')}" placeholder="14A" autocomplete="off" autocapitalize="characters"></label>
+    </fieldset>
+    <label>Durée en minutes, porte à porte (ex. horaire du billet)<input type="number" name="min" min="0" step="1" value="${cur ?? ''}" placeholder="${Math.round(l.dur / 60)}"></label>
+    <p class="muted" style="margin:0" data-check>${plane ? 'L\'estimation compte 2 h d\'aéroport en plus du vol. Pour l\'heure exacte : le billet ou l\'appli de la compagnie.' : `Pour vérifier : <a href="${gm}" target="_blank" rel="noopener">Google Maps</a> (hors Chine) ou l'appli de la compagnie (JR, 12306, Trip.com…).`}</p>
     <div class="modal-actions">${cur != null ? '<button class="btn danger" value="reset" formnovalidate>Revenir au calcul</button>' : ''}<span class="grow"></span>
       <button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`,
   (v, fd) => {
+    if (fd.how) (t.legModes ||= {})[lk] = fd.how; else if (t.legModes) delete t.legModes[lk];
+    const key = overrideKey(legModeOf(a, b), a, b);
     if (v === 'reset') delete t.legOverrides[key];
     else if (fd.min !== '') t.legOverrides[key] = Math.max(0, parseInt(fd.min, 10) || 0);
-    save(); renderTab();
+    else if (fd.how !== chosen) delete t.legOverrides[key];
+    if (legIsPlane(a, b)) {
+      const nf = { no: (fd.no || '').trim().toUpperCase(), dep: fd.dep || '', gate: (fd.gate || '').trim(), seat: (fd.seat || '').trim().toUpperCase() };
+      t.flights ||= {};
+      if (Object.values(nf).some(Boolean)) t.flights[lk] = nf; else delete t.flights[lk];
+    }
+    save(); renderAll();
+  });
+  // l'avion choisi : les cases du billet apparaissent
+  const sel = $('select[name="how"]', form);
+  sel.addEventListener('change', () => {
+    const m = sel.value || state.mode;
+    const fly = m === 'plane' || (MODES[m].auto && haversine(a, b) >= AUTO_PLANE_M);
+    $('.flight', form).hidden = !fly;
+    $('[data-check]', form).hidden = fly;
   });
 }
 
@@ -1353,7 +1448,7 @@ function renderTimes() {
     <h3>Depuis un lieu vers tous les autres</h3>
     <div class="row">${placeSelect('from', selectedFrom)}</div>
     <div id="fromList" class="from-list"></div>
-    <p class="muted note">« Pied + train » marche sous 1,5 km et prend le train au-delà. Les horaires de train viennent de Transitous quand ils existent. Sinon, comme en Chine, la durée est estimée d'après la distance. L'avion compte 2 h d'aéroport en plus du vol. Le crayon permet de mettre la durée exacte de votre billet.</p>`;
+    <p class="muted note">« Pied + train » marche sous 1,5 km, prend le train au-delà, et l'avion à plus de 1 000 km. Les horaires de train viennent de Transitous quand ils existent. Sinon, comme en Chine, la durée est estimée d'après la distance. L'avion compte 2 h d'aéroport en plus du vol. Le crayon d'un trajet permet d'en changer le moyen (l'avion pour un seul trajet, par exemple) et de mettre la durée exacte du billet.</p>`;
   const sf = $('select[name="from"]', el);
   // on oublie les étapes qui n'existent plus (lieu supprimé, autre voyage)
   steps = steps.map((id) => (id && placeById(id) ? id : null));
@@ -1372,8 +1467,8 @@ function renderTimes() {
       total += l.dur; dist += l.dist || 0; approx ||= !!l.approx;
       const legEl = $(`[data-sleg="${filled[k].i}"]`, el);
       if (legEl) {
-        legEl.innerHTML = `<span>${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b> ${l.how || MODES[state.mode].how} jusqu'à ${esc(list[k + 1].name)}, ${fmtDist(l.dist)}${legNote(l)}</span><button class="leg-edit" aria-label="Corriger la durée">${icon('pencil')}</button>`;
-        legEl.querySelector('button').addEventListener('click', () => editLeg(list[k], list[k + 1], l));
+        legEl.innerHTML = `<span>${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b> ${howPick(list[k], list[k + 1], l, esc(l.how || MODES[state.mode].how))} jusqu'à ${esc(list[k + 1].name)}, ${fmtDist(l.dist)}${legNote(l)}</span><button class="leg-edit" aria-label="Changer ce trajet (moyen, durée, billet)">${icon('pencil')}</button>`;
+        legEl.querySelector('button').addEventListener('click', () => editLeg(list[k], list[k + 1], l)); bindHowPick(legEl);
       }
     });
     const stay = list.slice(1, -1).reduce((a, x) => a + (x.duration || 0) * 60, 0);
