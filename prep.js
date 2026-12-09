@@ -574,9 +574,7 @@ const CHECK_TEMPLATES = {
 };
 let checkEditing = false;
 let justTicked = null;   // la case qu'on vient de cocher : le trait de stylo se trace
-/* la ficelle de chanvre passée dans l'œillet de l'étiquette (deux brins qui montent) */
-const TAG_STRING = `<svg class="tag-string" viewBox="0 0 40 64" aria-hidden="true"><path d="M17 60 C14 44 13 22 17 0"/><path d="M23 60 C26 45 26 22 22 0"/><path class="tag-string-loop" d="M15 57 C14 66 26 66 25 57"/></svg>`;
-/** Une coche au stylo bille, jamais tout à fait la même (variation selon l'élément). */
+/** Une coche au stylo bille bleu, qui déborde un peu de la case. */
 function penTick(fresh) {
   return `<svg class="pen-tick ${fresh ? 'fresh' : ''}" viewBox="0 0 28 24"><path pathLength="1" d="M3.5 12.5 C6 14 8 16.5 10 20.5 C13 12 18.5 5.5 25.5 1.5"/></svg>`;
 }
@@ -597,16 +595,12 @@ function renderChecklist(el) {
     el.innerHTML = `<div class="check-progress"><span class="hand">${done === list.length ? 'Tout est prêt.' : done + ' sur ' + list.length + ' prêts'}</span>
         <span class="check-bar"><i style="width:${(done / list.length) * 100}%"></i></span>
         <button class="text-link" id="checkEdit">${checkEditing ? 'Terminer' : 'Modifier la liste'}</button></div>` +
-      // une étiquette de bagage par rubrique, pendue à sa ficelle ; on coche au stylo
-      '<div class="tags">' + groups.map((g) => {
+      groups.map((g) => {
         const items = list.filter((x) => (x.group || 'À moi') === g); if (!items.length) return '';
-        const ok = items.every((x) => x.done);
-        return `<section class="tag ${ok ? 'tag-done' : ''}" aria-label="${esc(g)}">${TAG_STRING}<div class="tag-card">
-          <div class="tag-head"><span class="tag-kind">Bagage</span><h3>${esc(g)}</h3><span class="tag-count">${items.filter((x) => x.done).length}/${items.length}</span></div>` +
-          items.map((x) => `<div class="check ${x.done ? 'done' : ''}">
-          <label class="grow"><input type="checkbox" data-ck="${x.id}" ${x.done ? 'checked' : ''}><span class="tag-box" aria-hidden="true">${penTick(x.id === justTicked)}</span><span>${esc(x.text)}</span></label>
-          ${checkEditing ? `<button class="icon-btn" data-ckedit="${x.id}" aria-label="Modifier">${icon('pencil')}</button>` : ''}</div>`).join('') + '</div></section>';
-      }).join('') + '</div>' +
+        return `<h3>${esc(g)}</h3>` + items.map((x) => `<div class="check ${x.done ? 'done' : ''}">
+          <label class="grow"><input type="checkbox" data-ck="${x.id}" ${x.done ? 'checked' : ''}><span class="pen-box" aria-hidden="true">${penTick(x.id === justTicked)}</span><span>${esc(x.text)}</span></label>
+          ${checkEditing ? `<button class="icon-btn" data-ckedit="${x.id}" aria-label="Modifier">${icon('pencil')}</button>` : ''}</div>`).join('');
+      }).join('') +
       `<button class="add-link" id="addCheck">+ ajouter une chose à faire</button>
       <p class="muted note">Ajouter une liste toute prête (les lignes déjà présentes ne sont pas doublées) :</p>
       <div class="row wrap tpl-row">${tplButtons(false)}</div>`;
