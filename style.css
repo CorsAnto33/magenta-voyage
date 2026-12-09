@@ -83,6 +83,14 @@ a { color: var(--magenta); }
 /* ---------- la feuille du carnet ---------- */
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sheet); height: var(--sheet-half); transition: height var(--dur-sheet) var(--ease-paper); max-width: var(--sheet-max); margin: 0 auto; filter: var(--shadow-sheet); }
 .sheet[data-state="min"] { height: var(--sheet-min); }
+/* téléphone : en carte entière le volet glisse entièrement sous l'écran (rien ne dépasse) */
+@media (max-width: 899px) {
+  .sheet { transition: height var(--dur-sheet) var(--ease-paper), transform var(--dur-sheet) var(--ease-paper); }
+  .sheet[data-state="min"] { transform: translateY(calc(100% + 24px)); }
+}
+.fab-sheet { bottom: calc(var(--safe-bottom) + 18px); }
+.fab-sheet[hidden] { display: none; }
+body.bureau .fab-sheet { display: none; }
 .sheet[data-state="full"] { height: var(--sheet-full); }
 .sheet-paper { height: 100%; display: flex; flex-direction: column; padding-bottom: var(--safe-bottom);
   background:
@@ -244,3 +252,6 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
 .install-hint { align-self: flex-start; border: 0; padding: var(--space-2) var(--space-6) var(--space-2); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); color: var(--ink);
   background: var(--wash-tape-mint); transform: rotate(.8deg); filter: var(--shadow-tape); }
 .install-hint .x { margin-left: var(--space-4); padding: 0 var(--space-2); color: var(--ink-soft); }
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 830px) {
+  .fab-sheet { right: calc(12px + var(--fab-size) + var(--space-4)); }
+}
