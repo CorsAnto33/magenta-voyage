@@ -7,6 +7,9 @@
   <link rel="icon" href="icons/favicon.png">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="prep.css">
+  <link rel="stylesheet" href="info.css">
+  <link rel="stylesheet" href="objets.css">
   <style>
     /* Page d'aperçu : tout vient de tokens.css et style.css, comme dans l'app. */
     html, body { height: auto; overflow: auto; }
@@ -37,13 +40,34 @@
     .rules ul { margin: var(--space-2) 0 0; padding-left: var(--space-9); line-height: var(--leading-loose); }
     .rules h3 { margin-top: 0; }
     @media (max-width: 600px) { .rules, .spec { grid-template-columns: 1fr; } }
+    /* objets */
+    .mapdemo { position: relative; height: 230px; margin-top: var(--space-6); border-radius: var(--radius-blob); overflow: hidden; box-shadow: var(--shadow-sm);
+      background: repeating-linear-gradient(0deg, rgb(var(--sky-rgb) / .35) 0 1px, transparent 1px 46px), repeating-linear-gradient(90deg, rgb(var(--sky-rgb) / .35) 0 1px, transparent 1px 46px), radial-gradient(40% 50% at 70% 60%, rgb(var(--mint-rgb) / .5), transparent 70%), var(--paper-2); }
+    .yarn-demo { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .mapdemo .wc-pin { position: absolute; }
+    .mapdemo .cap { position: absolute; bottom: var(--space-4); font-size: var(--text-2xs); color: var(--c-text-soft); }
+    .objects { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: var(--space-10) var(--space-11); margin-top: var(--space-8); }
+    .objects figure { margin: 0; }
+    .objects figcaption { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); margin-bottom: var(--space-4); }
+    .objects .leg { padding-left: 0; }
+    .demo-compass { position: static; justify-content: flex-end; margin: var(--space-8) 0; }
+    .env-static { margin: var(--space-6) auto; animation: none; }
+    .env-static * { animation: none !important; }
+    .env-static .env-flap { transform: none; z-index: 3; }
+    .crumple-me { display: grid; place-items: center; height: 90px; }
+    .crumple-me .hand { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-lg); }
+    .desk .sw i { height: 90px; border-radius: 2px 3px 6px 2px; }
+    .appicon { display: flex; align-items: flex-end; gap: var(--space-8); margin-top: var(--space-6); }
+    .appicon img { border-radius: 22%; box-shadow: var(--shadow-sm); }
+    .appicon img:last-child { border-radius: 4px; }
+    @media (max-width: 600px) { .objects { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
 <div id="sprite" hidden></div>
 <main>
   <h1>Charte graphique</h1>
-  <p class="lead">Un carnet de voyage peint à l'aquarelle. Toutes les valeurs de cette page sont lues dans <code>tokens.css</code> : si on y change une couleur, elle change ici et dans toute l'app. Les règles détaillées sont dans <code>DESIGN.md</code>.</p>
+  <p class="lead">Une table de voyage peinte à l'aquarelle, avec des objets réels qu'on manipule comme en vrai : punaises, ficelle rouge, billets, agenda, post-it, album. Toutes les valeurs de cette page sont lues dans <code>tokens.css</code> : si on y change une couleur, elle change ici et dans toute l'app. Les règles détaillées sont dans <code>DESIGN.md</code>.</p>
 
   <h2>L'esprit</h2>
   <div class="rules">
@@ -54,6 +78,8 @@
       <li>des pictos au trait fin, couleur encre</li>
       <li>des lavis pastel et des ombres prune</li>
       <li>des phrases simples et naturelles</li>
+      <li>des objets réels, avec volume et ombre, qu'on touche</li>
+      <li>« ranger » une photo</li>
     </ul></div>
     <div><h3>On ne fait pas</h3><ul>
       <li>de pilules ni de pastilles derrière les onglets</li>
@@ -62,6 +88,8 @@
       <li>d'ombres noires</li>
       <li>de texte en pastel (illisible)</li>
       <li>de MAJUSCULES ni de points d'exclamation</li>
+      <li>de look « dessiné à la main » ou gribouillé</li>
+      <li>« supprimer » une photo</li>
     </ul></div>
   </div>
 
@@ -70,6 +98,9 @@
 
   <h2>Lavis pastel</h2>
   <div class="grid" data-swatches="rose lavender sky mint peach butter butter-light butter-deep"></div>
+
+  <h2>Matières des objets</h2>
+  <div class="grid" data-swatches="yarn yarn-dark pen-ink receipt-paper receipt-ink album-cloth album-page passport-cover passport-gilt env-paper env-seal brass compass-dial stamp-ink-1 stamp-ink-2 stamp-ink-3 stamp-ink-4 stamp-ink-5"></div>
 
   <h2>Teintes des jours</h2>
   <p class="muted">Jour 1, jour 2… puis on reboucle. Gris rosé : lieu pas encore placé.</p>
@@ -92,6 +123,7 @@
     <code>--text-sm 13</code><span class="muted">Les voyages des deux appareils seront réunis.</span>
     <code>--text-xs 12</code><span style="font-size:var(--text-xs);color:var(--c-text-soft)">Pékin · 7 lieux · 4 jours</span>
     <code>--text-2xs 11</code><span style="font-size:var(--text-2xs);color:var(--c-text-faint)">Photo : Wikimedia Commons</span>
+    <code>--font-receipt</code><span style="font-family:var(--font-receipt);font-size:var(--text-sm);color:var(--receipt-ink)">AFTERNOON TEA  32,00 £</span>
   </div>
 
   <h2>Formes</h2>
@@ -131,6 +163,64 @@
     <div class="empty-state"><span class="hand">Où part-on ?</span>Cherchez un lieu ou une adresse dans la barre en haut.</div>
     <div class="toast" style="position:static;transform:rotate(-1deg);display:inline-block">Lieu ajouté au jour 2</div>
   </div>
+
+  <h2>Punaises et ficelle rouge</h2>
+  <p class="muted">Les lieux sont des punaises plantées dans la carte, reliées par une ficelle rouge torsadée nouée sur l'aiguille. Pas encore placé dans un jour : magenta pastel. Visité : tête pâlie, numéro barré. De loin, elles rapetissent.</p>
+  <div class="mapdemo" id="mapdemo">
+    <svg class="yarn-demo" viewBox="0 0 640 230" preserveAspectRatio="none" aria-hidden="true">
+      <g transform="translate(9 -4)" filter="url(#pin-soft)" opacity=".28"><path d="M86 112 C150 136 200 140 258 98 C320 58 360 70 420 128" fill="none" stroke="var(--ink)" stroke-width="3.2" stroke-linecap="round"/></g>
+      <path d="M86 112 C150 136 200 140 258 98 C320 58 360 70 420 128" fill="none" stroke="var(--yarn-dark)" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M86 112 C150 136 200 140 258 98 C320 58 360 70 420 128" fill="none" stroke="var(--yarn)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 2.2"/>
+    </svg>
+  </div>
+
+  <h2>Les objets de la table</h2>
+  <p class="muted">Des objets réels qu'on manipule comme en vrai : on composte, on coche, on tourne les pages. Valeurs dans <code>tokens.css</code> §14, styles dans <code>objets.css</code>.</p>
+  <div class="objects">
+    <figure><figcaption>Billets à composter (planning)</figcaption>
+      <div class="leg"><div class="ticket tk-train"><div class="ticket-paper"><div class="tk-main"><span class="tk-kind">train</span><span class="tk-route">Kyoto <span aria-hidden="true">→</span> Nara</span><span class="tk-info"><b>45 min</b>, 42 km</span></div><button type="button" class="tk-stub"><span class="tk-todo">composter</span></button></div></div></div>
+      <div class="leg"><div class="ticket tk-train punched"><div class="ticket-paper"><div class="tk-main"><span class="tk-kind">train</span><span class="tk-route">King's Cross <span aria-hidden="true">→</span> Greenwich</span><span class="tk-info"><b>32 min</b>, 11 km</span></div><button type="button" class="tk-stub"><span class="tk-hole"></span><span class="tk-done">composté<small>15 déc.</small></span></button></div></div></div>
+      <div class="leg"><div class="ticket tk-avion"><div class="ticket-paper"><div class="tk-main"><span class="tk-kind">avion</span><span class="tk-route">Paris <span aria-hidden="true">→</span> Tokyo</span><span class="tk-info"><b>14 h 05</b>, 9 712 km</span></div><button type="button" class="tk-stub"><span class="tk-todo">composter</span></button></div></div></div>
+    </figure>
+    <figure><figcaption>Post-it d'un jour de pluie (agenda)</figcaption>
+      <div class="wx-postit"><p>Pluie prévue l'après-midi : Kew Gardens sera plus agréable jeudi.</p><button type="button" class="text-link">Y mettre la visite</button></div>
+    </figure>
+    <figure><figcaption>« Avant de partir » : écrit à la main, coché au stylo bleu</figcaption>
+      <div class="checkdemo" id="checkdemo"></div>
+    </figure>
+    <figure><figcaption>Tickets de caisse agrafés (budget)</figcaption>
+      <div class="receipts stapled" style="--day:var(--day-2)"><span class="staple" aria-hidden="true"></span><span class="rc-under" aria-hidden="true"></span>
+        <div class="budget-day receipt-slip"><div class="bd-head rc-head"><span class="rc-title">Jour 2 · Londres</span><small>mar. 15 déc.</small></div>
+          <div class="rc-lines"><button class="exp-row rc-line"><span class="grow"><span class="exp-label">British Museum</span><small>Entrée · payé</small></span><span class="exp-amt">0,00 £</span></button>
+          <button class="exp-row rc-line"><span class="grow"><span class="exp-label">Afternoon tea</span><small>Repas · payé</small></span><span class="exp-amt">32,00 £<small>37,60 €</small></span></button></div>
+          <div class="rc-total"><span>Total</span><b>37,60 €</b></div><div class="rc-foot" aria-hidden="true"><span>2 articles</span><span class="rc-bars"></span></div></div></div>
+    </figure>
+    <figure><figcaption>L'album photo et le passeport (carnet)</figcaption>
+      <button class="album-card" type="button"><span class="album-mini"></span><span><b>L'album</b><br><span class="muted">12 photos, on tourne les pages</span></span></button>
+      <button class="passport-card" type="button"><span class="passport-mini"></span><span><b>Le passeport</b><br><span class="muted">un tampon par pays visité</span></span></button>
+    </figure>
+    <figure><figcaption>La boussole (carte)</figcaption>
+      <div class="compass demo-compass" id="compassdemo"></div>
+    </figure>
+    <figure><figcaption>L'enveloppe du partage</figcaption>
+      <div class="env env-static"><div class="env-back"></div><div class="env-card"><span class="env-stamp"></span><b>Londres</b><span>14 → 20 déc.</span></div><div class="env-front"></div><div class="env-flap"></div><div class="env-seal">M</div></div>
+      <button type="button" class="text-link" id="playEnv">Voir l'animation</button>
+    </figure>
+    <figure><figcaption>Supprimer : la feuille froissée part à la corbeille</figcaption>
+      <div class="demo crumple-me" id="crumpleMe"><span class="hand">Jour 3 · Camden</span></div>
+      <button type="button" class="text-link" id="playTrash">Voir l'animation</button>
+      <p class="muted">Une photo ne va jamais à la corbeille : on la <b>range</b>.</p>
+    </figure>
+  </div>
+
+  <h2>Le petit bureau</h2>
+  <p class="muted">Sur ordinateur (et sur téléphone avec « Vue bureau »), chaque partie est une feuille posée sur la carte, déplaçable par son ruban, redimensionnable par le coin corné. Le texte suit la taille de la feuille (zoom de 0,5 à 1,7).</p>
+  <div class="grid desk" data-desk="places:Lieux plan:Planning times:Trajets prep:Préparer carnet:Carnet more:Plus"></div>
+
+  <h2>L'icône de l'app</h2>
+  <p class="muted">La même punaise que sur la carte, plantée dans une carte pastel avec un bout de ficelle rouge. Source : <code>icons/source/icone-punaise.svg</code>.</p>
+  <div class="appicon"><img src="icons/icon-192.png" width="96" height="96" alt="Icône de Magenta Voyage"><img src="icons/icon-192.png" width="48" height="48" alt=""><img src="icons/favicon.png" width="24" height="24" alt=""></div>
+
 </main>
 <script>
   const css = getComputedStyle(document.documentElement);
@@ -143,6 +233,57 @@
   for (let i = 1; tok('day-' + i); i++) days.push(`<figure><div class="place"><div class="dot" style="background:var(--day-${i})">${i}</div></div>--day-${i}<br>${tok('day-' + i)}</figure>`);
   days.push(`<figure><div class="place"><div class="dot" style="background:var(--day-none)"></div></div>--day-none<br>${tok('day-none')}</figure>`);
   document.getElementById('days').innerHTML = days.join('');
+  // punaises : même dessin que pinIcon dans app.js
+  const PIN = { cx: 17, cy: 15, r: 12.5 };
+  const pin = (color, label, cls = '', scale = 1) => `<div class="wc-pin ${cls}" style="--pin-scale:${scale}"><svg viewBox="0 0 40 60" width="40" height="60" aria-hidden="true">
+    <g class="pin-shadow" filter="url(#pin-soft)"><path d="M24 56 L36 50" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="36" cy="49" rx="8.5" ry="4.6" transform="rotate(-18 36 49)" fill="${tok('ink')}" fill-opacity=".2"/></g>
+    <g class="pin-body"><path d="M18.1 26 L24 56 L19.7 26Z" fill="${tok('pin-needle')}" stroke="${tok('pin-needle')}" stroke-width=".9" stroke-linejoin="round"/>
+    <path d="M18.9 27 L23.4 53" stroke="${tok('shine')}" stroke-opacity=".55" stroke-width=".5"/>
+    <ellipse cx="18.6" cy="26.3" rx="4.6" ry="2" fill="${color}" stroke="${tok('ink')}" stroke-opacity=".25" stroke-width=".9"/>
+    <circle class="pin-head" cx="${PIN.cx}" cy="${PIN.cy}" r="${PIN.r}" fill="${color}" fill-opacity=".92" stroke="${color}" stroke-width="2" filter="url(#wc-edge)"/>
+    <circle cx="${PIN.cx}" cy="${PIN.cy}" r="${PIN.r}" fill="url(#pin-shade)"/>
+    <ellipse cx="11.6" cy="9.4" rx="4.2" ry="2.6" transform="rotate(-35 11.6 9.4)" fill="${tok('shine')}" fill-opacity=".75" filter="url(#pin-soft-sm)"/>
+    <circle cx="${PIN.cx}" cy="${PIN.cy}" r="${PIN.r + 0.6}" fill="none" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.1" filter="url(#wc-edge)"/></g>
+    </svg><span class="num">${label}</span></div>`;
+  // pointe de l'aiguille en (24, 56) : on place la pointe sur le point voulu
+  const at = (x, y, html, cap, capTop) => `<div style="position:absolute;left:${x - 24}px;top:${y - 56}px">${html}</div>` + (cap ? `<span class="cap" style="left:${x - 30}px${capTop ? ';bottom:auto;top:' + capTop + 'px' : ''}">${cap}</span>` : '');
+  const md = document.getElementById('mapdemo');
+  const W = md.clientWidth / 640;
+  md.insertAdjacentHTML('beforeend',
+    at(86 * W + 4.5, 112 + 24, pin(tok('day-2'), 1, 'done'), 'visité') +
+    at(258 * W + 4.5, 98 + 24, pin(tok('day-2'), 2), 'jour 2') +
+    at(420 * W + 4.5, 128 + 24, pin(tok('day-2'), 3), '') +
+    at(520 * W, 110, pin(tok('pin-unplaced'), ''), 'pas encore placé', 118) +
+    at(610 * W, 200, pin(tok('day-1'), '', 'pins-small', .45), 'de loin', 205));
+  // coche au stylo bleu (penTick dans prep.js)
+  const tick = (fresh) => `<svg class="pen-tick ${fresh ? 'fresh' : ''}" viewBox="0 0 28 24"><path pathLength="1" d="M3.5 12.5 C6 14 8 16.5 10 20.5 C13 12 18.5 5.5 25.5 1.5"/></svg>`;
+  const items = [['Passeport', true], ['Adaptateur prise anglaise', true], ['Billets Eurostar imprimés', false], ['Parapluie', false]];
+  const cd = document.getElementById('checkdemo');
+  const drawChecks = (fresh) => { cd.innerHTML = items.map(([t, d], i) => `<div class="check ${d ? 'done' : ''}"><label class="grow"><input type="checkbox" data-i="${i}" ${d ? 'checked' : ''}><span class="pen-box" aria-hidden="true">${tick(i === fresh)}</span><span>${t}</span></label></div>`).join(''); };
+  drawChecks(-1);
+  cd.addEventListener('change', (e) => { const i = +e.target.dataset.i; items[i][1] = e.target.checked; drawChecks(e.target.checked ? i : -1); });
+  // boussole (objets.js)
+  document.getElementById('compassdemo').innerHTML = `<span class="compass-body" aria-hidden="true"><span class="compass-bail"></span><span class="compass-dial">
+    <svg viewBox="-50 -50 100 100"><g class="compass-ticks">${Array.from({ length: 36 }, (_, i) => `<path d="M0 -40 V${i % 9 === 0 ? -33 : i % 3 === 0 ? -35.5 : -37.5}" transform="rotate(${i * 10})"/>`).join('')}</g>
+    <text y="-22" class="compass-n">N</text><text x="24" y="3.5">E</text><text y="29">S</text><text x="-24" y="3.5">O</text>
+    <path class="compass-rose" d="M0 -14 L3 -3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3 -3 Z"/></svg>
+    <span class="compass-needle" style="transform:rotate(38deg)"><i></i><i></i></span><span class="compass-pivot"></span><span class="compass-glass"></span></span></span>
+    <span class="compass-label"><b>Tate Modern</b><small>à 850 m d'ici</small></span>`;
+  // feuilles du petit bureau
+  document.querySelectorAll('[data-desk]').forEach((g) => { g.innerHTML = g.dataset.desk.split(' ').map((x) => { const [n, l] = x.split(':'); return `<div class="sw"><i style="background:var(--desk-paper-${n}), var(--grain), var(--paper)"></i><div><b>${l}</b>--desk-paper-${n}</div></div>`; }).join(''); });
+  // enveloppe et corbeille : mêmes animations que dans l'app (carnet.js playEnvelope, app.js crumple)
+  document.getElementById('playEnv').onclick = () => {
+    const o = document.createElement('div'); o.className = 'env-overlay';
+    o.innerHTML = '<div class="env"><div class="env-back"></div><div class="env-card"><span class="env-stamp"></span><b>Londres</b><span>14 → 20 déc.</span></div><div class="env-front"></div><div class="env-flap"></div><div class="env-seal">M</div></div>';
+    document.body.append(o); setTimeout(() => o.remove(), 2300);
+  };
+  document.getElementById('playTrash').onclick = () => {
+    const r = document.getElementById('crumpleMe').getBoundingClientRect();
+    const w = r.width, h = r.height, cx = r.left + w / 2, cy = r.top + h / 2, bx = innerWidth / 2, by = innerHeight - 70;
+    const o = document.createElement('div'); o.className = 'trash-scene';
+    o.innerHTML = `<div class="trash-basket" style="left:${bx}px; top:${by}px"><i></i></div><div class="trash-fly" style="left:${cx - w / 2}px; top:${cy - h / 2}px; width:${w}px; height:${h}px; --dx:${bx - cx}px; --dy:${by - cy - 10}px;"><div class="trash-paper" style="--sx:${(58 / w).toFixed(3)}; --sy:${(58 / h).toFixed(3)}"><span>Jour 3 · Camden</span></div></div>`;
+    document.body.append(o); setTimeout(() => o.remove(), 1700);
+  };
   // pictos : copiés depuis index.html (une seule source)
   fetch('index.html').then((r) => r.text()).then((html) => {
     const doc = new DOMParser().parseFromString(html, 'text/html');
