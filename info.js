@@ -509,9 +509,17 @@
     for (let z = z0; z <= Math.min(17, z0 + 3); z++) tilesInBox(b.getSouth(), b.getWest(), b.getNorth(), b.getEast(), z, set);
     return set;
   }
-  async function fetchTile(t) {
-    const url = OSM_URL.replace('{z}/{x}/{y}', t);
+  // vue satellite choisie : on garde aussi les photos du ciel et leurs noms de rues (environ trois fois plus lourd)
+  const satOn = () => localStorage.getItem('mv.layer') === 'Satellite';
+  const tileMb = (n) => Math.max(1, Math.round(n * (satOn() ? 0.07 : 0.025)));
+  const satNote = () => (satOn() ? ', vue satellite comprise' : '');
+  async function getTile(url) {
     try { await fetch(url, { mode: 'cors' }); } catch (e) { await fetch(url, { mode: 'no-cors' }); }
+  }
+  async function fetchTile(t) {
+    const [z, x, y] = t.split('/');
+    await getTile(OSM_URL.replace('{z}/{x}/{y}', t));
+    if (satOn()) await Promise.all(SAT_URLS.map((u) => getTile(u.replace('{z}', z).replace('{y}', y).replace('{x}', x))));
   }
   let offlineRun = null;
   async function runPool(items, worker, onStep, width = 2) {
@@ -572,7 +580,7 @@
   function fillOffline(box) {
     if (!box) return;
     const t = trip(); const tiles = tripTiles(t.places);
-    const mb = Math.max(1, Math.round(tiles.size * 0.025));
+    const mb = tileMb(tiles.size);
     const done = offDone[t.id]; const fresh = done && done.sig === placesSig(t);
     box.innerHTML = `<h3>Hors ligne</h3>
       <p class="muted">Avant de partir, avec le wifi : l'app garde la carte autour de chaque lieu du voyage, les photos, les horaires et les noms locaux. Le planning, lui, est toujours sur le téléphone. Utile dans le métro, l'avion, et en Chine où beaucoup de services sont bloqués.</p>
@@ -581,7 +589,7 @@
         <button class="btn light" id="offView">${offlineRun ? 'Arrêter' : 'Garder la zone affichée'}</button>
       </div>
       <p class="muted off-status">${offlineRun ? esc(lastSay || 'Téléchargement en cours…') : lastSay ? esc(lastSay)
-        : fresh ? `Gardé sur ce téléphone le ${esc(fmtDate(done.at))}.` : t.places.length ? `Environ ${tiles.size} morceaux de carte, ${mb} Mo.` : 'Ajoutez des lieux pour préparer le voyage.'}</p>`;
+        : fresh ? `Gardé sur ce téléphone le ${esc(fmtDate(done.at))}.` : t.places.length ? `Environ ${tiles.size} morceaux de carte, ${mb} Mo${satNote()}.` : 'Ajoutez des lieux pour préparer le voyage.'}</p>`;
     $('#offTrip', box).addEventListener('click', () => runOffline(() => prepareTrip(sayAll), sayAll));
     $('#offView', box).addEventListener('click', () => {
       if (offlineRun) { offlineRun.stop = true; return; }
@@ -607,9 +615,9 @@
     }
     const n = daysBetween(today, first);
     const when = n > 1 ? `${t.name} dans ${n} jours.` : n === 1 ? `${t.name}, c'est demain.` : `Bon voyage à ${t.name} !`;
-    const mb = Math.max(1, Math.round(tripTiles(t.places).size * 0.025));
+    const mb = tileMb(tripTiles(t.places).size);
     box.innerHTML = `<div class="off-note">
-      <p><b>${esc(when)}</b> ${done ? 'Des lieux ont changé depuis la dernière fois : gardez-les aussi' : 'Pour lire la carte dans le métro ou l\'avion, sans réseau, gardez-la sur ce téléphone avec les photos et les horaires'} (environ ${mb} Mo, plutôt en wifi).</p>
+      <p><b>${esc(when)}</b> ${done ? 'Des lieux ont changé depuis la dernière fois : gardez-les aussi' : 'Pour lire la carte dans le métro ou l\'avion, sans réseau, gardez-la sur ce téléphone avec les photos et les horaires'} (environ ${mb} Mo${satNote()}, plutôt en wifi).</p>
       <button type="button" class="btn small" data-offgo>${offlineRun ? 'Arrêter' : 'Garder sur le téléphone'}</button>
       <p class="muted off-status">${offlineRun ? esc(lastSay || 'Téléchargement en cours…') : ''}</p></div>`;
     $('[data-offgo]', box).addEventListener('click', () => runOffline(() => prepareTrip(sayAll), sayAll));
@@ -626,6 +634,6 @@
   addEventListener('offline', netLabel);
   netLabel();
 
-  window.MVInfo = { fillPlace, checkDay, fillWeather, fillTrains, fillOffline, fillOfflineNote,
+  window.MVInfo = { refreshOffline: () => refreshOfflineUI(), fillPlace, checkDay, fillWeather, fillTrains, fillOffline, fillOfflineNote,
     _test: { parseOH, hoursOn, weekText, visitWarning, localNames, pickElement, tripTiles, outdoor, isWet, isDry } };
 })();
