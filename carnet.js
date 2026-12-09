@@ -265,6 +265,8 @@ async function renderCarnet() {
     <p class="muted" style="margin:2px 0 0">Les kilomètres sont comptés à vol d'oiseau, d'un lieu visité au suivant.</p>
     <button class="album-card" id="albumBtn"><span class="album-mini"></span>
       <span><b>Mon album photo</b><br><span class="muted">Feuilleter les photos de ce voyage</span></span></button>
+    <button class="passport-card" id="passportBtn"><span class="passport-mini" aria-hidden="true"></span>
+      <span><b>Mon passeport</b><br><span class="muted">${s.countries ? s.countries + (s.countries > 1 ? ' tampons, un par pays visité' : ' tampon pour l\'instant') : 'Un tampon pour chaque pays visité'}</span></span></button>
     <button class="world-card" id="worldBtn">
       <span><b>Ma carte du monde</b><br><span class="muted">Colorier les pays où je suis allée</span></span></button>
 
@@ -284,6 +286,7 @@ async function renderCarnet() {
     ${window.mvDrive?.ready() ? '' : '<p class="muted note">Vos photos restent sur cet appareil, en taille réduite. Elles ne passent ni par la synchro ni par la sauvegarde. Les originaux restent dans la galerie du téléphone.</p>'}`;
   $('#worldBtn', el).addEventListener('click', openWorldMap);
   $('#albumBtn', el).addEventListener('click', () => window.mvAlbum?.open());
+  $('#passportBtn', el).addEventListener('click', () => window.mvPassport?.open());
   $$('[data-jp]', el).forEach((x) => x.addEventListener('click', (e) => {
     if (e.target.closest('[data-ph]')) return;
     const p = placeById(x.dataset.jp); if (p) showPlace(p);

@@ -224,21 +224,30 @@ function renderBudget(el) {
     html += '<h3>Jour par jour</h3>';
     const rows = t.days.map((d) => ({ d, m: dayMoney(d) }));
     const items = (dayId) => (t.expenses || []).filter((e) => expDay(e) === dayId);
+    // chaque jour : un ticket de caisse, les lignes imprimées une à une ; plusieurs dépenses = plusieurs tickets agrafés
+    const line = (attrs, label, sub, amt, amtSub = '') => `<button class="exp-row rc-line" ${attrs}>
+        <span class="grow"><span class="exp-label">${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+        <span class="exp-amt">${amt}${amtSub ? `<small>${amtSub}</small>` : ''}</span></button>`;
     const expRow = (e) => {
       const p = e.placeId && placeById(e.placeId);
       const who = group() ? [personName(payerOf(e)) + ' a payé', forOf(e).length < people().length ? 'pour ' + forOf(e).map(personName).join(', ') : ''].filter(Boolean).join(' ') : '';
-      return `<button class="exp-row" data-exp="${e.id}">
-        <span class="exp-cat c-${esc(e.cat || 'autre')}"></span>
-        <span class="grow"><span class="exp-label">${esc(e.label || CATS[e.cat] || 'Dépense')}</span>
-          <small>${esc([CAT_SHORT[e.cat] || '', p && p.name !== e.label ? p.name : '', who, e.paid ? 'payé' : 'prévu'].filter(Boolean).join(' · '))}${e.photo ? ' · photo' : ''}</small></span>
-        <span class="exp-amt">${money(e.amount, e.cur)}${e.cur !== 'EUR' ? `<small>${money(expEUR(e), 'EUR')}</small>` : ''}</span></button>`;
+      return line(`data-exp="${e.id}"`, e.label || CATS[e.cat] || 'Dépense',
+        [CAT_SHORT[e.cat] || '', p && p.name !== e.label ? p.name : '', who, e.paid ? 'payé' : 'prévu', e.photo ? 'photo' : ''].filter(Boolean).join(' · '),
+        money(e.amount, e.cur), e.cur !== 'EUR' ? money(expEUR(e), 'EUR') : '');
     };
+    const receipt = (title, date, lines, total, n, color) => `<div class="receipts ${n > 1 ? 'stapled' : ''}" style="--day:${color}">
+        ${n > 1 ? '<span class="staple" aria-hidden="true"></span>' : ''}${n > 2 ? '<span class="rc-under rc-under-2" aria-hidden="true"></span>' : ''}${n > 1 ? '<span class="rc-under" aria-hidden="true"></span>' : ''}
+        <div class="budget-day receipt-slip">
+          <div class="bd-head rc-head"><span class="rc-title">${esc(title)}</span>${date ? `<small>${esc(date)}</small>` : ''}</div>
+          <div class="rc-lines">${lines}</div>
+          <div class="rc-total"><span>Total</span><b>${money(total, 'EUR')}</b></div>
+          <div class="rc-foot" aria-hidden="true"><span>${n} article${n > 1 ? 's' : ''}</span><span class="rc-bars"></span></div>
+        </div></div>`;
     html += rows.map(({ d, m }) => {
       const list = items(d.id); const s = d.date && stayForNight(d.date);
       if (!list.length && !m.hotel) return '';
-      return `<div class="budget-day" style="--day:${dayColor(d.id)}"><div class="bd-head"><span class="grow">${esc(dayTitle(d))}${d.date ? ` <small>${esc(fmtDate(d.date))}</small>` : ''}</span><b>${money(m.total, 'EUR')}</b></div>
-        ${list.map(expRow).join('')}
-        ${m.hotel ? `<button class="exp-row" data-stay="${s.id}"><span class="exp-cat c-hotel"></span><span class="grow"><span class="exp-label">Nuit à ${esc(s.name)}</span><small>une nuit sur ${nightsOf(s)}</small></span><span class="exp-amt">${money(m.hotel, 'EUR')}</span></button>` : ''}</div>`;
+      const lines = list.map(expRow).join('') + (m.hotel ? line(`data-stay="${s.id}"`, 'Nuit à ' + s.name, 'une nuit sur ' + nightsOf(s), money(m.hotel, 'EUR')) : '');
+      return receipt(dayTitle(d), d.date ? fmtDate(d.date) : '', lines, m.total, list.length + (m.hotel ? 1 : 0), dayColor(d.id));
     }).join('');
     const loose = items(null).concat((t.expenses || []).filter((e) => { const d = expDay(e); return d && !dayById(d); }));
     // nuits d'hôtel qui ne tombent sur aucun jour du planning (veille du premier jour, jour sans date…)
@@ -248,9 +257,10 @@ function renderBudget(el) {
       return { s, rest, eur: n ? toEUR(s.amount, s.cur) * rest / n : toEUR(s.amount, s.cur) };
     }).filter((x) => x.rest > 0 || !nightsOf(x.s));
     if (loose.length || restStays.length) {
-      html += `<div class="budget-day"><div class="bd-head"><span class="grow">Hors planning</span><b>${money(loose.reduce((a, e) => a + expEUR(e), 0) + restStays.reduce((a, x) => a + x.eur, 0), 'EUR')}</b></div>
-        ${loose.map(expRow).join('')}
-        ${restStays.map(({ s, rest, eur }) => `<button class="exp-row" data-stay="${s.id}"><span class="exp-cat c-hotel"></span><span class="grow"><span class="exp-label">${rest ? (rest > 1 ? rest + ' nuits' : 'Nuit') + ' à ' : ''}${esc(s.name)}</span><small>${esc(fmtRange(s))}</small></span><span class="exp-amt">${money(eur, 'EUR')}</span></button>`).join('')}</div>`;
+      const lines = loose.map(expRow).join('') +
+        restStays.map(({ s, rest, eur }) => line(`data-stay="${s.id}"`, (rest ? (rest > 1 ? rest + ' nuits' : 'Nuit') + ' à ' : '') + s.name, fmtRange(s), money(eur, 'EUR'))).join('');
+      const receiptsLoose = receipt('Hors planning', '', lines, loose.reduce((a, e) => a + expEUR(e), 0) + restStays.reduce((a, x) => a + x.eur, 0), loose.length + restStays.length, 'var(--ink-faint)');
+      html += receiptsLoose;
     }
   }
   // convertisseur
@@ -563,6 +573,13 @@ const CHECK_TEMPLATES = {
   ] },
 };
 let checkEditing = false;
+let justTicked = null;   // la case qu'on vient de cocher : le trait de stylo se trace
+/* la ficelle de chanvre passée dans l'œillet de l'étiquette (deux brins qui montent) */
+const TAG_STRING = `<svg class="tag-string" viewBox="0 0 40 64" aria-hidden="true"><path d="M17 60 C14 44 13 22 17 0"/><path d="M23 60 C26 45 26 22 22 0"/><path class="tag-string-loop" d="M15 57 C14 66 26 66 25 57"/></svg>`;
+/** Une coche au stylo bille, jamais tout à fait la même (variation selon l'élément). */
+function penTick(fresh) {
+  return `<svg class="pen-tick ${fresh ? 'fresh' : ''}" viewBox="0 0 28 24"><path pathLength="1" d="M3.5 12.5 C6 14 8 16.5 10 20.5 C13 12 18.5 5.5 25.5 1.5"/></svg>`;
+}
 function renderChecklist(el) {
   const t = trip(); const list = t.checklist || [];
   const ccs = [...new Set(t.places.map((p) => p.cc).filter((c) => CHECK_TEMPLATES[c]))];
@@ -580,18 +597,23 @@ function renderChecklist(el) {
     el.innerHTML = `<div class="check-progress"><span class="hand">${done === list.length ? 'Tout est prêt.' : done + ' sur ' + list.length + ' prêts'}</span>
         <span class="check-bar"><i style="width:${(done / list.length) * 100}%"></i></span>
         <button class="text-link" id="checkEdit">${checkEditing ? 'Terminer' : 'Modifier la liste'}</button></div>` +
-      groups.map((g) => {
+      // une étiquette de bagage par rubrique, pendue à sa ficelle ; on coche au stylo
+      '<div class="tags">' + groups.map((g) => {
         const items = list.filter((x) => (x.group || 'À moi') === g); if (!items.length) return '';
-        return `<h3>${esc(g)}</h3>` + items.map((x) => `<div class="check ${x.done ? 'done' : ''}">
-          <label class="grow"><input type="checkbox" data-ck="${x.id}" ${x.done ? 'checked' : ''}><span>${esc(x.text)}</span></label>
-          ${checkEditing ? `<button class="icon-btn" data-ckedit="${x.id}" aria-label="Modifier">${icon('pencil')}</button>` : ''}</div>`).join('');
-      }).join('') +
+        const ok = items.every((x) => x.done);
+        return `<section class="tag ${ok ? 'tag-done' : ''}" aria-label="${esc(g)}">${TAG_STRING}<div class="tag-card">
+          <div class="tag-head"><span class="tag-kind">Bagage</span><h3>${esc(g)}</h3><span class="tag-count">${items.filter((x) => x.done).length}/${items.length}</span></div>` +
+          items.map((x) => `<div class="check ${x.done ? 'done' : ''}">
+          <label class="grow"><input type="checkbox" data-ck="${x.id}" ${x.done ? 'checked' : ''}><span class="tag-box" aria-hidden="true">${penTick(x.id === justTicked)}</span><span>${esc(x.text)}</span></label>
+          ${checkEditing ? `<button class="icon-btn" data-ckedit="${x.id}" aria-label="Modifier">${icon('pencil')}</button>` : ''}</div>`).join('') + '</div></section>';
+      }).join('') + '</div>' +
       `<button class="add-link" id="addCheck">+ ajouter une chose à faire</button>
       <p class="muted note">Ajouter une liste toute prête (les lignes déjà présentes ne sont pas doublées) :</p>
       <div class="row wrap tpl-row">${tplButtons(false)}</div>`;
   }
   $$('[data-ck]', el).forEach((c) => c.addEventListener('change', () => {
-    const x = list.find((i) => i.id === c.dataset.ck); x.done = c.checked; x.updatedAt = Date.now(); save(); renderPrep();
+    const x = list.find((i) => i.id === c.dataset.ck); x.done = c.checked; x.updatedAt = Date.now();
+    justTicked = x.done ? x.id : null; save(); renderPrep(); justTicked = null;
   }));
   $$('[data-ckedit]', el).forEach((b) => b.addEventListener('click', () => editCheck(list.find((i) => i.id === b.dataset.ckedit))));
   $('#checkEdit', el)?.addEventListener('click', () => { checkEditing = !checkEditing; renderPrep(); });

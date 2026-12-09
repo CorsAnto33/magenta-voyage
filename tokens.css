@@ -306,4 +306,45 @@
   --postit-glue: rgb(var(--ink-rgb) / .06);   /* bande collante en haut, un peu plus foncée */
   --postit-tilt: -1.6deg;
   --note-tape: rgb(var(--butter-rgb) / .8);   /* bout de scotch sur la note hors ligne */
+/* le passeport à tampons (objets.js, objets.css) */
+:root {
+  --passport-cover: #5b2a45;          /* cuir grainé prune-bordeaux */
+  --passport-grain: radial-gradient(circle at 30% 40%, rgb(255 255 255 / .05) 0 1px, transparent 1.5px) 0 0 / 5px 5px, radial-gradient(circle at 70% 70%, rgb(0 0 0 / .07) 0 1px, transparent 1.5px) 0 0 / 7px 7px;
+  --passport-gilt: #d8b878;           /* dorure à chaud de la couverture */
+  --passport-page: #f6f1f6;           /* papier sécurisé, à peine lilas */
+  /* fond guilloché des pages : fines vagues comme sur un vrai passeport */
+  --passport-guilloche: repeating-radial-gradient(circle at 50% 120%, rgb(var(--lavender-rgb) / .55) 0 1px, transparent 1px 7px), repeating-radial-gradient(circle at 50% -20%, rgb(var(--sky-rgb) / .6) 0 1px, transparent 1px 9px);
+  --passport-ratio: 1.42;
+  /* encres des tampons : choisies selon le pays, toujours foncées (lisibles sur le papier clair) */
+  --stamp-ink-1: #b0306a;             /* magenta */
+  --stamp-ink-2: #2f5b8f;             /* bleu de bureau de poste */
+  --stamp-ink-3: #2f7a5a;             /* vert douane */
+  --stamp-ink-4: #9b3a33;             /* rouge brique */
+  --stamp-ink-5: #5a3e7a;             /* violet */
+  --stamp-wood: #b98a5e;              /* manche en bois du tampon */
+  --stamp-wood-dark: #7d5534;
+}
+/* l'étiquette de bagage de « Avant de partir » (prep.js renderChecklist, objets.css) */
+:root {
+  --tag-card: #ecd8b6;                /* carton kraft clair */
+  --tag-card-2: #f3e6c9;              /* carton manille, une étiquette sur deux */
+  --tag-fiber: repeating-linear-gradient(83deg, rgb(var(--ink-rgb) / .035) 0 1px, transparent 1px 4px), repeating-linear-gradient(-7deg, rgb(255 255 255 / .12) 0 1px, transparent 1px 6px);
+  --tag-ring: #c9a870;                /* œillet de renfort autour du trou */
+  --tag-string: #b99567;              /* ficelle de chanvre */
+  --pen-ink: #2e4c8c;                 /* stylo bille bleu qui coche */
+}
+/* les tickets de caisse agrafés du budget (prep.js renderBudget, objets.css) */
+:root {
+  --font-receipt: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;  /* seule police hors charte : celle d'une imprimante à ticket */
+  --receipt-paper: #fdfcf8;           /* papier thermique */
+  --receipt-ink: #4a3d4a;             /* impression thermique, un peu passée */
+  --staple: linear-gradient(180deg, #eef0f2, #a9adb3 55%, #7d8188);  /* agrafe en acier */
+}
+/* la boussole posée sur la carte (objets.js, objets.css) */
+:root {
+  --brass: #c9a25a;                   /* laiton */
+  --brass-dark: #8a6a2e;
+  --brass-light: #f0d9a0;
+  --compass-dial: #fbf6ec;            /* cadran crème, comme les pages de l'album */
+  --compass-size: 66px;
 }
