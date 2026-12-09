@@ -36,6 +36,35 @@ path.yarn-strands.yarn-new { stroke-dasharray: none; stroke-dashoffset: 0; opaci
 .tk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 5px 10px 5px 10px; line-height: 1.25; }
 .tk-kind { font-family: var(--font-text); font-weight: 800; font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: rgb(var(--ink-rgb) / .55); }
 .tk-route { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); line-height: 1.05; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* la carte d'embarquement : ce qu'on a recopié du billet, imprimé à la machine */
+.tk-fields { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin: 1px 0 2px; font-family: var(--font-receipt); font-size: var(--text-xs); font-weight: 700; color: var(--ink); letter-spacing: .02em; }
+.tk-fields span { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.tk-fields small { font-family: var(--font-text); font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ticket-field); }
+/* l'avion en papier accroché au milieu de la ficelle d'un vol */
+.paper-plane { pointer-events: none; }
+.paper-plane span { display: block; width: 34px; height: 22px; filter: var(--plane-drop); transform-origin: 50% 50%; }
+.paper-plane svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.paper-plane path { stroke: var(--plane-crease); stroke-width: .6; stroke-linejoin: round; }
+.paper-plane .pp-top { fill: var(--plane-paper); }
+.paper-plane .pp-under { fill: var(--plane-fold); }
+.paper-plane .pp-keel { fill: var(--plane-keel); }
+.paper-plane.pp-new svg { animation: pp-land .7s var(--ease-paper) .5s both; }
+@keyframes pp-land { from { opacity: 0; transform: translate(-14px, -10px) scale(.8); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .paper-plane.pp-new svg { animation: none; } }
+/* le moyen de chaque trajet : le mot lui-même se touche (« à pied ▾ », « TRAIN ▾ ») et ouvre la liste du téléphone */
+.how-pick { position: relative; display: inline-flex; align-items: center; gap: 2px; cursor: pointer; color: var(--ink);
+  text-decoration: underline dotted rgb(var(--ink-rgb) / .45); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.how-pick .ic { width: 11px; height: 11px; flex: none; stroke-width: 2.2; opacity: .6; }
+.how-pick select { position: absolute; inset: -6px -4px; width: calc(100% + 8px); height: calc(100% + 12px); opacity: 0; font-size: 16px; cursor: pointer; appearance: none; }
+.tk-kind.how-pick { align-self: flex-start; white-space: nowrap; color: rgb(var(--ink-rgb) / .62); text-decoration: none; }
+.tk-kind.how-pick .ic { width: 9px; height: 9px; }
+.how-pick:focus-within { outline: 2px solid var(--magenta); outline-offset: 2px; border-radius: 2px; }
+/* « Ce trajet » : les cases du billet d'avion, en deux colonnes */
+fieldset.flight { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3) var(--space-5); }
+fieldset.flight[hidden] { display: none; }
+fieldset.flight label { min-width: 0; }
+fieldset.flight input { width: 100%; min-width: 0; box-sizing: border-box; }
+fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); color: var(--ink-soft); }
 .tk-info { font-size: var(--text-xs); color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-info b { color: var(--ink); }
 /* le talon : séparé par une ligne de perforation */

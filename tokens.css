@@ -300,6 +300,14 @@
   --ticket-guilloche: repeating-linear-gradient(-55deg, rgb(255 255 255 / .22) 0 1px, transparent 1px 5px); /* fond fin anti-copie des vrais billets */
   --ticket-stub: 76px;                /* largeur du talon à composter */
   --ticket-notch: 6px;                /* encoches de part et d'autre de la perforation */
+  /* l'avion : carte d'embarquement (vol, décollage, porte, siège imprimés à la machine en --font-receipt) */
+  --ticket-field: rgb(var(--ink-rgb) / .62);
+  /* l'avion en papier plié accroché à la ficelle d'un vol (app.js drawYarn) */
+  --plane-paper: var(--paper);        /* dessus des ailes, côté lampe */
+  --plane-fold: #ebe3e6;              /* aile du dessous, dans l'ombre du pli */
+  --plane-keel: #d9ccd3;              /* la quille pliée, la plus sombre */
+  --plane-crease: rgb(var(--ink-rgb) / .45);
+  --plane-drop: drop-shadow(2px 4px 2px rgb(var(--ink-rgb) / .22)) drop-shadow(6px 10px 8px rgb(var(--ink-rgb) / .12)); /* il flotte un peu au-dessus de la carte */
 }
 /* l'album photo (album.js, objets.css) */
 :root {

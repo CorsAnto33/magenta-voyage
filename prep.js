@@ -101,7 +101,7 @@ function fmtRange(s) {
 
 /* ================= coûts ================= */
 const CATS = {
-  transport: 'Trains et transports',
+  transport: 'Trains, avions et transports',
   hotel: 'Logement',
   entree: 'Entrées et visites',
   repas: 'Repas',

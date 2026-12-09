@@ -238,6 +238,8 @@ Chaque objet a été choisi par Anthony. Ses couleurs et tailles sont dans token
 | **Punaises** | Lieux sur la carte | Tête ronde couleur du jour, longue aiguille, ombre ; magenta pastel si pas encore placée ; rapetissent au dézoom | `--pin-needle`, `--pin-unplaced`, `--pin-new`, `--day-*` |
 | **Ficelle rouge** | Trajets sur la carte | Fil de laine torsadé à deux brins, nouée sur l'aiguille, qui s'affaisse un peu entre deux punaises, avec son ombre floue sur la carte | `--yarn`, `--yarn-dark`, `--yarn-weight`, `--yarn-knot-*`, `--yarn-shadow-*` |
 | **Billets à composter** | Trajets en train ou en avion du planning | Billet guilloché, talon perforé ; on le composte une fois le trajet fait (trou + date imprimée) | `--ticket-train`, `--ticket-avion`, `--ticket-guilloche`, `--ticket-stub`, `--ticket-notch` |
+| **Carte d'embarquement** | Trajets en avion du planning | Même billet, lavande et rose, titré « avion » ; vol, heure de décollage, porte et siège recopiés du vrai billet, imprimés à la machine (`--font-receipt`) ; talon « embarquer », puis « embarqué » + date | `--ticket-avion`, `--ticket-field`, `--font-receipt` |
+| **Avion en papier** | Ficelle d'un trajet en avion | La ficelle d'un vol est bien tendue et un avion en papier plié y est accroché au milieu, tourné dans le sens du vol, avec son ombre (lampe en haut à gauche) | `--plane-paper`, `--plane-fold`, `--plane-keel`, `--plane-crease`, `--plane-drop` |
 | **Agenda à spirale** | Planning | Une page par jour, on feuillette ; onglets intercalaires aux couleurs des jours ; lignes et spirale de métal | `--agenda-spiral`, `--agenda-line`, `--agenda-step`, `--agenda-paper` |
 | **Post-it** | Agenda (jour de pluie), note « hors ligne » scotchée | Papier jaune collé de travers, bande de colle en haut | `--postit`, `--postit-glue`, `--postit-tilt`, `--note-tape` |
 | **Album photo** | Carnet | Couverture en toile, pages crème, coins photo collés ; on tourne les pages au doigt ou à la souris (double page dès 900 px) | `--album-cloth`, `--album-cloth-weave`, `--album-page`, `--album-corner`, `--album-mat`, `--album-turn`, `--album-ratio` |
@@ -295,3 +297,11 @@ Demandé par Anthony le 9/12 : pouvoir modifier une adresse après coup.
 - **Choisir** un résultat : « La punaise sera replantée ici en enregistrant » (+ la distance si plus d'1 km). En enregistrant, la punaise est replantée (animation `.plant`), la carte va dessus, toast « Punaise replantée à la nouvelle adresse ». Ville, pays, infos et horaires suivent la nouvelle place.
 - **Sans choisir** : enregistrer avec une adresse changée lance la recherche (« Où est cette adresse ? ») ; lien pointillé « Garder ce texte, sans déplacer la punaise » pour juste corriger le texte (n° d'appartement, code…).
 - Liste de résultats = même dessin que celle des hôtels : lignes en pointillés `--c-field-border`, nom en gras, adresse en `--ink-soft`.
+
+## 19. L'avion (app.js legsFor / editLeg / legTicket, tokens §14)
+
+- Chaque trajet entre deux lieux a son propre moyen de transport (demande d'Anthony : « de tel lieu à tel lieu avion, de tel à tel train, à pied »). Dans l'agenda et dans Trajets, le mot du trajet se touche (« à pied ▾ » souligné en pointillé, ou « TRAIN ▾ » / « AVION ▾ » sur le billet) et ouvre la liste du téléphone : À pied, Train, Avion, Voiture, Vélo. Les boutons du haut ne règlent plus que le moyen « Par défaut » (sans l'avion).
+- Le crayon d'un trajet ouvre « Ce trajet » : Comment, durée, et pour l'avion les cases du billet. Le choix est rangé dans `trip.legModes["idA>idB"]`, les cases du billet dans `trip.flights["idA>idB"]` (synchronisés avec le voyage).
+- En « Pied + train », l'app prend d'elle-même l'avion au-delà de 1 000 km (`AUTO_PLANE_M`). Durée estimée : vol à 750 km/h + 2 h d'aéroport, modifiable.
+- « Coller un programme » : une ligne « vol / avion » entre deux lieux, ou deux aéroports qui se suivent, met l'avion sur ce trajet.
+- Le mot « avion » reste simple dans l'interface : « Avion », « en avion », « carte d'embarquement », « embarquer ». Pas de picto d'avion générique : l'avion est un objet (en papier), sur la ficelle.
