@@ -529,7 +529,7 @@ window.mvGeo = (() => {
     q('.nav-arrived-actions').onclick = (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
       if (a === 'visited') {
-        if (typeof setVisited === 'function') setVisited(target, true); else { target.done = true; target.visitedAt = new Date().toISOString().slice(0, 10); }
+        if (typeof setVisited === 'function') setVisited(target, true); else { target.done = true; target.visitedAt = localISO(); }
         save(); renderAll(); e.target.closest('button').remove(); toast('Coché dans le carnet');
         return;
       }

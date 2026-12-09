@@ -54,7 +54,7 @@ function urlOf(rec, which = 'thumb') {
   return blobUrls.get(k);
 }
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => localISO();
 function setVisited(p, on) {
   p.done = on;
   p.visitedAt = on ? (p.visitedAt || todayISO()) : null;
@@ -79,8 +79,13 @@ window.mvJournalBox = async function (p, el) {
     el.innerHTML = `<div class="journal">
       <div class="journal-head">
         <span class="journal-title">Mon carnet</span>
-        <label class="visit-check"><input type="checkbox" ${p.done ? 'checked' : ''}><span class="box"></span>
-          ${p.done ? 'Visité' + (p.visitedAt ? ' le ' + esc(fmtDate(p.visitedAt)) : '') : 'Pas encore visité'}</label>
+        <div class="visit-line">
+          <label class="visit-check"><input type="checkbox" ${p.done ? 'checked' : ''}><span class="box"></span>
+            ${p.done ? 'Visité le' : 'Pas encore visité'}</label>
+          ${p.done ? `<label class="visit-date" title="Changer la date">
+            <span class="visit-date-ink">${p.visitedAt ? esc(fmtVisit(p.visitedAt)) : '…'}</span>
+            <input type="date" value="${esc(p.visitedAt || '')}" max="${localISO()}" aria-label="Date de la visite"></label>` : ''}
+        </div>
       </div>
       <textarea class="journal-text" placeholder="Ce que j'ai vu, goûté, ressenti…">${esc(p.journal || '')}</textarea>
       <div class="my-photos">${photos.map((ph) => `<button type="button" class="my-photo" data-ph="${ph.id}"><img src="${urlOf(ph)}" alt=""></button>`).join('')}
@@ -92,6 +97,15 @@ window.mvJournalBox = async function (p, el) {
       setVisited(p, e.target.checked); save(); renderAll(); draw();
       if (e.target.checked) toast(p.name + ' : visité');
     });
+    // la date est écrite au stylo sur la ligne : un appui ouvre le calendrier du téléphone
+    const when = $('.visit-date input', el);
+    if (when) {
+      when.addEventListener('click', () => { try { when.showPicker(); } catch (e) { /* le navigateur l'ouvre seul */ } });
+      when.addEventListener('change', () => {
+        if (!when.value || when.value === p.visitedAt) return;
+        p.visitedAt = when.value; save(); renderAll(); draw();
+      });
+    }
     const ta = $('.journal-text', el); let tmr;
     ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { p.journal = ta.value; save(); }, 600); });
     ta.addEventListener('blur', () => { if ((p.journal || '') !== ta.value) { p.journal = ta.value; save(); } });

@@ -58,6 +58,16 @@ function hhmm(totalMin) {
 }
 function frHour(totalMin) { const [h, m] = hhmm(totalMin).split(':'); return (+h) + '\u00a0h' + (m !== '00' ? '\u00a0' + m : ''); }
 function parseHHMM(s) { const [h, m] = String(s || '09:00').split(':').map(Number); return (h || 0) * 60 + (m || 0); }
+/** Date du jour sur le téléphone (et non en heure de Greenwich : à 23 h à Tokyo, c'est bien aujourd'hui). */
+function localISO(d = new Date()) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+/** « 9 décembre », avec l'année si ce n'est pas celle en cours (« 14 mars 2025 »). */
+function fmtVisit(iso) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+}
 function fmtDate(iso) {
   if (!iso) return '';
   const d = new Date(iso + 'T12:00:00');
@@ -805,7 +815,10 @@ function editPlace(p) {
     <label>Jour de visite<select name="dayId">${dayOptions(p.dayId)}</select></label>
     <label>Durée de la visite (minutes)<input type="number" name="duration" min="0" step="5" value="${p.duration ?? 60}"></label>
     <label>Notes (horaires, prix, réservation…)<textarea name="note">${esc(p.note)}</textarea></label>
-    <label style="flex-direction:row;align-items:center;gap:var(--space-4)"><input type="checkbox" name="done" ${p.done ? 'checked' : ''}> Déjà visité</label>
+    <div class="visit-row">
+      <label style="flex-direction:row;align-items:center;gap:var(--space-4)"><input type="checkbox" name="done" ${p.done ? 'checked' : ''}> Déjà visité, le</label>
+      <input type="date" name="visitedAt" aria-label="Date de la visite" value="${esc(p.visitedAt || '')}" max="${localISO()}" ${p.done ? '' : 'disabled'}>
+    </div>
     <p class="muted" style="margin:0">${esc(p.address)}</p>
     <div class="modal-actions">
       <button class="btn danger" value="delete" formnovalidate>Supprimer</button>
@@ -826,12 +839,15 @@ function editPlace(p) {
     p.name = fd.name.trim() || p.name;
     p.duration = Math.max(0, parseInt(fd.duration, 10) || 0);
     p.note = fd.note || '';
-    if (!!fd.done !== !!p.done) p.visitedAt = fd.done ? new Date().toISOString().slice(0, 10) : null;
+    p.visitedAt = fd.done ? (fd.visitedAt || p.visitedAt || localISO()) : null;
     p.done = !!fd.done;
     let dayId = fd.dayId || null;
     if (dayId === '__new') dayId = addDay().id;
     if (dayId !== p.dayId) movePlaceToDay(p, dayId); else { save(); renderAll(); }
   });
+  // cocher « Déjà visité » propose la date du jour, qu'on peut changer
+  const done = $('#modalForm [name=done]'), when = $('#modalForm [name=visitedAt]');
+  done?.addEventListener('change', () => { when.disabled = !done.checked; if (done.checked && !when.value) when.value = localISO(); });
 }
 function editDay(d) {
   openModal(`<h2>${esc(dayTitle(d))}</h2>
