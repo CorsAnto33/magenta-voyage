@@ -120,6 +120,21 @@ function dayTitle(d) {
   return 'Jour ' + (i + 1) + (d.label ? ' – ' + d.label : '');
 }
 function renumber(dayId) { placesOfDay(dayId).forEach((p, i) => (p.order = i)); }
+/** Heure d'arrivée (minutes) à chaque lieu de la journée : départ + visites + trajets.
+    Un lieu avec une heure prévue (p.at, venue d'un programme collé) n'est jamais affiché plus tôt : on l'attend. */
+function arrivalsOf(d, list, legs = []) {
+  let tmin = parseHHMM(d.start); const out = [];
+  list.forEach((p, i) => {
+    if (p.at) tmin = Math.max(tmin, parseHHMM(p.at));
+    out.push(tmin);
+    tmin += (p.duration || 0) + (legs[i] ? legs[i].dur / 60 : 0);
+  });
+  return { arrivals: out, end: tmin };
+}
+/** Les notes au crayon d'une journée (repas, trajets, lignes sans lieu), dans l'ordre des heures. */
+const slotsOf = (d) => (d.slots || []).slice().sort((a, b) => parseHHMM(a.at) - parseHHMM(b.at));
+// une heure prévue n'a plus de sens quand on change l'ordre des visites à la main
+const forgetTimes = (dayId) => { if (dayId) placesOfDay(dayId).forEach((x) => delete x.at); };
 
 /* ================= routing (with cache) ================= */
 let routeCache = {};
@@ -581,7 +596,7 @@ function addPlace(data, dayId = null) {
 }
 function movePlaceToDay(p, dayId) {
   const old = p.dayId;
-  p.dayId = dayId || null;
+  p.dayId = dayId || null; delete p.at;
   p.order = dayId ? placesOfDay(dayId).filter((x) => x !== p).length : 0;
   if (old) renumber(old);
   save(); renderAll();
@@ -590,7 +605,7 @@ function moveInDay(p, delta) {
   const list = placesOfDay(p.dayId); const i = list.indexOf(p); const j = i + delta;
   if (j < 0 || j >= list.length) return;
   [list[i], list[j]] = [list[j], list[i]];
-  list.forEach((x, k) => (x.order = k)); save(); renderAll();
+  list.forEach((x, k) => (x.order = k)); forgetTimes(p.dayId); save(); renderAll();
 }
 function optimizeDay(dayId) {
   const list = placesOfDay(dayId); if (list.length < 3) return;
@@ -600,7 +615,7 @@ function optimizeDay(dayId) {
     let bi = 0; rest.forEach((p, i) => { if (haversine(last, p) < haversine(last, rest[bi])) bi = i; });
     res.push(rest.splice(bi, 1)[0]);
   }
-  res.forEach((p, i) => (p.order = i)); save(); renderAll();
+  res.forEach((p, i) => (p.order = i)); forgetTimes(dayId); save(); renderAll();
   toast('Visites remises dans l\'ordre le plus court, en partant du premier lieu');
 }
 function addDay() {
@@ -813,7 +828,10 @@ function editPlace(p) {
   openModal(`<h2>${esc(p.name)}</h2>
     <label>Nom<input type="text" name="name" value="${esc(p.name)}" required></label>
     <label>Jour de visite<select name="dayId">${dayOptions(p.dayId)}</select></label>
-    <label>Durée de la visite (minutes)<input type="number" name="duration" min="0" step="5" value="${p.duration ?? 60}"></label>
+    <div class="row two">
+      <label>Heure prévue<input type="time" name="at" value="${esc(p.at || '')}"></label>
+      <label>Durée de la visite (minutes)<input type="number" name="duration" min="0" step="5" value="${p.duration ?? 60}"></label>
+    </div>
     <label>Notes (horaires, prix, réservation…)<textarea name="note">${esc(p.note)}</textarea></label>
     <div class="visit-row">
       <label style="flex-direction:row;align-items:center;gap:var(--space-4)"><input type="checkbox" name="done" ${p.done ? 'checked' : ''}> Déjà visité, le</label>
@@ -839,11 +857,14 @@ function editPlace(p) {
     p.name = fd.name.trim() || p.name;
     p.duration = Math.max(0, parseInt(fd.duration, 10) || 0);
     p.note = fd.note || '';
+    const at = fd.at || '';
     p.visitedAt = fd.done ? (fd.visitedAt || p.visitedAt || localISO()) : null;
     p.done = !!fd.done;
     let dayId = fd.dayId || null;
     if (dayId === '__new') dayId = addDay().id;
-    if (dayId !== p.dayId) movePlaceToDay(p, dayId); else { save(); renderAll(); }
+    if (dayId !== p.dayId) movePlaceToDay(p, dayId);
+    if (at) p.at = at; else delete p.at;
+    save(); renderAll();
   });
   // cocher « Déjà visité » propose la date du jour, qu'on peut changer
   const done = $('#modalForm [name=done]'), when = $('#modalForm [name=visitedAt]');
@@ -1060,6 +1081,49 @@ function agendaGo(root, i, smooth = true) {
   const ag = $('.agenda', root); if (!ag) return;
   ag.scrollTo({ left: i * agendaStep(ag), behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
 }
+/* ---- les notes au crayon de l'agenda (day.slots) : repas, trajets, lignes sans lieu d'un programme collé ----
+   Chaque note se glisse entre les lieux selon son heure. notes[0] = avant le 1er lieu, notes[i + 1] = après le lieu i. */
+const SLOT_ICON = { meal: 'meal', travel: 'route', note: 'pencil' };
+function slotHtml(d, x) {
+  const when = x.at ? frHour(parseHHMM(x.at)) + (x.end ? ' – ' + frHour(parseHHMM(x.end)) : '') : '';
+  return `<button type="button" class="slot slot-${esc(x.kind || 'note')}" data-slot="${d.id}:${x.id}" title="Modifier la note">
+    <span class="slot-time">${when}</span>${icon(SLOT_ICON[x.kind] || 'pencil')}<span class="slot-text">${esc(x.text)}${x.note ? ` <i>(${esc(x.note)})</i>` : ''}</span></button>`;
+}
+function slotNotes(d, list) {
+  const out = []; const slots = slotsOf(d); if (!slots.length) return out;
+  // heure connue de chaque lieu : la prévue, sinon celle du lieu d'avant
+  let key = -1; const keys = list.map((p) => (key = p.at ? parseHHMM(p.at) : key));
+  slots.forEach((x) => {
+    const t = x.at ? parseHHMM(x.at) : Infinity;
+    let i = keys.findIndex((k) => k > t);   // la note va juste avant le premier lieu prévu plus tard
+    if (i < 0) i = list.length;
+    out[i] = (out[i] || '') + slotHtml(d, x);
+  });
+  return out;
+}
+function editSlot(d, x) {
+  const isNew = !x; x ||= { id: uid(), at: '', text: '', kind: 'note' };
+  openModal(`<h2>${isNew ? 'Une note dans l\'agenda' : 'Note de l\'agenda'}</h2>
+    <div class="row pair"><label>Heure<input type="time" name="at" value="${esc(x.at)}"></label><label>Jusqu'à<input type="time" name="end" value="${esc(x.end || '')}"></label></div>
+    <label>Ce qui est prévu<input type="text" name="text" value="${esc(x.text)}" required placeholder="Déjeuner, trajet, rendez-vous…"></label>
+    <label>Précision<input type="text" name="note" value="${esc(x.note || '')}" placeholder="à confirmer, réservé…"></label>
+    <p class="muted" style="margin:0">Une note n'a pas de punaise sur la carte. Pour un vrai lieu, cherchez-le dans la barre en haut.</p>
+    <div class="modal-actions">
+      ${isNew ? '' : '<button class="btn danger" value="delete" formnovalidate>Supprimer</button>'}<span class="grow"></span>
+      <button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button>
+    </div>`, (v, fd) => {
+    if (v === 'delete') {
+      setTimeout(async () => {
+        if (await ask('Supprimer cette note ?', x.text, 'Supprimer', true)) { d.slots = (d.slots || []).filter((s) => s !== x); save(); renderAll(); }
+      }, 50);
+      return;
+    }
+    x.at = fd.at || ''; x.end = fd.end && fd.end > x.at ? fd.end : ''; x.text = fd.text.trim() || x.text; x.note = (fd.note || '').trim();
+    if (!x.end) delete x.end;
+    if (isNew) (d.slots ||= []).push(x);
+    save(); renderAll();
+  });
+}
 function renderPlan() {
   const el = $('#tab-plan'); const t = trip(); const token = ++planToken;
   const unplanned = t.places.filter((p) => !p.dayId);
@@ -1068,6 +1132,7 @@ function renderPlan() {
     '<div class="agenda">' + t.days.map((d) => {
       const list = placesOfDay(d.id);
       const dt = d.date ? new Date(d.date + 'T12:00:00') : null;
+      const notes = slotNotes(d, list);
       return `<div class="day" data-day="${d.id}" style="--day:${dayColor(d.id)}">
         <div class="day-head"><span class="swatch" style="background:${dayColor(d.id)}"></span>
           ${dt ? `<div class="ag-date" aria-hidden="true"><b>${dt.getDate()}</b><span>${WEEKDAY[dt.getDay()]}<br>${MONTH[dt.getMonth()]}</span></div>` : ''}
@@ -1078,15 +1143,16 @@ function renderPlan() {
           <button class="icon-btn" data-editday="${d.id}" aria-label="Modifier le jour" title="Modifier le jour">${icon('pencil')}</button>
         </div>
         <div class="day-weather" data-wx="${d.id}"></div>
-        <div class="day-body">${list.length ? list.map((p, i) => (i ? `<div class="leg" data-leg="${d.id}:${i - 1}">⏳ calcul…</div>` : '') +
+        <div class="day-body">${notes[0] || ''}${list.length ? list.map((p, i) => (i ? `<div class="leg" data-leg="${d.id}:${i - 1}">⏳ calcul…</div>` : '') +
           placeRow(p, `<span class="arr" data-arr="${p.id}"></span><div class="order-btns">
             <button class="icon-btn" data-up="${p.id}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
-            <button class="icon-btn" data-down="${p.id}" aria-label="Descendre" ${i === list.length - 1 ? 'disabled' : ''}>${icon('down')}</button></div>`, false)).join('')
-          : '<div class="muted" style="padding:var(--space-3) 0">Rien de prévu ce jour-là. Choisissez un lieu dans « À placer » plus bas.</div>'}
+            <button class="icon-btn" data-down="${p.id}" aria-label="Descendre" ${i === list.length - 1 ? 'disabled' : ''}>${icon('down')}</button></div>`, false) + (notes[i + 1] || '')).join('')
+          : (d.slots?.length ? '' : '<div class="muted" style="padding:var(--space-3) 0">Rien de prévu ce jour-là. Choisissez un lieu dans « À placer » plus bas.</div>')}
           <div class="day-total" data-total="${d.id}"></div>
         </div></div>`;
     }).join('') + '</div>' +
-    `<button class="add-link" id="addDayBtn">+ ajouter un jour</button>
+    `<div class="row wrap add-row"><button class="add-link" id="addDayBtn">+ ajouter un jour</button>
+      <button class="add-link" id="pasteBtn" title="Une liste écrite ailleurs (notes, message…) : les jours, les heures et les lieux sont lus tout seuls">+ coller un programme</button></div>
     <h3>À placer${unplanned.length ? ' (' + unplanned.length + ')' : ''}</h3>` +
     (unplanned.length ? unplanned.map((p) => `<div class="place" data-pid="${p.id}">
         <div class="dot none"></div>
@@ -1102,6 +1168,8 @@ function renderPlan() {
     $$('[data-agday]', el).forEach((b) => b.addEventListener('click', () => agendaGo(el, +b.dataset.agday)));
   }
   $('#addDayBtn').addEventListener('click', () => { agendaAt = trip().days.length; addDay(); toast('Jour ajouté'); });
+  $('#pasteBtn').addEventListener('click', () => window.mvImport?.open());
+  $$('[data-slot]', el).forEach((b) => b.addEventListener('click', () => { const [di, si] = b.dataset.slot.split(':'); const d = dayById(di); editSlot(d, (d.slots || []).find((x) => x.id === si)); }));
   $$('[data-editday]', el).forEach((b) => b.addEventListener('click', () => editDay(dayById(b.dataset.editday))));
   $$('[data-optim]', el).forEach((b) => b.addEventListener('click', () => optimizeDay(b.dataset.optim)));
   $$('[data-go]', el).forEach((b) => b.addEventListener('click', () => window.mvNav?.startDay(b.dataset.go)));
@@ -1126,14 +1194,18 @@ function renderPlan() {
     const list = placesOfDay(d.id); const totalEl = $(`[data-total="${d.id}"]`, el);
     const visit = list.reduce((s, p) => s + (p.duration || 0) * 60, 0);
     const setArrivals = (legs) => {
-      let tmin = parseHHMM(d.start); const arrivals = {};
+      const r = arrivalsOf(d, list, legs); const arrivals = {};
       list.forEach((p, i) => {
-        const a = $(`[data-arr="${p.id}"]`, el); if (a) a.textContent = frHour(tmin);
-        arrivals[p.id] = tmin;
-        tmin += (p.duration || 0) + (legs[i] ? legs[i].dur / 60 : 0);
+        const tmin = r.arrivals[i]; arrivals[p.id] = tmin;
+        const a = $(`[data-arr="${p.id}"]`, el); if (!a) return;
+        a.textContent = frHour(tmin);
+        // en retard sur l'heure prévue du programme : l'heure est soulignée en brique
+        const late = p.at && tmin - parseHHMM(p.at) > 10;
+        a.classList.toggle('late', !!late);
+        a.title = late ? 'Prévu à ' + frHour(parseHHMM(p.at)) + ', mais le trajet fait arriver plus tard' : p.at ? 'Heure prévue' : '';
       });
       window.MVInfo?.checkDay(el, d, list, arrivals);  // fermetures et horaires d'ouverture
-      return tmin;
+      return r.end;
     };
     if (list.length < 2) {
       const end = setArrivals([]);

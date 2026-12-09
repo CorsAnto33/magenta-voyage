@@ -42,13 +42,18 @@ function render(s) {
     dates.length ? 'du ' + fmtDate(dates[0]) + ' au ' + fmtDate(dates[dates.length - 1]) : ''].filter(Boolean).join(', ') +
     '. Mis à jour le ' + new Date(s.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + ' à ' + new Date(s.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '.';
 
+  // notes au crayon (repas, trajets) entre le lieu « from » et le lieu « to », selon leur heure
+  const notesIn = (d, from, to) => (d.notes || []).filter((n) => {
+    const t = n.at ?? Infinity, lo = from < 0 ? -Infinity : d.places[from].at, hi = to >= d.places.length ? Infinity : d.places[to].at;
+    return from < 0 && !d.places.length ? true : t >= lo && t < hi;
+  }).map((n) => `<div class="slot slot-${esc(n.kind)}"><span class="slot-time">${n.at != null ? frHour(n.at) + (n.end != null ? ' – ' + frHour(n.end) : '') : ''}</span><span class="slot-text">${esc(n.text)}${n.note ? ` <i>(${esc(n.note)})</i>` : ''}</span></div>`).join('');
   $('#vDays').innerHTML = s.days.map((d, di) => `<article class="day" style="--day:${esc(d.color)}">
       <div class="day-head"><div class="title">${esc(d.title)}<small>${d.date ? esc(fmtDate(d.date)) + ', ' : ''}${d.places.length ? 'départ à ' + frHour(d.places[0].at) : 'rien de prévu'}</small></div></div>
-      <div class="day-body">${d.places.map((p, i) => (i ? `<div class="leg"><span>${d.legs[i - 1].approx ? 'environ ' : ''}<b>${fmtDur(d.legs[i - 1].dur)}</b> ${esc(d.legs[i - 1].how)}${d.legs[i - 1].dist ? ', ' + fmtDist(d.legs[i - 1].dist) : ''}</span></div>` : '') +
+      <div class="day-body">${notesIn(d, -1, 0)}${d.places.map((p, i) => (i ? notesIn(d, i - 1, i) + `<div class="leg"><span>${d.legs[i - 1].approx ? 'environ ' : ''}<b>${fmtDur(d.legs[i - 1].dur)}</b> ${esc(d.legs[i - 1].how)}${d.legs[i - 1].dist ? ', ' + fmtDist(d.legs[i - 1].dist) : ''}</span></div>` : '') +
         `<div class="place${p.done ? ' done' : ''}" data-d="${di}" data-i="${i}"><div class="dot" style="background:${esc(d.color)}">${i + 1}</div>
           <div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${esc([p.city, p.dur ? 'visite ' + fmtDur(p.dur * 60) : ''].filter(Boolean).join(', '))}</div>
           ${p.note ? `<div class="voir-note can-copy">${esc(p.note)}</div>` : ''}</div>
-          <span class="arr">${frHour(p.at)}</span></div>`).join('')}
+          <span class="arr">${frHour(p.at)}</span></div>`).join('')}${d.places.length ? notesIn(d, d.places.length - 1, d.places.length) : ''}
         ${d.places.length ? `<div class="day-total">Fin de journée vers <b>${frHour(d.end)}</b>.</div>` : ''}</div>
     </article>`).join('') +
     (s.other?.length ? `<h3>Encore à placer</h3>` + s.other.map((p) => `<div class="place"><div class="dot none"></div><div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.city)}</div></div></div>`).join('') : '');

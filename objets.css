@@ -451,3 +451,17 @@ dialog { box-shadow: var(--shadow-lg), var(--edge-light); }
 /* Feuilles du bureau : bord éclairé */
 body.bureau .win-paper { box-shadow: var(--edge-light); }
 @media (prefers-reduced-motion: reduce) { .fab:active { box-shadow: var(--shadow-sm), var(--pebble-light); } }
+
+/* ---------- les notes au crayon de l'agenda (day.slots, app.js slotHtml ; aussi dans voir.html) ----------
+   Repas, trajets, lignes d'un programme collé sans lieu : écrites au crayon à papier entre deux lieux, sans punaise. */
+.slot { display: flex; align-items: baseline; gap: var(--space-3); width: 100%; border: 0; background: none; text-align: left;
+  padding: var(--space-2) var(--space-1) var(--space-2) calc(var(--space-1) + 2px); color: var(--pencil);
+  font-family: var(--font-hand); font-weight: var(--weight-semi); font-size: var(--hand-sm); line-height: 1.15; }
+.slot .slot-time { flex: none; min-width: 3.2em; font-size: var(--hand-xs); white-space: nowrap; }
+.slot .ic { flex: none; width: 16px; height: 16px; align-self: center; stroke: var(--pencil); opacity: .8; }
+.slot .slot-text { flex: 1; min-width: 0; }
+.slot .slot-text i { font-style: normal; color: rgb(var(--pencil-rgb) / .75); font-size: var(--hand-xs); }
+.slot + .slot { padding-top: 0; }
+button.slot:hover .slot-text { text-decoration: underline; text-decoration-color: rgb(var(--pencil-rgb) / .4); text-underline-offset: 3px; }
+/* heure prévue qu'on ne tient plus : soulignée d'un trait ondulé brique */
+.place .arr.late { color: var(--late); text-decoration: underline wavy; text-decoration-color: color-mix(in srgb, var(--late) 55%, transparent); text-underline-offset: 3px; }

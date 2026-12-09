@@ -9,6 +9,7 @@
    6 formes · 7 ombres · 8 textures · 9 pictos · 10 mouvement · 11 plans
    12 ordinateur · 13 petit bureau · 14 objets du bureau (objets.css)
    15 se déplacer avec l'app (nav.js, nav.css)
+   16 coller un programme (importer.js, importer.css)
    ===================================================================== */
 
 /* ---------- polices (auto-hébergées, aucune requête externe) ---------- */
@@ -383,4 +384,15 @@
   --nav-card-tilt: -.6deg;            /* la fiche d'indication est scotchée un peu de travers */
   --nav-follow-y: .66;                /* le point bleu est aux 2/3 de l'écran, la route devant soi (lu par nav.js) */
   --z-nav: 1500;                      /* au-dessus de tout, sous le toast */
+}
+
+/* =========== 16. COLLER UN PROGRAMME (importer.js, importer.css) ===========
+   Une liste collée devient des punaises et des notes au crayon dans l'agenda. */
+:root {
+  --pencil: #6e6570;                  /* mine de crayon : notes de l'agenda sans punaise (repas, trajets) */
+  --pencil-rgb: 110 101 112;
+  --notepad-line: var(--agenda-line); /* lignes du bloc-notes où l'on colle */
+  --notepad-margin: rgb(var(--magenta-rgb) / .35);  /* trait de marge du bloc-notes */
+  --notepad-step: 26px;               /* interligne du bloc-notes */
+  --late: var(--brick);               /* heure prévue qu'on ne tient plus (trajet trop long) */
 }

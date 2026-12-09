@@ -248,6 +248,8 @@ Chaque objet a été choisi par Anthony. Ses couleurs et tailles sont dans token
 | **« Visité le » au stylo** | Fiche d'un lieu, bloc « Mon carnet » | Comme un formulaire papier : « Visité le » imprimé, la date écrite à la main au stylo bille bleu sur une ligne pointillée, un peu penchée. Cocher écrit la date du jour ; toucher la date ouvre le calendrier du téléphone pour en mettre une autre (visite notée après coup). Aussi dans « Modifier » (« Déjà visité, le … ») | `--pen-ink`, `--ink-quiet`, `--font-hand` |
 | **Tickets de caisse agrafés** | Budget, jour par jour | Papier thermique, bas déchiré en dents de scie, plusieurs tickets agrafés en liasse, code-barres au liseré du jour | `--font-receipt`, `--receipt-paper`, `--receipt-ink`, `--staple` |
 | **Boussole** | Sur la carte | Boîtier en laiton, cadran crème, verre bombé ; l'aiguille magenta montre le prochain lieu du jour. Sur téléphone, une fois touchée, elle suit le téléphone : le N du cadran montre le vrai nord et l'aiguille le lieu, là où il est vraiment (« à 850 m, sur votre droite »). Son papier porte « Y aller » | `--brass*`, `--compass-dial`, `--compass-size`, `--steel*` |
+| **Bloc-notes ligné** | « Coller un programme » | Lignes bleues et marge rose ; on y colle la liste, puis on la relit sur la même feuille, coche au stylo bleu, petite punaise à la couleur du jour (§17) | `--notepad-line`, `--notepad-margin`, `--notepad-step`, `--pen-ink` |
+| **Notes au crayon** | Agenda : repas, trajets, lignes sans lieu | Écrites à la mine de crayon entre deux lieux, sans punaise ; heure prévue non tenue soulignée en brique | `--pencil`, `--late` |
 
 Essayés puis **retirés** : étiquettes de bagage sur la checklist (bizarre sur une feuille déjà post-it), volet entièrement caché sur téléphone.
 
@@ -273,3 +275,12 @@ Demandé par Anthony le 9/12 : que Magenta puisse se déplacer directement avec 
 - **Arrivée** : « Vous y êtes », « C'est visité » (coche le carnet), « La suite : … » (lieu suivant de la journée), « Terminer ».
 - **Mots** : « Y aller », « Démarrer la journée », « Recentrer », « Arrêter », « Vous y êtes ». Indications à l'impératif poli : « Tournez à droite sur … », « Prenez le métro District direction Upminster », « Descendez à Tower Hill ».
 - **Limite** : un site installé ne guide pas écran éteint. L'écran reste allumé (Wake Lock) ; pour un long trajet, Google Maps (bloqué en Chine).
+
+## 17. Coller un programme (importer.js, importer.css, tokens §16)
+Demandé par Anthony le 9/12 : coller une liste en vrac (« 7 h 30 Arrivée à Gatwick », « 8 h – 9 h 15 | Train vers… », plusieurs heures sur une ligne, « Mardi 15 décembre ») et que tout s'ajoute seul.
+- **Où** : « + coller un programme » à côté de « + ajouter un jour », sous l'agenda.
+- **Lecture** : heures « 7 h 30 », « 7h30 », « 07:30 », créneaux « 8 h – 9 h 15 » ; `|`, tabulations, puces et espaces ignorés ; « (à confirmer) » devient une précision. Un titre de jour (« Mardi 15 décembre », « Jour 3 : Greenwich », « 15/12 ») ouvre un jour ; les lignes avant le premier titre vont au jour d'avant. Un jour déjà dans le voyage à la même date reçoit les lignes à la suite.
+- **Relecture** : feuille de bloc-notes (`--notepad-*`), coche au stylo bleu (`--pen-ink`), petite punaise à la couleur du jour ou « note dans l'agenda » au crayon. Toucher un lieu = chercher un autre endroit ou « Pas de punaise ». Rien n'est ajouté avant « Ajouter au voyage ».
+- **Notes au crayon** (`.slot`, `day.slots`) : repas, trajets et lignes introuvables, écrits à la mine `--pencil` entre deux lieux, sans punaise ; on les touche pour les modifier.
+- **Heure prévue** (`p.at`) : l'agenda n'affiche jamais un lieu plus tôt ; si le trajet fait arriver plus tard, l'heure est soulignée d'une vague `--late`. Monter/descendre un lieu efface les heures prévues de la journée ; on en remet une dans « Modifier ».
+- **Mots** : « Coller un programme », « Lire la liste », « Vérifier avant d'ajouter », « Ajouter au voyage », « pas trouvé sur la carte : ce sera une note ».

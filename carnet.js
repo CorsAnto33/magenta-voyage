@@ -343,13 +343,11 @@ async function buildSnapshot(t) {
     for (const d of t.days) {
       const list = placesOfDay(d.id);
       const legs = list.length > 1 ? (await legsFor(list, state.mode, false)).legs : [];
-      let tmin = parseHHMM(d.start);
-      const places = list.map((p, i) => {
-        const o = { name: p.name, lat: +p.lat.toFixed(5), lon: +p.lon.toFixed(5), city: p.city || '', at: Math.round(tmin), dur: p.duration || 0, note: p.note || '', done: !!p.done };
-        tmin += (p.duration || 0) + (legs[i] ? legs[i].dur / 60 : 0);
-        return o;
-      });
-      days.push({ title: dayTitle(d), date: d.date || '', color: dayColor(d.id), places,
+      const arr = arrivalsOf(d, list, legs); const tmin = arr.end;
+      const places = list.map((p, i) => ({ name: p.name, lat: +p.lat.toFixed(5), lon: +p.lon.toFixed(5), city: p.city || '', at: Math.round(arr.arrivals[i]), dur: p.duration || 0, note: p.note || '', done: !!p.done }));
+      // notes au crayon (repas, trajets) : glissées entre les lieux à l'affichage
+      const notes = slotsOf(d).map((x) => ({ at: x.at ? parseHHMM(x.at) : null, end: x.end ? parseHHMM(x.end) : null, text: x.text, note: x.note || '', kind: x.kind || 'note' }));
+      days.push({ title: dayTitle(d), date: d.date || '', color: dayColor(d.id), places, notes,
         legs: legs.map((l) => ({ dur: Math.round(l.dur), dist: Math.round(l.dist || 0), how: l.how || MODES[state.mode].how, approx: !!l.approx && !l.manual })),
         end: Math.round(tmin) });
     }
