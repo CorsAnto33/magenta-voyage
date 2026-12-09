@@ -47,7 +47,7 @@ function render(s) {
       <div class="day-body">${d.places.map((p, i) => (i ? `<div class="leg"><span>${d.legs[i - 1].approx ? 'environ ' : ''}<b>${fmtDur(d.legs[i - 1].dur)}</b> ${esc(d.legs[i - 1].how)}${d.legs[i - 1].dist ? ', ' + fmtDist(d.legs[i - 1].dist) : ''}</span></div>` : '') +
         `<div class="place${p.done ? ' done' : ''}" data-d="${di}" data-i="${i}"><div class="dot" style="background:${esc(d.color)}">${i + 1}</div>
           <div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${esc([p.city, p.dur ? 'visite ' + fmtDur(p.dur * 60) : ''].filter(Boolean).join(', '))}</div>
-          ${p.note ? `<div class="voir-note">${esc(p.note)}</div>` : ''}</div>
+          ${p.note ? `<div class="voir-note can-copy">${esc(p.note)}</div>` : ''}</div>
           <span class="arr">${frHour(p.at)}</span></div>`).join('')}
         ${d.places.length ? `<div class="day-total">Fin de journée vers <b>${frHour(d.end)}</b>.</div>` : ''}</div>
     </article>`).join('') +

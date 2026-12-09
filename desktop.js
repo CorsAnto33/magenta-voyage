@@ -206,7 +206,7 @@
       const mv = (ev) => {
         const dx = ev.clientX - x0, dy = ev.clientY - y0;
         if (!moved && Math.hypot(dx, dy) < 5) return;
-        if (!moved) { moved = true; win.classList.add('lifting'); document.body.classList.add('desk-dragging'); }
+        if (!moved) { moved = true; getSelection()?.removeAllRanges(); win.classList.add('lifting'); document.body.classList.add('desk-dragging'); }
         move(dx, dy, start);
       };
       const up = () => {

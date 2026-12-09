@@ -177,6 +177,7 @@ Disponibles : `pencil` (modifier), `trash` (supprimer), `map` (voir sur la carte
 | `dialog` | Fenêtre | `--radius-dialog`, tache rose, grain |
 | `.empty-state` | Écran vide | Une phrase à la main + une explication simple |
 | `.muted` | Texte secondaire | |
+| `.can-copy` | Texte qu'on peut sélectionner et copier | Tout le reste de l'interface ne se sélectionne pas (`user-select: none` sur `body`, comme une vraie app). Champs de saisie toujours sélectionnables ; `.can-copy` seulement pour adresse, notes, journal, nom local. |
 
 Un nouvel écran réutilise ces classes avant d'en inventer. S'il faut un nouveau composant : ses couleurs, tailles et arrondis viennent des tokens, et on l'ajoute à ce tableau et à design.html.
 
@@ -205,6 +206,7 @@ Un nouvel écran réutilise ces classes avant d'en inventer. S'il faut un nouvea
 - [ ] Pas d'emoji, pas de pilule, pas de pastille derrière un onglet.
 - [ ] Textes lisibles : encre ou encre douce sur papier, jamais de pastel pour du texte.
 - [ ] Un nouvel objet : vrai volume et vraie matière, pas un dessin « fait main » ; ses valeurs dans tokens §14, ses styles dans objets.css, une ligne dans le tableau du §13 et une démo dans design.html.
+- [ ] Titres, onglets et boutons ne se sélectionnent pas (rien à faire, c'est hérité) ; un texte à copier reçoit `.can-copy`.
 - [ ] Le passeport ne se touche pas (Magenta l'adore).
 - [ ] Après la fusion de deux branches : vérifier que tokens.css a autant de `{` que de `}`.
 
