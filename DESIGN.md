@@ -256,3 +256,10 @@ Essayés puis **retirés** : étiquettes de bagage sur la checklist (bizarre sur
 - Pour le reste, « Supprimer » en brique soulignée, puis la feuille part à la corbeille.
 - Le prénom de la voyageuse est **Magenta** (titulaire du passeport, textes personnels).
 - Phrases naturelles, à la deuxième personne de politesse ou sans sujet : « Rien de prévu ce jour-là », « Tout est prêt. ».
+
+## 15. La lumière (tokens §7, objets.css « LUMIÈRE »)
+Une seule lampe, en haut à gauche, pour toute l'app. Toute nouvelle ombre tombe donc vers le bas et un peu à droite, en deux couches (contact net + ombre douce) : utiliser --shadow-sm/md/lg ou --desk-drop, jamais `0 Ypx` centré.
+- --edge-light : tranche éclairée des papiers (dialogues, popups, résultats, toast, feuilles du bureau).
+- --pebble-light : boutons ronds bombés comme des galets (enfoncés au toucher).
+- --lamp : lumière chaude sur la carte, coins éloignés un peu dans l'ombre (#map::after, sous les punaises).
+- --gloss : reflet en diagonale sur les tirages de l'album ; la toile de la couverture prend aussi la lumière.

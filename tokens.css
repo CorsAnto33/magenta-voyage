@@ -162,11 +162,23 @@
   --border-dashed: 1px dashed var(--c-rule);
 
   /* =========== 7. OMBRES (encre prune, jamais noires) =========== */
-  --shadow-sm: 0 3px 12px rgb(var(--ink-rgb) / .18);   /* boutons flottants, contrôles carte */
-  --shadow-md: 0 6px 20px rgb(var(--ink-rgb) / .2);    /* popups, résultats, toast */
-  --shadow-lg: 0 16px 48px rgb(var(--ink-rgb) / .35);  /* fenêtres */
+  /* Une seule lumière pour toute l'app : une lampe en haut à gauche.
+     Les ombres tombent donc vers le bas et un peu à droite, en deux couches :
+     une ombre de contact nette tout près + une ombre douce plus loin. */
+  --light-x: 1;             /* sens de la lumière (1 = ombres vers la droite) */
+  --shadow-sm: calc(var(--light-x) * 1px) 2px 3px rgb(var(--ink-rgb) / .14), calc(var(--light-x) * 4px) 7px 14px rgb(var(--ink-rgb) / .14);   /* boutons flottants, contrôles carte */
+  --shadow-md: calc(var(--light-x) * 1px) 2px 4px rgb(var(--ink-rgb) / .12), calc(var(--light-x) * 6px) 12px 24px rgb(var(--ink-rgb) / .18);  /* popups, résultats, toast */
+  --shadow-lg: calc(var(--light-x) * 2px) 4px 8px rgb(var(--ink-rgb) / .14), calc(var(--light-x) * 14px) 24px 52px rgb(var(--ink-rgb) / .32); /* fenêtres */
   --shadow-sheet: drop-shadow(0 -4px 14px rgb(var(--ink-rgb) / .16));
-  --shadow-tape: drop-shadow(0 2px 2px rgb(var(--ink-rgb) / .15)); /* ruban adhésif */
+  --shadow-tape: drop-shadow(1px 2px 2px rgb(var(--ink-rgb) / .15)); /* ruban adhésif */
+  /* Reflet sur la tranche : le bord éclairé (haut-gauche) brille, l'autre bord s'assombrit à peine */
+  --edge-light: inset 1px 1px 0 rgb(255 255 255 / .75), inset -1px -1px 0 rgb(var(--ink-rgb) / .05);
+  /* Galet (boutons ronds) : bombé, clair en haut à gauche, plus sombre en bas à droite */
+  --pebble-light: inset 2px 2px 3px rgb(255 255 255 / .85), inset -2px -3px 5px rgb(var(--ink-rgb) / .09);
+  /* Lampe posée au-dessus de la carte : chaud près de la lampe, coins éloignés un peu dans l'ombre */
+  --lamp: radial-gradient(130% 100% at 12% 0%, rgb(255 246 230 / .20), rgb(255 246 230 / 0) 42%, rgb(var(--ink-rgb) / 0) 62%, rgb(var(--ink-rgb) / .11) 100%);
+  /* Brillant d'un tirage photo : reflet en diagonale */
+  --gloss: linear-gradient(125deg, rgb(255 255 255 / .30) 0%, rgb(255 255 255 / .08) 28%, rgb(255 255 255 / 0) 42%, rgb(255 255 255 / 0) 78%, rgb(255 255 255 / .07) 100%);
 
   /* =========== 8. TEXTURES ===========
      Les couleurs dans les data-URI ne peuvent pas lire les variables :
@@ -250,8 +262,10 @@
   --desk-paper-carnet: radial-gradient(70% 45% at 0% 0%, rgb(var(--peach-rgb) / .6), transparent 70%), radial-gradient(60% 40% at 100% 100%, rgb(var(--rose-rgb) / .35), transparent 70%);
   --desk-paper-more:   radial-gradient(70% 45% at 0% 0%, rgb(var(--mint-rgb) / .6), transparent 70%);
   --desk-tilt: .7deg;                 /* les feuilles du dessous penchent un peu ; celle du dessus est droite */
-  --desk-shadow: 0 2px 4px rgb(var(--ink-rgb) / .10), 0 10px 26px rgb(var(--ink-rgb) / .16);
-  --desk-shadow-lift: 0 6px 10px rgb(var(--ink-rgb) / .12), 0 22px 48px rgb(var(--ink-rgb) / .24); /* feuille qu'on soulève */
+  --desk-shadow: 1px 2px 4px rgb(var(--ink-rgb) / .10), 6px 11px 26px rgb(var(--ink-rgb) / .16);
+  --desk-shadow-lift: 3px 6px 10px rgb(var(--ink-rgb) / .12), 14px 24px 48px rgb(var(--ink-rgb) / .24); /* feuille qu'on soulève */
+  --desk-drop: drop-shadow(1px 2px 3px rgb(var(--ink-rgb) / .10)) drop-shadow(5px 10px 16px rgb(var(--ink-rgb) / .14));      /* feuilles posées (lumière en haut à gauche) */
+  --desk-drop-lift: drop-shadow(3px 6px 6px rgb(var(--ink-rgb) / .12)) drop-shadow(12px 22px 30px rgb(var(--ink-rgb) / .22)); /* feuille soulevée : ombre plus loin */
   --desk-fold: 22px;                  /* coin corné pour agrandir */
   /* taille des feuilles (lues par desktop.js) : le texte suit la taille de la feuille entre ces deux bornes */
   --desk-zoom-min: .5;                /* feuille réduite au plus petit : texte à moitié */
