@@ -299,14 +299,15 @@ const SAT_URLS = [ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', ESRI + 'Ref
   ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'];
 const baseLayers = {
   'Aquarelle': L.tileLayer(OSM_URL, { maxZoom: 19, attribution: '© OpenStreetMap', className: 'wc-tiles' }),
-  'Détaillée': L.tileLayer(OSM_URL, { maxZoom: 19, attribution: '© OpenStreetMap' }),
   // vue du ciel (photos Esri, gratuites et sans clé), avec les noms des rues et des quartiers par-dessus pour se repérer
   'Satellite': L.layerGroup(SAT_URLS.map((u, i) => L.tileLayer(u, {
     maxZoom: 19, maxNativeZoom: 18, className: i ? 'sat-labels' : 'sat-tiles',
     attribution: i ? '' : 'Photos © Esri, Maxar, Earthstar Geographics',
   }))),
 };
-(baseLayers[localStorage.getItem('mv.layer')] || baseLayers.Aquarelle).addTo(map);
+// fond inconnu (ex. l'ancienne « Détaillée », retirée le 9/12) : retour à l'aquarelle
+if (!baseLayers[localStorage.getItem('mv.layer')]) localStorage.setItem('mv.layer', 'Aquarelle');
+baseLayers[localStorage.getItem('mv.layer')].addTo(map);
 L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map);
 const syncSatClass = () => map.getContainer().classList.toggle('map-sat', localStorage.getItem('mv.layer') === 'Satellite');
 map.on('baselayerchange', (e) => { localStorage.setItem('mv.layer', e.name); syncSatClass(); window.MVInfo?.refreshOffline?.(); });
