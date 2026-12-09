@@ -129,6 +129,7 @@
 (() => {
   const DESK = matchMedia('(min-width: 900px)');
   const KEY = 'mv.desk.v1';
+  const tokNum = (name, d) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || d;
   const sheetBody = document.querySelector('.sheet-body');
   const topbar = document.querySelector('.topbar');
   const NAMES = [...document.querySelectorAll('.tabs [data-tab]')].map((b) => ({ id: b.dataset.tab, label: b.textContent.trim() }));
@@ -144,9 +145,10 @@
   /* emplacements de départ, d'après la taille de l'écran */
   function defaults() {
     const W = innerWidth, H = innerHeight, mid = (w) => Math.round((W - w) / 2);
-    if (W < 900) {   // téléphone : feuilles presque pleine largeur, le planning en bas, les autres rangées
-      const w = W - 20, sheet = (i) => ({ x: 10 + i * 4, y: 96 + i * 10, w: w - i * 8, h: Math.round(H * .62), open: false });
-      return { topbar: { x: 10, y: 10, w }, plan: { x: 10, y: Math.round(H * .34), w, h: Math.round(H * .66) - 96, open: true },
+    if (W < 900) {   // téléphone : petites feuilles (tokens --desk-phone-w/h), le planning en bas, les autres en escalier
+      const w = Math.round((W - 20) * tokNum('--desk-phone-w', .78)), h = Math.round(H * tokNum('--desk-phone-h', .42));
+      const sheet = (i) => ({ x: 10 + i * 14, y: 104 + i * 22, w, h, open: false });
+      return { topbar: { x: 10, y: 10, w: W - 20 }, plan: { x: 10, y: H - h - 84, w, h, open: true },
         places: sheet(0), times: sheet(1), prep: sheet(2), carnet: sheet(1), more: sheet(3) };
     }
     return {
@@ -160,6 +162,13 @@
     };
   }
   const pos = (id) => (desk.wins[id] ||= { ...defaults()[id] });
+  /* 9/12 : feuilles plus petites au départ. Les tailles retenues avant ce changement sont oubliées une fois
+     (on garde quelles feuilles étaient ouvertes), pour que tout le monde profite des nouvelles tailles. */
+  if (desk.v !== 2) {
+    const d = defaults();
+    Object.keys(desk.wins).forEach((id) => { if (d[id]) desk.wins[id] = { ...d[id], ...(id !== 'topbar' ? { open: !!desk.wins[id].open } : {}) }; });
+    desk.v = 2; keep();
+  }
 
   /* --- les feuilles --- */
   const wins = {};
@@ -182,7 +191,7 @@
       const p = pos(id); p.x = start.x + dx; p.y = start.y + dy; place(id);
     }, () => ({ x: pos(id).x, y: pos(id).y }));
     dragger(w, [w.querySelector('.win-fold')], (dx, dy, start) => {
-      const p = pos(id); p.w = Math.max(300, start.w + dx); p.h = Math.max(220, start.h + dy); place(id);
+      const p = pos(id); p.w = Math.max(tokNum('--desk-min-w', 150), start.w + dx); p.h = Math.max(tokNum('--desk-min-h', 110), start.h + dy); place(id);
     }, () => ({ w: pos(id).w, h: pos(id).h }));
   });
 
@@ -231,9 +240,10 @@
      garde la même taille de texte et laisse le planning passer sur deux colonnes. Bornes pour rester lisible. */
   function zoomOf(p) {
     const phone = innerWidth < 900;
-    const refW = phone ? Math.min(innerWidth - 20, 420) : 420, refH = phone ? innerHeight * .5 : 520;
+    // téléphone : une feuille pleine largeur et demi-hauteur = taille normale ; les feuilles de départ sont à ~0,8
+    const refW = phone ? innerWidth - 20 : 420, refH = phone ? innerHeight * .5 : 520;
     const k = Math.min(p.w / refW, p.h / refH);
-    return Math.round(Math.min(1.7, Math.max(phone ? .9 : .8, k)) * 100) / 100;
+    return Math.round(Math.min(tokNum('--desk-zoom-max', 1.7), Math.max(tokNum('--desk-zoom-min', .5), k)) * 100) / 100;
   }
   function placeTopbar() {
     const p = pos('topbar'); clampPos(p, 160);

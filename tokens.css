@@ -225,6 +225,13 @@
   --desk-shadow: 0 2px 4px rgb(var(--ink-rgb) / .10), 0 10px 26px rgb(var(--ink-rgb) / .16);
   --desk-shadow-lift: 0 6px 10px rgb(var(--ink-rgb) / .12), 0 22px 48px rgb(var(--ink-rgb) / .24); /* feuille qu'on soulève */
   --desk-fold: 22px;                  /* coin corné pour agrandir */
+  /* taille des feuilles (lues par desktop.js) : le texte suit la taille de la feuille entre ces deux bornes */
+  --desk-zoom-min: .5;                /* feuille réduite au plus petit : texte à moitié */
+  --desk-zoom-max: 1.7;
+  --desk-min-w: 150px;                /* on peut réduire une feuille jusqu'à cette taille */
+  --desk-min-h: 110px;
+  --desk-phone-w: .78;                /* téléphone : feuilles de départ = 78 % de la largeur, 42 % de la hauteur */
+  --desk-phone-h: .42;
   --z-desk: 600;                      /* au-dessus de la carte, sous les boutons et la recherche */
 }
 
