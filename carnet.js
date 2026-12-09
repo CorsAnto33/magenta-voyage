@@ -460,25 +460,36 @@ function mergeTrip(a, b) {
   }
   return out;
 }
-const groupBusy = {}; let groupTimer = null;
+const groupBusy = {}, groupSeen = {}; let groupTimer = null;
+// même principe que la synchro personnelle (app.js) : fusion élément par élément, et l'envoi ne passe
+// que si personne n'a écrit depuis notre lecture (sinon on relit et on refusionne)
 async function groupSync(t, manual = false) {
   const code = t?.group?.code; if (!code || groupBusy[code]) return;
   if (!navigator.onLine) { if (manual) toast('Pas de réseau : le voyage partagé se mettra à jour plus tard'); return; }
+  if (!manual && userIsTyping()) { clearTimeout(groupTimer); groupTimer = setTimeout(() => groupSync(trip()), 3000); return; }
   groupBusy[code] = true;
   try {
-    const remote = await fsGet(code);
-    const rt = remote?.trip;
-    const merged = mergeTrip(t, rt && rt.id === t.id ? rt : null);
-    merged.group = t.group;
-    const i = state.trips.findIndex((x) => x.id === t.id);
-    const changedHere = JSON.stringify(merged) !== JSON.stringify(t);
-    if (i >= 0) state.trips[i] = merged;
-    snapshotTrip(merged);
-    if (changedHere) { store(); scheduleSync(); if (state.currentTripId === merged.id) renderAll(); }
-    const { group, shareCode, sharedAt, ...shared } = merged;  // le lien de lecture et le code restent propres à chacun
-    const { group: g2, shareCode: s2, sharedAt: a2, ...remoteShared } = rt || {};
-    if (!rt || JSON.stringify(shared) !== JSON.stringify(remoteShared)) await fsPut(code, { group: 1, trip: shared });
-    merged.group = { ...merged.group, at: Date.now() };
+    stampChanges(t);
+    for (let tries = 0; ; tries++) {
+      const { time, data } = await fsRead(code);
+      const rt = data?.trip;
+      const cur = state.trips.find((x) => x.id === t.id) || t;
+      const merged = mergeOneTrip(cur, rt && rt.id === t.id ? { ...rt, group: cur.group, shareCode: cur.shareCode, sharedAt: cur.sharedAt } : cur);
+      merged.group = cur.group;
+      const i = state.trips.findIndex((x) => x.id === t.id);
+      const changedHere = JSON.stringify(merged) !== JSON.stringify(cur) || state.trips[i] !== merged;
+      if (i >= 0) state.trips[i] = merged;
+      snapshotTrip(merged);
+      if (changedHere) { store(); scheduleSync(); if (state.currentTripId === merged.id) renderAll(); }
+      const { group, shareCode, sharedAt, ...shared } = merged;  // le lien de lecture et le code restent propres à chacun
+      const { group: g2, shareCode: s2, sharedAt: a2, ...remoteShared } = rt || {};
+      if (rt && JSON.stringify(shared) === JSON.stringify(remoteShared)) { groupSeen[code] = time; break; }
+      const t2 = await fsWrite(code, { group: 1, trip: shared }, time);
+      if (t2 !== null) { groupSeen[code] = t2; break; }
+      if (tries >= 4) throw new Error('trop de changements en même temps');
+    }
+    const now = state.trips.find((x) => x.id === t.id);
+    if (now?.group) now.group = { ...now.group, at: Date.now() };
     store();
     if (manual) toast('Voyage partagé à jour');
   } catch (e) {
@@ -492,8 +503,8 @@ function groupSection(t) {
     <button class="btn light" id="groupOn">Inviter des proches à le préparer</button>`;
   const when = t.group.at ? 'Mis à jour à ' + new Date(t.group.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Pas encore mis à jour';
   return `<h3>Voyage préparé à plusieurs</h3>
-    <p class="muted">Toutes les personnes qui ont ouvert l'invitation peuvent modifier « ${esc(t.name)} ». Gardez l'invitation pour vos proches : elle donne le droit de modifier le voyage. ${esc(when)}.</p>
-    <div class="row wrap"><button class="btn" id="groupSend">Envoyer l'invitation</button><button class="btn light" id="groupNow">Mettre à jour</button>
+    <p class="muted">Toutes les personnes qui ont ouvert l'invitation peuvent modifier « ${esc(t.name)} ». Les changements de chacun arrivent tout seuls chez les autres en quelques secondes. Gardez l'invitation pour vos proches : elle donne le droit de modifier le voyage. ${esc(when)}.</p>
+    <div class="row wrap"><button class="btn" id="groupSend">Envoyer l'invitation</button>
       <button class="btn danger" id="groupOff">Quitter le groupe</button></div>`;
 }
 const inviteUrl = (t) => appBase() + '#rejoindre=' + t.group.code;
@@ -505,7 +516,6 @@ function bindGroup(el, t) {
     playEnvelope(t.name, 'Viens le préparer avec moi'); sendLink(inviteUrl(trip()), 'Voyage : ' + t.name, 'Viens préparer le voyage « ' + t.name + ' » avec moi :');
   });
   $('#groupSend', el)?.addEventListener('click', () => playEnvelope(t.name, 'Viens le préparer avec moi') || sendLink(inviteUrl(t), 'Voyage : ' + t.name, 'Viens préparer le voyage « ' + t.name + ' » avec moi :'));
-  $('#groupNow', el)?.addEventListener('click', async () => { await groupSync(trip(), true); renderCarnet(); });
   $('#groupOff', el)?.addEventListener('click', async () => {
     if (!(await ask('Quitter le groupe ?', 'Vous gardez votre copie du voyage, mais elle ne sera plus mise à jour avec celle des autres.', 'Quitter', true))) return;
     delete t.group; save(); renderCarnet();
@@ -542,11 +552,22 @@ document.addEventListener('mv:save', () => {
 });
 // après la synchro personnelle, des voyages peuvent avoir été remplacés : on repart de leur état
 document.addEventListener('mv:synced', () => { for (const t of state.trips) snapshotTrip(t); });
-// les changements des autres arrivent quand on revient sur l'app, et toutes les 45 s tant qu'elle est ouverte
+// pour la synchro personnelle (app.js) : fusion élément par élément et repérage des changements
+window.mvMergeTrip = mergeTrip;
+window.mvStampAll = () => { for (const t of state.trips) stampChanges(t); };
+window.mvSnapAll = () => { for (const t of state.trips) snapshotTrip(t); };
+// les changements des autres arrivent quand on revient sur l'app, et tant qu'elle est ouverte :
+// toutes les 20 s on regarde seulement la date du voyage en ligne, et on ne lit le reste que s'il a bougé
 const pullGroups = () => { if (document.visibilityState === 'visible') for (const t of state.trips) if (t.group) groupSync(t); };
 document.addEventListener('visibilitychange', pullGroups);
 window.addEventListener('online', pullGroups);
-setInterval(pullGroups, 45000);
+setInterval(async () => {
+  if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+  for (const t of state.trips) {
+    const code = t.group?.code; if (!code || groupBusy[code]) continue;
+    try { const { time } = await fsRead(code, true); if (time !== groupSeen[code]) groupSync(t); } catch (e) { /* réseau : on réessaiera */ }
+  }
+}, 20000);
 setTimeout(pullGroups, 2500);
 window.addEventListener('hashchange', joinFromHash);
 setTimeout(joinFromHash, 300);
