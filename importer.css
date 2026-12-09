@@ -1,0 +1,74 @@
+/* « Coller un programme » (importer.js) : un bloc-notes ligné où l'on colle la liste, puis la même feuille
+   relue ligne par ligne, avec la punaise trouvée ou « note dans l'agenda », et la coche au stylo bleu. */
+.row.pair > label { flex: 1; min-width: 0; }
+.add-row { gap: 0 var(--space-7); }
+
+dialog:has(.paste-form) { width: min(96vw, 560px); }
+.paste-form { gap: var(--space-4); }
+
+/* le bloc-notes : lignes bleues, trait de marge rose, le texte tombe sur les lignes */
+.paste-pad, .pv-sheet {
+  background:
+    linear-gradient(90deg, transparent 30px, var(--notepad-margin) 30px 31.5px, transparent 31.5px),
+    repeating-linear-gradient(transparent 0 calc(var(--notepad-step) - 1px), var(--notepad-line) calc(var(--notepad-step) - 1px) var(--notepad-step)),
+    var(--grain), var(--agenda-paper);
+  background-position: 0 0, 0 9px, 0 0, 0 0;
+  border: 1px solid rgb(var(--ink-rgb) / .12); border-radius: 3px 4px 3px 5px;
+  box-shadow: var(--shadow-sm);
+}
+#modalForm textarea.paste-pad { width: 100%; min-height: calc(var(--notepad-step) * 11); resize: vertical;
+  padding: 9px var(--space-5) 9px 40px; line-height: var(--notepad-step); font-family: var(--font-text); font-size: var(--text-md);
+  color: var(--ink); white-space: pre; overflow-x: auto; tab-size: 4; background-attachment: local; }
+.paste-pad::placeholder { color: var(--ink-faint); }
+
+/* la relecture */
+.pv-sheet { padding: var(--space-3) var(--space-4) var(--space-5) 38px; background-position: 0 0, 0 0, 0 0, 0 0; }
+.pv-day + .pv-day { margin-top: var(--space-7); }
+.pv-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); padding: var(--space-2) 0 var(--space-2);
+  border-bottom: 2px solid color-mix(in srgb, var(--day) 70%, transparent); margin-bottom: var(--space-2); }
+.pv-title { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-lg); color: var(--ink); line-height: 1.1; }
+.pv-title::first-letter { text-transform: uppercase; }
+#modalForm .pv-date { flex-direction: row; align-items: baseline; gap: var(--space-2); font-size: var(--text-xs); margin-left: auto; }
+#modalForm .pv-date input { padding: 2px var(--space-2); font-size: var(--text-xs); width: auto; min-height: 0; }
+.pv-head small { flex-basis: 100%; color: var(--ink-soft); font-size: var(--text-xs); }
+
+.pv-row { display: grid; grid-template-columns: 26px 3.4em 1fr; gap: var(--space-3); align-items: start; padding: var(--space-3) 0; border-bottom: 1px dashed rgb(var(--ink-rgb) / .1); }
+.pv-row:last-child { border-bottom: 0; }
+.pv-tick { display: flex; } 
+#modalForm .pv-tick { position: relative; flex-direction: row; padding-top: 2px; cursor: pointer; }
+.pv-tick input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.pv-tick input:focus-visible + .pen-box { outline: 2px solid var(--magenta); outline-offset: 3px; }
+.pv-time { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); line-height: 1.1; color: var(--ink); white-space: nowrap; padding-top: 1px; }
+.pv-time small { font-size: .85em; color: var(--ink-soft); }
+.pv-what { min-width: 0; }
+.pv-text { font-weight: var(--weight-semi); color: var(--ink); line-height: 1.3; }
+.pv-text i { font-style: normal; color: var(--ink-soft); font-weight: var(--weight-regular); }
+.pv-where { display: flex; align-items: flex-start; gap: var(--space-2); margin-top: 2px; padding: 0; border: 0; background: none; text-align: left;
+  font-size: var(--text-xs); color: var(--ink-soft); line-height: 1.35; }
+button.pv-where { cursor: pointer; }
+.pv-where .ic { flex: none; width: 15px; height: 15px; stroke: var(--pencil); margin-top: 1px; }
+.pv-where em { font-style: normal; color: var(--magenta); }
+.pv-wait { color: var(--ink-faint); font-style: italic; }
+.pv-note, .pv-none { color: var(--pencil); font-family: var(--font-hand); font-weight: var(--weight-semi); font-size: var(--hand-xs); line-height: 1.1; }
+.pv-none u { color: var(--magenta); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+/* la punaise trouvée : la même que sur la carte, en tout petit, à la couleur du jour */
+.pv-pin { flex: none; width: 11px; height: 17px; margin-top: -1px; overflow: visible; }
+.pv-pin path { stroke: var(--pin-needle); stroke-width: 1.6; stroke-linecap: round; }
+.pv-pin circle { fill: var(--day, var(--magenta)); stroke: rgb(var(--ink-rgb) / .35); stroke-width: .8; }
+.pv-row.off .pv-text, .pv-row.off .pv-time { color: var(--ink-faint); text-decoration: line-through; text-decoration-color: rgb(var(--ink-rgb) / .3); }
+
+.pv-fix { grid-column: 2 / -1; margin-top: var(--space-1); padding: var(--space-4); background: var(--paper); border-radius: var(--radius-field); box-shadow: var(--shadow-sm), var(--edge-light); display: flex; flex-direction: column; gap: var(--space-3); }
+.pv-fix .row input { flex: 1; min-width: 0; }
+.pv-fix .btn .ic { width: 15px; height: 15px; margin-right: 4px; vertical-align: -3px; }
+.pv-results { display: flex; flex-direction: column; }
+.pv-results button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: var(--space-3) var(--space-2); border: 0; border-bottom: 1px dashed rgb(var(--ink-rgb) / .12); background: none; text-align: left; color: var(--ink); }
+.pv-results button span { font-size: var(--text-xs); color: var(--ink-soft); }
+.pv-results button:hover { background: rgb(var(--rose-rgb) / .35); }
+.pv-fix .text-link { align-self: flex-start; padding: 0; }
+
+.pv-foot { position: sticky; bottom: calc(-1 * var(--space-9)); margin: 0 calc(-1 * var(--space-9)) calc(-1 * var(--space-9)); padding: var(--space-4) var(--space-9) var(--space-7);
+  background: linear-gradient(transparent, var(--paper) 14px); }
+.pv-status { margin: 0; font-size: var(--text-sm); color: var(--ink-soft); }
+.pv-row:not(.off) .pen-tick { visibility: visible; }
+.pv-foot .modal-actions { margin-top: var(--space-2); align-items: center; }
+.pv-foot .text-link { padding-left: 0; }

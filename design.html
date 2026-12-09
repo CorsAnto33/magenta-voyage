@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="carnet.css">
   <link rel="stylesheet" href="objets.css">
   <link rel="stylesheet" href="nav.css">
+  <link rel="stylesheet" href="importer.css">
   <style>
     /* Page d'aperçu : tout vient de tokens.css et style.css, comme dans l'app. */
     html, body { height: auto; overflow: auto; }
@@ -258,6 +259,29 @@
     .nav-demo-dots { position: absolute; left: 50%; top: 0; height: 140px; width: 8px; margin-left: -4px; background: radial-gradient(circle, var(--nav-route) 3.5px, var(--shine) 4px 5px, transparent 5.5px) center top / 8px 14px repeat-y; }
     .nav-demo-tube { position: absolute; left: 62%; top: 120px; width: 140px; height: 7px; background: var(--day-4); box-shadow: 0 0 0 2px rgb(var(--ink-rgb) / .5); transform: rotate(-24deg); border-radius: 4px; }
   </style>
+  <h2>Coller un programme</h2>
+  <p>« + coller un programme » sous l'agenda : on colle une liste écrite ailleurs, en vrac. Elle est relue sur une feuille de bloc-notes (lignes bleues, marge rose) :
+    coche au stylo bleu pour garder une ligne, petite punaise à la couleur du jour quand le lieu est trouvé, « note dans l'agenda » au crayon sinon. Toucher un lieu permet d'en chercher un autre.
+    Dans l'agenda, repas et trajets sont écrits au crayon à papier (<code>--pencil</code>) entre deux lieux, sans punaise ; une heure prévue qu'on ne tient plus est soulignée en brique (<code>--late</code>).</p>
+  <div class="row wrap" style="align-items:flex-start;gap:24px">
+    <div class="pv-sheet" style="width:min(100%,380px)">
+      <section class="pv-day" style="--day:var(--day-1)">
+        <div class="pv-head"><span class="pv-title">Lundi 14 décembre</span><small>va dans le Jour 1</small></div>
+        <div class="pv-row"><label class="pv-tick"><span class="pen-box"><svg class="pen-tick" viewBox="0 0 28 24"><path pathLength="1" d="M3.5 12.5 C6 14 8 16.5 10 20.5 C13 12 18.5 5.5 25.5 1.5"/></svg></span></label>
+          <span class="pv-time">9 h 30</span><div class="pv-what"><div class="pv-text">Buckingham Palace</div><span class="pv-where pv-found"><svg class="pv-pin" viewBox="0 0 14 22"><path d="M7 10v11"/><circle cx="7" cy="7" r="5.6"/></svg><span><b>Palais de Buckingham</b>, The Mall</span></span></div></div>
+        <div class="pv-row"><label class="pv-tick"><span class="pen-box"><svg class="pen-tick" viewBox="0 0 28 24"><path pathLength="1" d="M3.5 12.5 C6 14 8 16.5 10 20.5 C13 12 18.5 5.5 25.5 1.5"/></svg></span></label>
+          <span class="pv-time">13 h 15</span><div class="pv-what"><div class="pv-text">Déjeuner</div><span class="pv-where pv-note"><svg class="ic"><use href="#i-meal"/></svg><span>note dans l'agenda, sans punaise</span></span></div></div>
+        <div class="pv-row off"><label class="pv-tick"><span class="pen-box"></span></label>
+          <span class="pv-time">10 h 45</span><div class="pv-what"><div class="pv-text">Relève de la garde <i>(à confirmer)</i></div><span class="pv-where muted">pas ajouté</span></div></div>
+      </section>
+    </div>
+    <div class="agenda" style="width:min(100%,360px);overflow:visible"><div class="day" style="--day:var(--day-1);flex-basis:100%"><div class="day-body">
+      <div class="place"><div class="dot" style="background:var(--day-1)">2</div><div class="info"><div class="name">Big Ben</div><div class="sub">Londres</div></div><span class="arr">12 h 30</span></div>
+      <button type="button" class="slot slot-meal"><span class="slot-time">13 h 15</span><svg class="ic"><use href="#i-meal"/></svg><span class="slot-text">Déjeuner</span></button>
+      <button type="button" class="slot slot-travel"><span class="slot-time">14 h – 14 h 20</span><svg class="ic"><use href="#i-route"/></svg><span class="slot-text">Trajet vers Waterloo</span></button>
+      <div class="place"><div class="dot" style="background:var(--day-1)">3</div><div class="info"><div class="name">Leake Street Tunnel</div><div class="sub">Londres</div></div><span class="arr late">14 h 50</span></div>
+    </div></div></div>
+  </div>
 </main>
 <script>
   const css = getComputedStyle(document.documentElement);
