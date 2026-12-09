@@ -1027,7 +1027,7 @@ function agendaGo(root, i, smooth = true) {
 function renderPlan() {
   const el = $('#tab-plan'); const t = trip(); const token = ++planToken;
   const unplanned = t.places.filter((p) => !p.dayId);
-  el.innerHTML = modeChips(renderPlan) +
+  el.innerHTML = '<div id="offlineNote"></div>' + modeChips(renderPlan) +
     (t.days.length > 1 ? `<nav class="ag-tabs" aria-label="Aller au jour">${t.days.map((d, i) => `<button type="button" data-agday="${i}" style="--day:${dayColor(d.id)}">${d.date ? esc(new Date(d.date + 'T12:00:00').getDate() + ' ' + MONTH[new Date(d.date + 'T12:00:00').getMonth()]) : 'Jour ' + (i + 1)}</button>`).join('')}</nav>` : '') +
     '<div class="agenda">' + t.days.map((d) => {
       const list = placesOfDay(d.id);
@@ -1035,11 +1035,12 @@ function renderPlan() {
       return `<div class="day" data-day="${d.id}" style="--day:${dayColor(d.id)}">
         <div class="day-head"><span class="swatch" style="background:${dayColor(d.id)}"></span>
           ${dt ? `<div class="ag-date" aria-hidden="true"><b>${dt.getDate()}</b><span>${WEEKDAY[dt.getDay()]}<br>${MONTH[dt.getMonth()]}</span></div>` : ''}
-          <div class="title">${esc(dayTitle(d))}<small>${d.date ? `<span class="ag-full">${esc(fmtDate(d.date))}, </span>` : ''}départ à ${esc(frHour(parseHHMM(d.start)))}</small><span class="day-weather" data-wx="${d.id}"></span></div>
+          <div class="title">${esc(dayTitle(d))}<small>${d.date ? `<span class="ag-full">${esc(fmtDate(d.date))}, </span>` : ''}départ à ${esc(frHour(parseHHMM(d.start)))}</small></div>
           <button class="icon-btn" data-show="${d.id}" aria-label="Voir la journée sur la carte" title="Voir sur la carte">${icon('map')}</button>
           <button class="icon-btn" data-optim="${d.id}" aria-label="Ordre le plus court" title="Ordre le plus court">${icon('route')}</button>
           <button class="icon-btn" data-editday="${d.id}" aria-label="Modifier le jour" title="Modifier le jour">${icon('pencil')}</button>
         </div>
+        <div class="day-weather" data-wx="${d.id}"></div>
         <div class="day-body">${list.length ? list.map((p, i) => (i ? `<div class="leg" data-leg="${d.id}:${i - 1}">⏳ calcul…</div>` : '') +
           placeRow(p, `<span class="arr" data-arr="${p.id}"></span><div class="order-btns">
             <button class="icon-btn" data-up="${p.id}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
@@ -1081,6 +1082,7 @@ function renderPlan() {
     drawRoute(list, r.geom, dayColor(d.id), !r.geom, d.id);
   }));
   window.MVInfo?.fillWeather(el);
+  window.MVInfo?.fillOfflineNote($('#offlineNote', el));
   // calcul des trajets jour par jour
   t.days.forEach(async (d) => {
     const list = placesOfDay(d.id); const totalEl = $(`[data-total="${d.id}"]`, el);
