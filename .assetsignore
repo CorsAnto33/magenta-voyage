@@ -1,0 +1,9 @@
+.git
+**/.git
+**/node_modules
+**/.DS_Store
+wrangler.jsonc
+.assetsignore
+README.md
+DESIGN.md
+icons/source

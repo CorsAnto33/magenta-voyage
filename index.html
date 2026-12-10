@@ -2,14 +2,16 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <!-- une seule adresse : www.maggiemonde.fr renvoie vers maggiemonde.fr (sinon deux « maisons » aux données séparées) -->
+  <script>if (location.hostname === 'www.maggiemonde.fr') location.replace('https://maggiemonde.fr' + location.pathname + location.search + location.hash);</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7d6e3"><!-- = --theme dans tokens.css -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Magenta Voyage">
+  <meta name="apple-mobile-web-app-title" content="Maggie Monde">
   <meta name="description" content="Planifier ses voyages : carte, lieux, temps de trajet et planning par jour.">
-  <title>Magenta Voyage</title>
+  <title>Maggie Monde</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -78,6 +80,7 @@
     </form>
     <div id="searchResults" class="search-results" hidden></div>
     <button id="installHint" class="install-hint" hidden>Installer l'app sur ce téléphone <span class="x" aria-label="Ne plus proposer">×</span></button>
+    <button id="moveHint" class="install-hint move-hint" hidden>Nouvelle adresse : emporter mes affaires <span class="x" aria-label="Plus tard">×</span></button>
   </header>
 
   <div id="map" aria-label="Carte"></div>
@@ -120,6 +123,7 @@
   <script src="objets.js"></script>
   <script src="drive.js"></script>
   <script src="importer.js"></script>
+  <script src="demenagement.js"></script>
   <script src="desktop.js"></script>
 </body>
 </html>

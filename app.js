@@ -1146,7 +1146,7 @@ $('#locateBtn').addEventListener('click', () => {
 /* ================= rendering ================= */
 function renderAll() {
   $('#tripName').textContent = trip().name;
-  document.title = trip().name + ' · Magenta Voyage';
+  document.title = trip().name + ' · Maggie Monde';
   renderMarkers(); renderTab();
 }
 function renderTab() {
@@ -1694,6 +1694,7 @@ function renderMore() {
     <button class="btn light" id="examplesBtn">Ajouter les exemples</button>
     ${syncSection()}
     <div id="offlineBox"></div>
+    <div id="moveBox"></div>
     <h3>Sauvegarde</h3>
     <p class="muted">${state.syncCode
       ? 'La synchro garde déjà une copie de vos voyages en ligne. Un fichier de sauvegarde reste utile pour en garder une version à vous.'
@@ -1710,6 +1711,7 @@ function renderMore() {
   $('#examplesBtn', el).addEventListener('click', loadExamples);
   bindSync(el);
   window.MVInfo?.fillOffline($('#offlineBox', el));
+  window.mvMove?.fill($('#moveBox', el));
   $('#installBtn', el)?.addEventListener('click', async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; renderMore(); });
   $('#exportBtn', el).addEventListener('click', exportData);
   $('#importBtn', el).addEventListener('click', () => $('#importFile').click());
@@ -1720,7 +1722,7 @@ async function exportData() {
   const name = 'voyages-' + new Date().toISOString().slice(0, 10) + '.json';
   const file = new File([json], name, { type: 'application/json' });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Sauvegarde Magenta Voyage' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title: 'Sauvegarde Maggie Monde' }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
