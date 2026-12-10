@@ -269,6 +269,20 @@
     .nav-demo-dots { position: absolute; left: 50%; top: 0; height: 140px; width: 8px; margin-left: -4px; background: radial-gradient(circle, var(--nav-route) 3.5px, var(--shine) 4px 5px, transparent 5.5px) center top / 8px 14px repeat-y; }
     .nav-demo-tube { position: absolute; left: 62%; top: 120px; width: 140px; height: 7px; background: var(--day-4); box-shadow: 0 0 0 2px rgb(var(--ink-rgb) / .5); transform: rotate(-24deg); border-radius: 4px; }
   </style>
+  <h2>Fiche du jour et pochette à billets</h2>
+  <p>Pendant le voyage (et la veille), une fiche bristol tenue par un trombone (<code>--bristol</code>, <code>--bristol-rule</code>, <code>--clip-*</code>) en haut du planning reprend ce qui compte ce jour-là.
+    Les captures de billets vont dans une pochette en kraft (<code>--kraft*</code>) ; touchées, elles sortent en plein écran sur fond blanc (<code>--tk-show-bg</code>).</p>
+  <div class="row wrap" style="align-items:flex-start;gap:24px">
+    <div style="width:min(100%,360px)"><div class="day-card" style="--day:var(--day-1)"><span class="dc-clip" aria-hidden="true"></span>
+      <h4>Aujourd'hui, lundi 14<small>Jour 1 – Arrivée, 4 lieux</small></h4>
+      <p><span class="dc-k">départ</span>8 h 15</p><p><span class="dc-k">premier lieu</span><button type="button" class="dc-go">Gare du Nord</button></p>
+      <button type="button" class="dc-ticket"><span class="dc-route">Gare du Nord → St Pancras</span><span class="dc-fields"><span><small>départ</small>9 h 13</span><span><small>voiture</small>12</span><span><small>place</small>61</span></span></button>
+      <p><span class="dc-k">ce soir</span>Hôtel à Bloomsbury</p></div></div>
+    <div style="width:min(100%,360px)"><div class="pochette"><div class="poch-back"></div><div class="poch-tickets">
+      <button type="button" class="poch-ticket" style="--i:0;--day:var(--day-1)"><span class="poch-label">Eurostar aller</span><small>Jour 1</small></button>
+      <button type="button" class="poch-ticket" style="--i:1;--day:var(--day-2)"><span class="poch-label">Tate Modern 11 h</span><small>Jour 2</small></button></div>
+      <div class="poch-front"><span class="poch-title">Mes billets</span><span class="poch-sub">2 billets glissés dedans.</span></div></div></div>
+  </div>
   <h2>Coller un programme</h2>
   <p>« + coller un programme » sous l'agenda : on colle une liste écrite ailleurs, en vrac. Elle est relue sur une feuille de bloc-notes (lignes bleues, marge rose) :
     coche au stylo bleu pour garder une ligne, petite punaise à la couleur du jour quand le lieu est trouvé, « note dans l'agenda » au crayon sinon. Toucher un lieu permet d'en chercher un autre.

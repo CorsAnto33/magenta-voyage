@@ -1198,6 +1198,65 @@ function renderPlaces() {
   }));
 }
 
+/* ================= la fiche du jour =================
+   Pendant le voyage (et la veille du départ), une fiche bristol est tenue par un trombone en haut du planning :
+   l'heure de départ, le prochain lieu, le prochain billet pas encore composté (voie, voiture, place), la météo et l'hôtel du soir.
+   Tout vient de ce qui est déjà saisi ; rien n'est demandé en plus. */
+function dayCardDay(t) {
+  const today = localISO(), tomorrow = localISO(new Date(Date.now() + 86400000));
+  const d = t.days.find((x) => x.date === today);
+  if (d) return { d, when: 'Aujourd\'hui' };
+  const n = t.days.find((x) => x.date === tomorrow);
+  return n ? { d: n, when: 'Demain' } : null;
+}
+function dayCard(t) {
+  const x = dayCardDay(t); if (!x) return '';
+  const { d, when } = x; const list = placesOfDay(d.id);
+  if (!list.length) return '';
+  const dt = new Date(d.date + 'T12:00:00');
+  const morning = typeof stayMorning === 'function' ? stayMorning(d.date) : null;
+  const night = typeof stayForNight === 'function' ? stayForNight(d.date) : null;
+  // le prochain billet recopié (train ou avion) pas encore composté
+  let tk = null;
+  for (let i = 0; i < list.length - 1 && !tk; i++) {
+    const k = punchKey(list[i], list[i + 1]); const f = t.flights?.[k];
+    if (f && (f.dep || f.no || f.gate || f.seat) && !t.punched?.[k]) tk = { i, f, a: list[i], b: list[i + 1], plane: t.legModes?.[k] === 'plane' };
+  }
+  const next = list.find((p) => !p.done);
+  const rows = [];
+  rows.push(`<p><span class="dc-k">départ</span>${esc(frHour(parseHHMM(d.start)))}${morning ? ' de ' + esc(morning.name) : ''}</p>`);
+  if (next) rows.push(`<p><span class="dc-k">${next === list[0] ? 'premier lieu' : 'prochain lieu'}</span><button type="button" class="dc-go" data-dcfocus="${esc(next.id)}">${esc(next.name)}</button>${next.at ? ' vers ' + esc(frHour(parseHHMM(next.at))) : ''}</p>`);
+  if (tk) {
+    const f = tk.f;
+    const bits = [[tk.plane ? 'vol' : 'train', f.no], [tk.plane ? 'décolle' : 'départ', f.dep && frHour(parseHHMM(f.dep))], [tk.plane ? 'porte' : 'voie', f.gate],
+      ['voiture', !tk.plane && f.car], ['place', f.seat], ['résa', f.ref]].filter(([, v]) => v);
+    rows.push(`<button type="button" class="dc-ticket" data-dcleg="${esc(d.id)}:${tk.i}" aria-label="Voir ce billet dans l'agenda">
+      <span class="dc-route">${esc(tk.a.name)} <span aria-hidden="true">→</span> ${esc(tk.b.name)}</span>
+      <span class="dc-fields">${bits.map(([n, v]) => `<span><small>${n}</small>${esc(v)}</span>`).join('')}</span></button>`);
+  }
+  rows.push(`<p class="dc-wx" data-dcwx="${esc(d.id)}" hidden></p>`);
+  const tks = (t.tickets || []).filter((x) => x.dayId === d.id);
+  if (tks.length) rows.push(`<p><span class="dc-k">billets</span><span class="dc-list">${tks.map((x) => `<button type="button" class="dc-go" data-dctk="${esc(x.id)}">${esc(x.label || 'Billet')}</button>`).join(', ')}</span></p>`);
+  if (night) rows.push(`<p><span class="dc-k">${when === "Demain" ? "le soir" : "ce soir"}</span>${esc(night.name)}${night.address ? `<span class="dc-addr can-copy">${esc(night.address)}</span>` : ''}</p>`);
+  return `<div class="day-card" style="--day:${dayColor(d.id)}"><span class="dc-clip" aria-hidden="true"></span>
+    <h4>${when}, ${esc(WEEKDAY[dt.getDay()])} ${dt.getDate()}<small>${esc(dayTitle(d))}, ${list.length} lieu${list.length > 1 ? 'x' : ''}</small></h4>${rows.join('')}</div>`;
+}
+function bindDayCard(el) {
+  const card = $('.day-card', el); if (!card) return;
+  $$('[data-dcfocus]', card).forEach((b) => b.addEventListener('click', () => { const p = placeById(b.dataset.dcfocus); if (p) showPlace(p); }));
+  $$('[data-dctk]', card).forEach((b) => b.addEventListener('click', () => window.mvPochette?.show(b.dataset.dctk)));
+  $$('[data-dcleg]', card).forEach((b) => b.addEventListener('click', () => {
+    const [dayId] = b.dataset.dcleg.split(':'); const i = trip().days.findIndex((x) => x.id === dayId);
+    if (i >= 0) agendaGo(el, i);
+    setTimeout(() => $(`[data-leg="${b.dataset.dcleg}"]`, el)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350);
+  }));
+  // la météo du jour : recopiée de la ligne météo de la page d'agenda dès qu'elle arrive (info.js)
+  const wx = $('[data-dcwx]', card); const src = wx && $(`.agenda [data-wx="${wx.dataset.dcwx}"]`, el);
+  if (wx && src) {
+    const copy = () => { if (src.textContent.trim()) { wx.innerHTML = '<span class="dc-k">météo</span>' + src.innerHTML; wx.hidden = false; } };
+    copy(); new MutationObserver(copy).observe(src, { childList: true, subtree: true, characterData: true });
+  }
+}
 let planToken = 0;
 let agendaAt = 0;   // page de l'agenda ouverte (on la garde quand le planning se redessine)
 let agendaFor = '';  // voyage + date pour lesquels l'agenda a déjà été ouvert sur « aujourd'hui » (le signet)
@@ -1261,7 +1320,7 @@ function editSlot(d, x) {
 function renderPlan() {
   const el = $('#tab-plan'); const t = trip(); const token = ++planToken;
   const unplanned = t.places.filter((p) => !p.dayId);
-  el.innerHTML = '<div id="offlineNote"></div>' + modeChips(renderPlan) +
+  el.innerHTML = '<div id="offlineNote"></div>' + dayCard(t) + modeChips(renderPlan) +
     (t.days.length > 1 ? `<nav class="ag-tabs" aria-label="Aller au jour">${t.days.map((d, i) => `<button type="button" data-agday="${i}" style="--day:${dayColor(d.id)}"${d.date === localISO() ? ' class="today" title="Aujourd\'hui"' : ''}>${d.date ? esc(new Date(d.date + 'T12:00:00').getDate() + ' ' + MONTH[new Date(d.date + 'T12:00:00').getMonth()]) : 'Jour ' + (i + 1)}</button>`).join('')}</nav>` : '') +
     '<div class="agenda">' + t.days.map((d) => {
       const list = placesOfDay(d.id);
@@ -1294,6 +1353,7 @@ function renderPlan() {
         <select class="assign" data-assign="${p.id}" aria-label="Choisir le jour"><option value="">placer au…</option>${trip().days.map((d) => `<option value="${d.id}">${esc(dayTitle(d))}</option>`).join('')}<option value="__new">nouveau jour</option></select>
       </div>`).join('') : '<div class="muted">Tous les lieux ont leur jour.</div>');
   bindRows(el);
+  bindDayCard(el);
   const ag = $('.agenda', el);
   if (ag) {
     // le signet : pendant le voyage, l'agenda s'ouvre sur la page d'aujourd'hui (une fois par jour et par voyage,

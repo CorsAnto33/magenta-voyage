@@ -336,6 +336,13 @@
   --agenda-paper: #fffdf9;
   --signet: color-mix(in srgb, var(--magenta) 78%, var(--ink));  /* ruban marque-page de la page d'aujourd'hui */
   --signet-w: 11px; --signet-h: 58px; --signet-notch: 9px;
+  --bristol: #fffefb;                    /* fiche du jour (fiche bristol) */
+  --bristol-rule: color-mix(in srgb, var(--brick) 55%, transparent);  /* ligne rouge en tête de fiche */
+  --clip-w: 14px; --clip-h: 40px;        /* trombone de la fiche du jour */
+  --clip-metal: #a3a8ae; --clip-shine: #d9dce0;  /* acier du trombone */
+  --kraft: #cfae86; --kraft-dark: #b8956c;  /* pochette à billets en papier kraft */
+  --kraft-ink: #4a3426;                  /* écriture sur le kraft */
+  --tk-show-bg: #ffffff;                 /* billet sorti en plein écran : blanc franc pour les lecteurs de QR */
 }
 /* le post-it collé dans l'agenda (info.js rainNote) et la note scotchée « hors ligne » */
 :root {
