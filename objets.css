@@ -494,3 +494,6 @@ body.bureau .win-paper { box-shadow: var(--edge-light); }
 button.slot:hover .slot-text { text-decoration: underline; text-decoration-color: rgb(var(--pencil-rgb) / .4); text-underline-offset: 3px; }
 /* heure prévue qu'on ne tient plus : soulignée d'un trait ondulé brique */
 .place .arr.late { color: var(--late); text-decoration: underline wavy; text-decoration-color: color-mix(in srgb, var(--late) 55%, transparent); text-underline-offset: 3px; }
+/* le décalage horaire, imprimé sous le trajet d'un billet qui change de fuseau (app.js tzShift) */
+.tk-shift { font-size: var(--text-2xs); color: var(--ink-soft); line-height: 1.3; }
+.tk-shift b { color: var(--ink); }
