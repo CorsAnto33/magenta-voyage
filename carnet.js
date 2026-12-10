@@ -384,10 +384,11 @@ async function openWorldMap() {
   // sur un téléphone le monde entier est minuscule : on cadre d'abord sur les coins visités ou prévus
   const mine = L.latLngBounds([]);
   layer.eachLayer((l) => { const id = l.feature.properties.id; if (st[id] && l.feature.properties.s !== 'RU' && id !== 'US-AK') mine.extend(l.getBounds()); });
-  setTimeout(() => { wm.invalidateSize(); if (mine.isValid()) wm.fitBounds(mine.pad(0.5), { maxZoom: 4 }); }, 50);
+  // cadrage sans animation : si on referme la carte pendant un zoom animé, Leaflet plantait (_leaflet_pos)
+  const fitT = setTimeout(() => { wm.invalidateSize(); if (mine.isValid()) wm.fitBounds(mine.pad(0.5), { maxZoom: 4, animate: false }); }, 50);
   $('[data-close]', dlg).onclick = () => dlg.close();
   dlg.addEventListener('cancel', (e) => { if (slip) { e.preventDefault(); closeSlip(); } });
-  dlg.addEventListener('close', () => { wm.remove(); dlg.remove(); if (currentTab === 'carnet') renderCarnet(); });
+  dlg.addEventListener('close', () => { clearTimeout(fitT); wm.stop(); wm.remove(); dlg.remove(); if (currentTab === 'carnet') renderCarnet(); });
 }
 
 /* ================= statistiques ================= */

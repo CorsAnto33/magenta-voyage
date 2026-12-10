@@ -219,6 +219,15 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
 .ag-date span { font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); line-height: 1; color: var(--ink-soft); }
 .agenda .ag-full { display: none; }
 .agenda .day-head .title { padding-top: 2px; }
+/* page étroite (téléphone, feuille du bureau) : la date et les pictos en haut, le titre du jour sur toute la largeur dessous,
+   au lieu d'un titre écrasé sur trois lignes (« Jour / 3 ») entre la date et les pictos */
+.agenda > .day { container: agday / inline-size; }
+@container agday (max-width: 560px) {
+  .agenda .day-head { flex-wrap: wrap; row-gap: 2px; }
+  .agenda .day-head .ag-date + .title, .agenda .day-head .title { order: 2; flex-basis: 100%; }
+  .agenda .day-head .icon-btn { order: 1; }
+  .agenda .day-head .ag-date + .title + .icon-btn, .agenda .day-head .title + .icon-btn { margin-left: auto; }
+}
 /* deux pages côte à côte quand le carnet est large (ordinateur, feuille agrandie) */
 @container panel (min-width: 680px) { .agenda > .day { flex-basis: calc(50% - 10px); } }
 
