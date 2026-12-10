@@ -165,6 +165,8 @@ function arrivalsOf(d, list, legs = []) {
     tmin += (p.duration || 0);
     const l = legs[i], b = list[i + 1]; if (!l || !b) return;
     const f = (l.how === 'en avion' || l.how === 'en train') && p.id && b.id ? flights[p.id + '>' + b.id] : null;
+    // atterrissage recopié du billet, déjà en heure locale : 30 min pour sortir de l'aéroport, sauf si le lieu est l'aéroport
+    if (f?.arr && l.how === 'en avion') { tmin = Math.max(tmin, parseHHMM(f.arr)) + (isAirport(b) ? 0 : 30); return; }
     if (f?.dep && l.how === 'en train') tmin = Math.max(tmin, parseHHMM(f.dep)) + l.dur / 60;   // le train part à l'heure du billet
     else if (f?.dep) {
       // décollage connu : on part à l'heure du billet ; l'estimation garde 30 min pour sortir de l'aéroport d'arrivée
@@ -173,6 +175,20 @@ function arrivalsOf(d, list, legs = []) {
     tmin += tzShift(p, b, d.date);
   });
   return { arrivals: out, end: tmin };
+}
+const isAirport = (p) => /a[ée]roport|airport|arriv/i.test(p.name || '');
+/** « Arrivée à … » : la note de l'agenda à l'heure d'atterrissage, tenue à jour par le billet d'avion (x.flight = trajet).
+    Une note « Arrivée à » écrite à la main le même jour est reprise plutôt que doublée. */
+function syncArrivalSlot(a, b, f) {
+  const d = dayById(a.dayId); if (!d) return;
+  const k = a.id + '>' + b.id;
+  const x = (d.slots || []).find((s) => s.flight === k || (!s.flight && /^arriv/i.test(s.text)));
+  // pas d'heure d'atterrissage, ou le lieu d'arrivée est déjà l'aéroport (il porte l'heure) : pas de note
+  if (!f?.arr || isAirport(b)) { if (x && (x.flight === k || f?.arr)) d.slots = d.slots.filter((s) => s !== x); return; }
+  const y = x || { id: uid(), kind: 'travel' };
+  Object.assign(y, { flight: k, at: f.arr, text: f.to ? 'Arrivée à ' + f.to : y.text || 'Arrivée à ' + (b.city || b.name) });
+  delete y.end;
+  if (!x) (d.slots ||= []).push(y);
 }
 /** Les notes au crayon d'une journée (repas, trajets, lignes sans lieu), dans l'ordre des heures. */
 const slotsOf = (d) => (d.slots || []).slice().sort((a, b) => parseHHMM(a.at) - parseHHMM(b.at));
@@ -1228,7 +1244,7 @@ function dayCard(t) {
   if (next) rows.push(`<p><span class="dc-k">${next === list[0] ? 'premier lieu' : 'prochain lieu'}</span><button type="button" class="dc-go" data-dcfocus="${esc(next.id)}">${esc(next.name)}</button>${next.at ? ' vers ' + esc(frHour(parseHHMM(next.at))) : ''}</p>`);
   if (tk) {
     const f = tk.f;
-    const bits = [[tk.plane ? 'vol' : 'train', f.no], [tk.plane ? 'décolle' : 'départ', f.dep && frHour(parseHHMM(f.dep))], [tk.plane ? 'porte' : 'voie', f.gate],
+    const bits = [[tk.plane ? 'vol' : 'train', f.no], [tk.plane ? 'décolle' : 'départ', f.dep && frHour(parseHHMM(f.dep))], ['atterrit', tk.plane && f.arr && frHour(parseHHMM(f.arr))], [tk.plane ? 'porte' : 'voie', f.gate],
       ['voiture', !tk.plane && f.car], ['place', f.seat], ['résa', f.ref]].filter(([, v]) => v);
     rows.push(`<button type="button" class="dc-ticket" data-dcleg="${esc(d.id)}:${tk.i}" aria-label="Voir ce billet dans l'agenda">
       <span class="dc-route">${esc(tk.a.name)} <span aria-hidden="true">→</span> ${esc(tk.b.name)}</span>
@@ -1402,6 +1418,13 @@ function renderPlan() {
         a.classList.toggle('late', !!late);
         a.title = late ? 'Prévu à ' + frHour(parseHHMM(p.at)) + ', mais le trajet fait arriver plus tard' : p.at ? 'Heure prévue' : '';
       });
+      // chaque note se range à son heure parmi les heures calculées (pas seulement les heures prévues)
+      const body = $(`[data-day="${d.id}"] .day-body`, el);
+      if (body) slotsOf(d).forEach((x) => {
+        const sb = $(`[data-slot="${d.id}:${x.id}"]`, body); if (!sb || !x.at) return;
+        const i = r.arrivals.findIndex((tm) => tm > parseHHMM(x.at));
+        body.insertBefore(sb, i < 0 ? $('[data-total]', body) : $(`[data-pid="${list[i].id}"]`, body));
+      });
       window.MVInfo?.checkDay(el, d, list, arrivals);  // fermetures et horaires d'ouverture
       return r.end;
     };
@@ -1459,10 +1482,12 @@ function legTicket(l, a, b) {
   // ce qu'on a recopié du vrai billet (trip.flights, pour le train comme pour l'avion), imprimé à la machine
   const f = trip().flights?.[k] || {};
   const fields = (kind === 'avion'
-    ? [['vol', f.no], ['décolle', f.dep], ['porte', f.gate], ['siège', f.seat], ['résa', f.ref]]
+    ? [['vol', f.no], ['décolle', f.dep], ['atterrit', f.arr], ['porte', f.gate], ['siège', f.seat], ['résa', f.ref]]
     : [['train', f.no], ['départ', f.dep], ['voie', f.gate], ['voiture', f.car], ['place', f.seat], ['résa', f.ref]]).filter(([, v]) => v);
   const word = kind === 'avion' ? ['embarqué', 'embarquer'] : ['composté', 'composter'];
   const shift = tzShift(a, b, a.dayId && dayById(a.dayId)?.date);
+  // les deux heures du billet (chacune en heure locale) : la vraie durée du vol
+  const fly = kind === 'avion' && f.dep && f.arr ? (parseHHMM(f.arr) - parseHHMM(f.dep) - shift + 1440) % 1440 : null;
   const stub = at
     ? `<span class="tk-hole"></span><span class="tk-done">${word[0]}<small>${esc(fmtDate(at))}</small></span>`
     : `<span class="tk-todo">${word[1]}</span>`;
@@ -1471,7 +1496,7 @@ function legTicket(l, a, b) {
       <span class="tk-route">${esc(a.name)} <span aria-hidden="true">→</span> ${esc(b.name)}</span>
       ${fields.length ? `<span class="tk-fields">${fields.map(([n, v]) => `<span><small>${n}</small>${esc(v)}</span>`).join('')}</span>` : ''}
       ${f.note ? `<span class="tk-note can-copy">${esc(f.note)}</span>` : ''}
-      <span class="tk-info">${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b>, ${fmtDist(l.dist)}${legNote(l)}</span>
+      <span class="tk-info">${fly != null ? `vol de <b>${fmtDur(fly * 60)}</b>, ${fmtDist(l.dist)}` : `${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b>, ${fmtDist(l.dist)}${legNote(l)}`}</span>
       ${shift ? `<span class="tk-shift">Décalage <b>${fmtShift(shift)}</b> : ${shift > 0 ? 'avancez' : 'reculez'} votre montre</span>` : ''}</div>
     <button type="button" class="tk-stub" data-punch="${esc(k)}" aria-pressed="${!!at}" aria-label="${at ? 'Billet ' + word[0] + '. Toucher pour annuler' : kind === 'avion' ? 'Marquer le vol comme fait' : 'Composter le billet une fois le trajet fait'}">${stub}</button>
   </div></div>`;
@@ -1518,6 +1543,8 @@ function editLeg(a, b, l) {
     <fieldset class="flight" ${kind0 ? '' : 'hidden'}><legend data-t="legend">${TL[kind0 || 'train'].legend}</legend>
       <label><span data-t="no">${TL[kind0 || 'train'].no[0]}</span><input type="text" name="no" value="${esc(f.no || '')}" placeholder="${TL[kind0 || 'train'].no[1]}" autocomplete="off" autocapitalize="characters"></label>
       <label><span data-t="dep">${TL[kind0 || 'train'].dep}</span><input type="time" name="dep" value="${esc(f.dep || '')}"></label>
+      <label class="only-plane" ${kind0 === 'avion' ? '' : 'hidden'}>Atterrit à (heure de là-bas)<input type="time" name="arr" value="${esc(f.arr || '')}"></label>
+      <label class="only-plane" ${kind0 === 'avion' ? '' : 'hidden'}>Aéroport d'arrivée<input type="text" name="to" value="${esc(f.to || '')}" placeholder="Londres Gatwick" autocomplete="off"></label>
       <label><span data-t="gate">${TL[kind0 || 'train'].gate[0]}</span><input type="text" name="gate" value="${esc(f.gate || '')}" placeholder="plus tard" autocomplete="off"></label>
       <label class="only-train" ${kind0 === 'avion' ? 'hidden' : ''}>Voiture<input type="text" name="car" value="${esc(f.car || '')}" placeholder="12" autocomplete="off"></label>
       <label><span data-t="seat">${TL[kind0 || 'train'].seat[0]}</span><input type="text" name="seat" value="${esc(f.seat || '')}" placeholder="${TL[kind0 || 'train'].seat[1]}" autocomplete="off" autocapitalize="characters"></label>
@@ -1539,10 +1566,12 @@ function editLeg(a, b, l) {
       const up = (x) => (x || '').trim().toUpperCase();
       const nf = { no: up(fd.no), dep: fd.dep || '', gate: (fd.gate || '').trim(), seat: up(fd.seat), ref: up(fd.ref), note: (fd.note || '').trim() };
       if (kind === 'train') nf.car = (fd.car || '').trim();
+      else { nf.arr = fd.arr || ''; nf.to = (fd.to || '').trim(); }
       for (const x of Object.keys(nf)) if (!nf[x]) delete nf[x];
       t.flights ||= {};
       if (Object.keys(nf).length) t.flights[lk] = nf; else delete t.flights[lk];
     }
+    if (kind !== 'train') syncArrivalSlot(a, b, kind && t.flights[lk]);
     save(); renderAll();
   });
   // un billet (train, avion) : ses cases apparaissent, avec les bons mots
@@ -1558,6 +1587,7 @@ function editLeg(a, b, l) {
     for (const n of ['no', 'gate', 'seat']) { $(`[data-t="${n}"]`, form).textContent = tl[n][0]; if (n !== 'gate') $(`[name="${n}"]`, form).placeholder = tl[n][1]; }
     $('[data-t="dep"]', form).textContent = tl.dep;
     $('.only-train', form).hidden = kind !== 'train';
+    $$('.only-plane', form).forEach((x) => { x.hidden = kind !== 'avion'; });
   });
 }
 

@@ -63,7 +63,7 @@ path.yarn-strands.yarn-new { stroke-dasharray: none; stroke-dashoffset: 0; opaci
 fieldset.flight { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3) var(--space-5); }
 fieldset.flight[hidden] { display: none; }
 fieldset.flight label { min-width: 0; }
-fieldset.flight label[hidden] { display: none; }
+#modalForm fieldset.flight label[hidden] { display: none; }
 fieldset.flight label.wide { grid-column: 1 / -1; }
 fieldset.flight input { width: 100%; min-width: 0; box-sizing: border-box; }
 fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); color: var(--ink-soft); }
