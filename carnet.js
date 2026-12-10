@@ -648,13 +648,13 @@ async function groupSync(t, manual = false) {
       const merged = mergeOneTrip(cur, rt && rt.id === t.id ? { ...rt, group: cur.group, shareCode: cur.shareCode, sharedAt: cur.sharedAt } : cur);
       merged.group = cur.group;
       const i = state.trips.findIndex((x) => x.id === t.id);
-      const changedHere = JSON.stringify(merged) !== JSON.stringify(cur) || state.trips[i] !== merged;
+      const changedHere = !same(merged, cur) || state.trips[i] !== merged;
       if (i >= 0) state.trips[i] = merged;
       snapshotTrip(merged);
       if (changedHere) { store(); scheduleSync(); if (state.currentTripId === merged.id) renderAll(); }
       const { group, shareCode, sharedAt, ...shared } = merged;  // le lien de lecture et le code restent propres à chacun
       const { group: g2, shareCode: s2, sharedAt: a2, ...remoteShared } = rt || {};
-      if (rt && JSON.stringify(shared) === JSON.stringify(remoteShared)) { groupSeen[code] = time; break; }
+      if (rt && same(shared, remoteShared)) { groupSeen[code] = time; break; }
       const t2 = await fsWrite(code, { group: 1, trip: shared }, time);
       if (t2 !== null) { groupSeen[code] = t2; break; }
       if (tries >= 4) throw new Error('trop de changements en même temps');
