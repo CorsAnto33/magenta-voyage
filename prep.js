@@ -184,15 +184,15 @@ async function shrinkImage(file) {
 
 /* ================= onglet ================= */
 let prepView = localStorage.getItem('mv.prepView') || 'budget';
-if (!['budget', 'stays', 'check'].includes(prepView)) prepView = 'budget';  // valeur abîmée ou d'une ancienne version : on n'affiche pas une page blanche
+if (!['budget', 'stays', 'tickets', 'check'].includes(prepView)) prepView = 'budget';  // valeur abîmée ou d'une ancienne version : on n'affiche pas une page blanche
 function renderPrep() {
   const el = $('#tab-prep'); if (!el) return;
-  const views = { budget: 'Budget', stays: 'Hôtels', check: 'Avant de partir' };
+  const views = { budget: 'Budget', stays: 'Hôtels', tickets: 'Billets', check: 'Avant de partir' };
   el.innerHTML = `<nav class="prep-nav">${Object.entries(views).map(([k, v]) =>
     `<button class="mode ${prepView === k ? 'active' : ''}" data-pv="${k}" aria-pressed="${prepView === k}">${v}</button>`).join('')}</nav>
     <div id="prepBody"></div>`;
   $$('[data-pv]', el).forEach((b) => b.addEventListener('click', () => { prepView = b.dataset.pv; localStorage.setItem('mv.prepView', prepView); renderPrep(); }));
-  ({ budget: renderBudget, stays: renderStays, check: renderChecklist })[prepView]($('#prepBody', el));
+  ({ budget: renderBudget, stays: renderStays, tickets: (b) => window.mvPochette?.render(b), check: renderChecklist })[prepView]($('#prepBody', el));
 }
 function showPrep(view) { prepView = view; localStorage.setItem('mv.prepView', view); showTab('prep'); }
 
