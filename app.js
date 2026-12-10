@@ -164,8 +164,9 @@ function arrivalsOf(d, list, legs = []) {
     out.push(tmin);
     tmin += (p.duration || 0);
     const l = legs[i], b = list[i + 1]; if (!l || !b) return;
-    const f = l.how === 'en avion' && p.id && b.id ? flights[p.id + '>' + b.id] : null;
-    if (f?.dep) {
+    const f = (l.how === 'en avion' || l.how === 'en train') && p.id && b.id ? flights[p.id + '>' + b.id] : null;
+    if (f?.dep && l.how === 'en train') tmin = Math.max(tmin, parseHHMM(f.dep)) + l.dur / 60;   // le train part à l'heure du billet
+    else if (f?.dep) {
       // décollage connu : on part à l'heure du billet ; l'estimation garde 30 min pour sortir de l'aéroport d'arrivée
       tmin = Math.max(tmin, parseHHMM(f.dep)) + (l.manual ? l.dur / 60 : Math.max(30, l.dur / 60 - 90));
     } else tmin += l.dur / 60;
@@ -1384,9 +1385,11 @@ function legTicket(l, a, b) {
   const kind = how === 'en train' ? 'train' : how === 'en avion' ? 'avion' : null;
   if (!kind) return '';
   const k = punchKey(a, b); const at = trip().punched?.[k];
-  // l'avion : une carte d'embarquement, avec ce qu'on a recopié du billet (vol, décollage, porte, siège)
-  const f = kind === 'avion' ? trip().flights?.[k] || {} : {};
-  const fields = [['vol', f.no], ['décolle', f.dep], ['porte', f.gate], ['siège', f.seat]].filter(([, v]) => v);
+  // ce qu'on a recopié du vrai billet (trip.flights, pour le train comme pour l'avion), imprimé à la machine
+  const f = trip().flights?.[k] || {};
+  const fields = (kind === 'avion'
+    ? [['vol', f.no], ['décolle', f.dep], ['porte', f.gate], ['siège', f.seat], ['résa', f.ref]]
+    : [['train', f.no], ['départ', f.dep], ['voie', f.gate], ['voiture', f.car], ['place', f.seat], ['résa', f.ref]]).filter(([, v]) => v);
   const word = kind === 'avion' ? ['embarqué', 'embarquer'] : ['composté', 'composter'];
   const shift = tzShift(a, b, a.dayId && dayById(a.dayId)?.date);
   const stub = at
@@ -1396,6 +1399,7 @@ function legTicket(l, a, b) {
     <div class="tk-main">${howPick(a, b, l, kind, 'tk-kind how-pick')}
       <span class="tk-route">${esc(a.name)} <span aria-hidden="true">→</span> ${esc(b.name)}</span>
       ${fields.length ? `<span class="tk-fields">${fields.map(([n, v]) => `<span><small>${n}</small>${esc(v)}</span>`).join('')}</span>` : ''}
+      ${f.note ? `<span class="tk-note can-copy">${esc(f.note)}</span>` : ''}
       <span class="tk-info">${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b>, ${fmtDist(l.dist)}${legNote(l)}</span>
       ${shift ? `<span class="tk-shift">Décalage <b>${fmtShift(shift)}</b> : ${shift > 0 ? 'avancez' : 'reculez'} votre montre</span>` : ''}</div>
     <button type="button" class="tk-stub" data-punch="${esc(k)}" aria-pressed="${!!at}" aria-label="${at ? 'Billet ' + word[0] + '. Toucher pour annuler' : kind === 'avion' ? 'Marquer le vol comme fait' : 'Composter le billet une fois le trajet fait'}">${stub}</button>
@@ -1423,7 +1427,16 @@ function editLeg(a, b, l) {
   const effMode = legModeOf(a, b);
   const cur = t.legOverrides[overrideKey(effMode, a, b)];
   const f = t.flights?.[lk] || {};
-  const plane = legIsPlane(a, b);
+  // quel billet pour ce moyen : 'avion', 'train' ou aucun
+  const ticketOf = (m) => {
+    const d = haversine(a, b);
+    if (m === 'plane' || (MODES[m].auto && d >= AUTO_PLANE_M)) return 'avion';
+    if (m === 'train' || (MODES[m].auto && d >= AUTO_WALK_M)) return 'train';
+    return null;
+  };
+  const kind0 = ticketOf(effMode); const plane = kind0 === 'avion';
+  const TL = { avion: { legend: 'Recopié du billet d\'avion', no: ['Vol', 'BA 2763'], dep: 'Décolle à', gate: ['Porte', 'plus tard'], seat: ['Siège', '14A'] },
+    train: { legend: 'Recopié du billet de train', no: ['Train', 'Eurostar 9014'], dep: 'Départ à', gate: ['Voie', 'plus tard'], seat: ['Place', '61'] } };
   const gmMode = effMode === 'foot' ? 'walking' : effMode === 'bike' ? 'bicycling' : effMode === 'car' ? 'driving' : 'transit';
   const gm = `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=${gmMode}`;
   const opts = `<option value="">${esc(MODES[state.mode].label)}, comme les autres trajets</option>` +
@@ -1431,11 +1444,14 @@ function editLeg(a, b, l) {
   const form = openModal(`<h2>Ce trajet</h2>
     <p class="muted" style="margin:0">${esc(a.name)} → ${esc(b.name)}<br>Calculé : ${l.approx && !l.manual ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how}</p>
     <label>Comment<select name="how">${opts}</select></label>
-    <fieldset class="flight" ${plane ? '' : 'hidden'}><legend>Recopié du billet d'avion</legend>
-      <label>Vol<input type="text" name="no" value="${esc(f.no || '')}" placeholder="BA 2763" autocomplete="off" autocapitalize="characters"></label>
-      <label>Décolle à<input type="time" name="dep" value="${esc(f.dep || '')}"></label>
-      <label>Porte<input type="text" name="gate" value="${esc(f.gate || '')}" placeholder="plus tard" autocomplete="off"></label>
-      <label>Siège<input type="text" name="seat" value="${esc(f.seat || '')}" placeholder="14A" autocomplete="off" autocapitalize="characters"></label>
+    <fieldset class="flight" ${kind0 ? '' : 'hidden'}><legend data-t="legend">${TL[kind0 || 'train'].legend}</legend>
+      <label><span data-t="no">${TL[kind0 || 'train'].no[0]}</span><input type="text" name="no" value="${esc(f.no || '')}" placeholder="${TL[kind0 || 'train'].no[1]}" autocomplete="off" autocapitalize="characters"></label>
+      <label><span data-t="dep">${TL[kind0 || 'train'].dep}</span><input type="time" name="dep" value="${esc(f.dep || '')}"></label>
+      <label><span data-t="gate">${TL[kind0 || 'train'].gate[0]}</span><input type="text" name="gate" value="${esc(f.gate || '')}" placeholder="plus tard" autocomplete="off"></label>
+      <label class="only-train" ${kind0 === 'avion' ? 'hidden' : ''}>Voiture<input type="text" name="car" value="${esc(f.car || '')}" placeholder="12" autocomplete="off"></label>
+      <label><span data-t="seat">${TL[kind0 || 'train'].seat[0]}</span><input type="text" name="seat" value="${esc(f.seat || '')}" placeholder="${TL[kind0 || 'train'].seat[1]}" autocomplete="off" autocapitalize="characters"></label>
+      <label>Réservation<input type="text" name="ref" value="${esc(f.ref || '')}" placeholder="ABC123" autocomplete="off" autocapitalize="characters"></label>
+      <label class="wide">Note<input type="text" name="note" value="${esc(f.note || '')}" placeholder="ex. quai fermé 30 min avant, passeport à montrer" autocomplete="off"></label>
     </fieldset>
     <label>Durée en minutes, porte à porte (ex. horaire du billet)<input type="number" name="min" min="0" step="1" value="${cur ?? ''}" placeholder="${Math.round(l.dur / 60)}"></label>
     <p class="muted" style="margin:0" data-check>${plane ? 'L\'estimation compte 2 h d\'aéroport en plus du vol. Pour l\'heure exacte : le billet ou l\'appli de la compagnie.' : `Pour vérifier : <a href="${gm}" target="_blank" rel="noopener">Google Maps</a> (hors Chine) ou l'appli de la compagnie (JR, 12306, Trip.com…).`}</p>
@@ -1447,20 +1463,30 @@ function editLeg(a, b, l) {
     if (v === 'reset') delete t.legOverrides[key];
     else if (fd.min !== '') t.legOverrides[key] = Math.max(0, parseInt(fd.min, 10) || 0);
     else if (fd.how !== chosen) delete t.legOverrides[key];
-    if (legIsPlane(a, b)) {
-      const nf = { no: (fd.no || '').trim().toUpperCase(), dep: fd.dep || '', gate: (fd.gate || '').trim(), seat: (fd.seat || '').trim().toUpperCase() };
+    const kind = ticketOf(legModeOf(a, b));
+    if (kind) {
+      const up = (x) => (x || '').trim().toUpperCase();
+      const nf = { no: up(fd.no), dep: fd.dep || '', gate: (fd.gate || '').trim(), seat: up(fd.seat), ref: up(fd.ref), note: (fd.note || '').trim() };
+      if (kind === 'train') nf.car = (fd.car || '').trim();
+      for (const x of Object.keys(nf)) if (!nf[x]) delete nf[x];
       t.flights ||= {};
-      if (Object.values(nf).some(Boolean)) t.flights[lk] = nf; else delete t.flights[lk];
+      if (Object.keys(nf).length) t.flights[lk] = nf; else delete t.flights[lk];
     }
     save(); renderAll();
   });
-  // l'avion choisi : les cases du billet apparaissent
+  // un billet (train, avion) : ses cases apparaissent, avec les bons mots
   const sel = $('select[name="how"]', form);
   sel.addEventListener('change', () => {
     const m = sel.value || state.mode;
-    const fly = m === 'plane' || (MODES[m].auto && haversine(a, b) >= AUTO_PLANE_M);
-    $('.flight', form).hidden = !fly;
-    $('[data-check]', form).hidden = fly;
+    const kind = ticketOf(m);
+    $('.flight', form).hidden = !kind;
+    $('[data-check]', form).hidden = kind === 'avion';
+    if (!kind) return;
+    const tl = TL[kind];
+    $('[data-t="legend"]', form).textContent = tl.legend;
+    for (const n of ['no', 'gate', 'seat']) { $(`[data-t="${n}"]`, form).textContent = tl[n][0]; if (n !== 'gate') $(`[name="${n}"]`, form).placeholder = tl[n][1]; }
+    $('[data-t="dep"]', form).textContent = tl.dep;
+    $('.only-train', form).hidden = kind !== 'train';
   });
 }
 
