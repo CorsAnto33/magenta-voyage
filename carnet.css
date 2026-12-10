@@ -81,10 +81,32 @@
 .world-head { display: flex; align-items: flex-start; gap: 12px; padding: calc(12px + var(--safe-top)) 16px 8px; }
 .world-title { font-family: var(--font-hand); font-weight: 700; font-size: 34px; line-height: 1; }
 .world-count { margin-top: 4px; max-height: 4.5em; overflow: auto; }
-#worldMap { flex: 1; min-height: 0; background: var(--grain), rgb(var(--sky-rgb) / .35); }
+.world-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
+#worldMap { flex: 1; min-height: 0; background: var(--grain), var(--world-sea); }
 #worldMap .leaflet-interactive { cursor: pointer; }
 #worldMap path.wc-wash { filter: url(#wc-edge); }
 .world-help { margin: 0; padding: 8px 16px calc(10px + var(--safe-bottom)); }
+/* la fiche « quand y étiez-vous ? » : un papier scotché en bas de la carte, la date au stylo bleu (même ligne que « Visité le ») */
+.world-slip { position: absolute; z-index: 1000; left: 50%; bottom: var(--space-8); width: min(var(--slip-width), calc(100% - 2 * var(--space-7)));
+  translate: -50% 0; rotate: var(--slip-tilt); padding: var(--space-8) var(--space-8) var(--space-6); color: var(--ink);
+  background: var(--grain), var(--slip-paper); border-radius: var(--radius-field); box-shadow: var(--shadow-lg), var(--edge-light);
+  animation: slip-in .28s cubic-bezier(.2, .8, .3, 1.15) both; user-select: none; }
+.world-slip .slip-tape { position: absolute; top: -9px; left: 50%; width: 84px; height: 20px; translate: -50% 0; rotate: 3deg; background: var(--slip-tape); filter: var(--shadow-tape); }
+.ws-title { font-family: var(--font-hand); font-weight: 700; font-size: var(--hand-lg); line-height: 1; }
+.ws-title small { display: block; margin-top: 2px; font-family: var(--font-text); font-size: var(--text-sm); font-weight: 600; color: var(--ink-soft); }
+.ws-note { margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--ink-soft); }
+.ws-line { display: flex; align-items: baseline; gap: var(--space-4); margin-top: var(--space-5); }
+.ws-line > span:first-child { min-width: 70px; font-weight: 600; }
+.ws-line .visit-date { min-width: 140px; }
+.ws-line .visit-date-ink i { font-style: normal; font-family: var(--font-text); font-size: var(--text-sm); font-weight: 400; color: var(--ink-faint); }
+.visit-date select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; border: 0; padding: 0; margin: 0; min-height: 0; }
+.ws-switch { display: block; margin: var(--space-4) 0 0; padding: 0; border: 0; background: none; color: var(--ink-soft); font-size: var(--text-sm);
+  text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.ws-actions { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-6); }
+@keyframes slip-in { from { opacity: 0; transform: translateY(24px) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .world-slip { animation: none; } }
+/* la même fiche par-dessus le passeport, quand on touche un tampon */
+.world-slip.pp-slip { position: fixed; bottom: calc(var(--space-10) + var(--safe-bottom)); }
 
 /* ---------- page de lecture seule (voir.html) ---------- */
 body.voir { overflow: auto; height: auto; background: radial-gradient(60% 30% at 0% 0%, rgb(var(--rose-rgb) / .45), transparent 70%), radial-gradient(50% 25% at 100% 2%, rgb(var(--sky-rgb) / .5), transparent 70%), var(--grain), var(--paper); }
