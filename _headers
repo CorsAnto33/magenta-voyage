@@ -1,0 +1,10 @@
+# En-têtes de maggiemonde.fr (hébergement Cloudflare).
+# Le service worker est toujours redemandé, pour que les mises à jour de l'app arrivent vite.
+/sw.js
+  Cache-Control: no-cache
+# L'ancienne adresse vérifie que la nouvelle est bien en ligne avant de proposer le déménagement.
+/manifest.webmanifest
+  Access-Control-Allow-Origin: *
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
