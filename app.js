@@ -122,12 +122,54 @@ function dayTitle(d) {
 function renumber(dayId) { placesOfDay(dayId).forEach((p, i) => (p.order = i)); }
 /** Heure d'arrivée (minutes) à chaque lieu de la journée : départ + visites + trajets.
     Un lieu avec une heure prévue (p.at, venue d'un programme collé) n'est jamais affiché plus tôt : on l'attend. */
+/* ---- le décalage horaire : les heures du planning sont toujours celles du lieu ----
+   Fuseau d'après le pays (p.cc) ; pour les grands pays à plusieurs fuseaux, d'après la longitude. Heure d'été comprise (Intl). */
+const TZ_OF = { FR: 'Europe/Paris', GB: 'Europe/London', IE: 'Europe/Dublin', PT: 'Europe/Lisbon', ES: 'Europe/Madrid', BE: 'Europe/Brussels',
+  NL: 'Europe/Amsterdam', LU: 'Europe/Luxembourg', DE: 'Europe/Berlin', CH: 'Europe/Zurich', IT: 'Europe/Rome', AT: 'Europe/Vienna',
+  MC: 'Europe/Monaco', DK: 'Europe/Copenhagen', NO: 'Europe/Oslo', SE: 'Europe/Stockholm', FI: 'Europe/Helsinki', IS: 'Atlantic/Reykjavik',
+  PL: 'Europe/Warsaw', CZ: 'Europe/Prague', HU: 'Europe/Budapest', HR: 'Europe/Zagreb', GR: 'Europe/Athens', TR: 'Europe/Istanbul',
+  MA: 'Africa/Casablanca', TN: 'Africa/Tunis', EG: 'Africa/Cairo', AE: 'Asia/Dubai', IL: 'Asia/Jerusalem', IN: 'Asia/Kolkata',
+  TH: 'Asia/Bangkok', VN: 'Asia/Ho_Chi_Minh', SG: 'Asia/Singapore', MY: 'Asia/Kuala_Lumpur', PH: 'Asia/Manila', HK: 'Asia/Hong_Kong',
+  MO: 'Asia/Macau', TW: 'Asia/Taipei', CN: 'Asia/Shanghai', KR: 'Asia/Seoul', JP: 'Asia/Tokyo', NZ: 'Pacific/Auckland',
+  RE: 'Indian/Reunion', MU: 'Indian/Mauritius', GP: 'America/Guadeloupe', MQ: 'America/Martinique', PF: 'Pacific/Tahiti' };
+const tzOffCache = {};
+function tzOffset(p, iso) {
+  if (!p || p.lat == null) return null;
+  const zone = TZ_OF[(p.cc || '').toUpperCase()];
+  if (!p.cc) return null;                                   // pays inconnu : on ne touche pas à l'heure
+  if (!zone) return Math.round(p.lon / 15) * 60;            // à peu près : 15° de longitude = 1 h
+  const day = iso || localISO(new Date()); const k = zone + day;
+  if (tzOffCache[k] == null) {
+    try {
+      const part = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' }).formatToParts(new Date(day + 'T12:00:00Z')).find((x) => x.type === 'timeZoneName').value;
+      const m = part.match(/GMT([+-])(\d{1,2}):?(\d{2})?/);
+      tzOffCache[k] = m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +(m[3] || 0)) : 0;
+    } catch (e) { tzOffCache[k] = Math.round(p.lon / 15) * 60; }
+  }
+  return tzOffCache[k];
+}
+/** Décalage en minutes entre deux lieux (positif : on avance sa montre). */
+function tzShift(a, b, iso) { const x = tzOffset(a, iso), y = tzOffset(b, iso); return x == null || y == null ? 0 : y - x; }
+function fmtShift(min) {
+  if (!min) return '';
+  const h = Math.floor(Math.abs(min) / 60), m = Math.abs(min) % 60;
+  return (min > 0 ? '+' : '−') + h + '\u00a0h' + (m ? '\u00a0' + String(m).padStart(2, '0') : '');
+}
+/** Heures d'arrivée d'une journée, en heure locale de chaque lieu. Un vol dont on connaît l'heure de décollage part à cette heure-là. */
 function arrivalsOf(d, list, legs = []) {
   let tmin = parseHHMM(d.start); const out = [];
+  const flights = trip()?.flights || {};
   list.forEach((p, i) => {
     if (p.at) tmin = Math.max(tmin, parseHHMM(p.at));
     out.push(tmin);
-    tmin += (p.duration || 0) + (legs[i] ? legs[i].dur / 60 : 0);
+    tmin += (p.duration || 0);
+    const l = legs[i], b = list[i + 1]; if (!l || !b) return;
+    const f = l.how === 'en avion' && p.id && b.id ? flights[p.id + '>' + b.id] : null;
+    if (f?.dep) {
+      // décollage connu : on part à l'heure du billet ; l'estimation garde 30 min pour sortir de l'aéroport d'arrivée
+      tmin = Math.max(tmin, parseHHMM(f.dep)) + (l.manual ? l.dur / 60 : Math.max(30, l.dur / 60 - 90));
+    } else tmin += l.dur / 60;
+    tmin += tzShift(p, b, d.date);
   });
   return { arrivals: out, end: tmin };
 }
@@ -1346,6 +1388,7 @@ function legTicket(l, a, b) {
   const f = kind === 'avion' ? trip().flights?.[k] || {} : {};
   const fields = [['vol', f.no], ['décolle', f.dep], ['porte', f.gate], ['siège', f.seat]].filter(([, v]) => v);
   const word = kind === 'avion' ? ['embarqué', 'embarquer'] : ['composté', 'composter'];
+  const shift = tzShift(a, b, a.dayId && dayById(a.dayId)?.date);
   const stub = at
     ? `<span class="tk-hole"></span><span class="tk-done">${word[0]}<small>${esc(fmtDate(at))}</small></span>`
     : `<span class="tk-todo">${word[1]}</span>`;
@@ -1353,7 +1396,8 @@ function legTicket(l, a, b) {
     <div class="tk-main">${howPick(a, b, l, kind, 'tk-kind how-pick')}
       <span class="tk-route">${esc(a.name)} <span aria-hidden="true">→</span> ${esc(b.name)}</span>
       ${fields.length ? `<span class="tk-fields">${fields.map(([n, v]) => `<span><small>${n}</small>${esc(v)}</span>`).join('')}</span>` : ''}
-      <span class="tk-info">${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b>, ${fmtDist(l.dist)}${legNote(l)}</span></div>
+      <span class="tk-info">${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b>, ${fmtDist(l.dist)}${legNote(l)}</span>
+      ${shift ? `<span class="tk-shift">Décalage <b>${fmtShift(shift)}</b> : ${shift > 0 ? 'avancez' : 'reculez'} votre montre</span>` : ''}</div>
     <button type="button" class="tk-stub" data-punch="${esc(k)}" aria-pressed="${!!at}" aria-label="${at ? 'Billet ' + word[0] + '. Toucher pour annuler' : kind === 'avion' ? 'Marquer le vol comme fait' : 'Composter le billet une fois le trajet fait'}">${stub}</button>
   </div></div>`;
 }
