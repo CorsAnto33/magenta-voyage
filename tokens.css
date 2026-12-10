@@ -334,6 +334,8 @@
   --agenda-line: rgb(var(--sky-rgb) / .75);   /* lignes de la page */
   --agenda-step: 30px;                         /* interligne */
   --agenda-paper: #fffdf9;
+  --signet: color-mix(in srgb, var(--magenta) 78%, var(--ink));  /* ruban marque-page de la page d'aujourd'hui */
+  --signet-w: 11px; --signet-h: 58px; --signet-notch: 9px;
 }
 /* le post-it collé dans l'agenda (info.js rainNote) et la note scotchée « hors ligne » */
 :root {

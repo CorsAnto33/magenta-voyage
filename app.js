@@ -1200,6 +1200,7 @@ function renderPlaces() {
 
 let planToken = 0;
 let agendaAt = 0;   // page de l'agenda ouverte (on la garde quand le planning se redessine)
+let agendaFor = '';  // voyage + date pour lesquels l'agenda a déjà été ouvert sur « aujourd'hui » (le signet)
 const WEEKDAY = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MONTH = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 /* l'agenda : chaque jour est une page à spirale ; on les feuillette du doigt (défilement horizontal aimanté)
@@ -1261,12 +1262,12 @@ function renderPlan() {
   const el = $('#tab-plan'); const t = trip(); const token = ++planToken;
   const unplanned = t.places.filter((p) => !p.dayId);
   el.innerHTML = '<div id="offlineNote"></div>' + modeChips(renderPlan) +
-    (t.days.length > 1 ? `<nav class="ag-tabs" aria-label="Aller au jour">${t.days.map((d, i) => `<button type="button" data-agday="${i}" style="--day:${dayColor(d.id)}">${d.date ? esc(new Date(d.date + 'T12:00:00').getDate() + ' ' + MONTH[new Date(d.date + 'T12:00:00').getMonth()]) : 'Jour ' + (i + 1)}</button>`).join('')}</nav>` : '') +
+    (t.days.length > 1 ? `<nav class="ag-tabs" aria-label="Aller au jour">${t.days.map((d, i) => `<button type="button" data-agday="${i}" style="--day:${dayColor(d.id)}"${d.date === localISO() ? ' class="today" title="Aujourd\'hui"' : ''}>${d.date ? esc(new Date(d.date + 'T12:00:00').getDate() + ' ' + MONTH[new Date(d.date + 'T12:00:00').getMonth()]) : 'Jour ' + (i + 1)}</button>`).join('')}</nav>` : '') +
     '<div class="agenda">' + t.days.map((d) => {
       const list = placesOfDay(d.id);
       const dt = d.date ? new Date(d.date + 'T12:00:00') : null;
       const notes = slotNotes(d, list);
-      return `<div class="day" data-day="${d.id}" style="--day:${dayColor(d.id)}">
+      return `<div class="day${d.date === localISO() ? ' today' : ''}" data-day="${d.id}" style="--day:${dayColor(d.id)}">${d.date === localISO() ? '<span class="signet" aria-hidden="true"></span>' : ''}
         <div class="day-head"><span class="swatch" style="background:${dayColor(d.id)}"></span>
           ${dt ? `<div class="ag-date" aria-hidden="true"><b>${dt.getDate()}</b><span>${WEEKDAY[dt.getDay()]}<br>${MONTH[dt.getMonth()]}</span></div>` : ''}
           <div class="title">${esc(dayTitle(d))}<small>${d.date ? `<span class="ag-full">${esc(fmtDate(d.date))}, </span>` : ''}départ à ${esc(frHour(parseHHMM(d.start)))}</small></div>
@@ -1295,6 +1296,10 @@ function renderPlan() {
   bindRows(el);
   const ag = $('.agenda', el);
   if (ag) {
+    // le signet : pendant le voyage, l'agenda s'ouvre sur la page d'aujourd'hui (une fois par jour et par voyage,
+    // ensuite on garde la page que Magenta feuillette)
+    const todayAt = t.days.findIndex((d) => d.date === localISO());
+    if (agendaFor !== t.id + localISO()) { agendaFor = t.id + localISO(); if (todayAt >= 0) agendaAt = todayAt; }
     agendaAt = Math.min(agendaAt, Math.max(0, t.days.length - 1));
     requestAnimationFrame(() => { ag.scrollLeft = agendaAt * agendaStep(ag); agendaSync(ag, el); });
     ag.addEventListener('scroll', () => agendaSync(ag, el), { passive: true });
@@ -1415,7 +1420,7 @@ function bindTicket(root) {
   $$('[data-punch]', root).forEach((b) => b.addEventListener('click', () => {
     const t = trip(); const k = b.dataset.punch; t.punched ||= {};
     if (t.punched[k]) { t.punched[k] = null; justPunched = null; toast('Billet remis comme neuf'); }
-    else { t.punched[k] = new Date().toISOString().slice(0, 10); justPunched = k; navigator.vibrate?.(18); }
+    else { t.punched[k] = localISO(); justPunched = k; navigator.vibrate?.(18); }
     save(); renderTab();
     setTimeout(() => { if (justPunched === k) justPunched = null; }, 900);
   }));
@@ -1740,7 +1745,11 @@ function adopt(target, src) {
   for (const k of Object.keys(target)) if (!(k in src)) delete target[k];
   return Object.assign(target, src);
 }
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/* Comparaison sans tenir compte de l'ordre des champs : un champ effacé puis remis (heure prévue, taux…) change l'ordre
+   d'un seul côté, et deux appareils se renvoyaient alors le voyage toutes les 15 s sans fin (10/12). */
+const stableJSON = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x));
+const same = (a, b) => stableJSON(a) === stableJSON(b);
 /* Fusion d'un voyage présent des deux côtés. mergeTrip (carnet.js) fusionne élément par élément ;
    sans lui, le voyage modifié le plus récemment gagne. */
 function mergeOneTrip(local, remote) {
