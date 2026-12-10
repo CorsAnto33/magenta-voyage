@@ -424,48 +424,6 @@ dialog.nudge { animation: dlg-nudge .35s ease; }
 .rc-bars { flex: 1; max-width: 140px; height: 22px; border-bottom: 3px solid color-mix(in srgb, var(--day) 70%, transparent);
   background: repeating-linear-gradient(90deg, var(--receipt-ink) 0 1px, transparent 1px 3px, var(--receipt-ink) 3px 5px, transparent 5px 6px, var(--receipt-ink) 6px 7px, transparent 7px 10px); opacity: .7; }
 
-/* ---------- la boussole posée sur la carte (objets.js) ----------
-   Boîtier en laiton, cadran crème, aiguille aimantée vers le prochain lieu de la journée. Au-dessus des deux boutons de la carte. */
-.compass { position: fixed; right: 12px; bottom: calc(var(--fab-base, var(--sheet-half)) + 72px + var(--fab-size) + 18px); z-index: var(--z-fab);
-  display: flex; flex-direction: row-reverse; align-items: center; gap: 0; border: 0; padding: 0; background: none; color: var(--ink); transition: bottom var(--dur-fast); }
-.compass[hidden] { display: none; }
-.compass-body { position: relative; width: var(--compass-size); height: var(--compass-size); flex: none; border: 0; padding: 0; background: none; color: inherit; }
-.compass-bail { position: absolute; left: 50%; top: -9px; width: 16px; height: 13px; margin-left: -8px; border-radius: 8px 8px 3px 3px; border: 3px solid var(--brass); border-bottom: 0;
-  box-shadow: inset 0 1px 0 var(--brass-light); }
-.compass-dial { position: absolute; inset: 0; border-radius: 50%;
-  background: radial-gradient(circle, var(--compass-dial) 0 58%, transparent 59%), conic-gradient(from 210deg, var(--brass-light), var(--brass) 25%, var(--brass-dark) 50%, var(--brass) 75%, var(--brass-light));
-  box-shadow: 0 1px 1px rgb(var(--ink-rgb) / .35), 3px 6px 10px rgb(var(--ink-rgb) / .3), inset 0 0 0 1px rgb(var(--ink-rgb) / .3); }
-.compass-dial::before { content: ""; position: absolute; inset: 17.5%; border-radius: 50%; box-shadow: inset 0 2px 4px rgb(var(--ink-rgb) / .35); }
-.compass-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.compass-ticks path { stroke: var(--ink); stroke-width: .9; opacity: .55; }
-.compass-dial text { font-family: var(--font-text); font-weight: 800; font-size: 9px; fill: var(--ink-soft); text-anchor: middle; }
-.compass-dial text.compass-n { fill: var(--stamp-ink-4); }
-.compass-rose { fill: rgb(var(--ink-rgb) / .08); stroke: rgb(var(--ink-rgb) / .25); stroke-width: .6; }
-/* l'aiguille : moitié magenta qui montre le lieu, moitié acier */
-.compass-needle { position: absolute; left: 50%; top: 50%; width: 9px; height: 64%; margin: -32% 0 0 -4.5px; will-change: transform; filter: drop-shadow(1.5px 2.5px 1.5px rgb(var(--ink-rgb) / .35)); }
-.compass-needle i { position: absolute; left: 0; width: 100%; height: 50%; }
-.compass-needle i:first-child { top: 0; background: linear-gradient(90deg, var(--magenta) 50%, color-mix(in srgb, var(--magenta) 75%, var(--ink)) 50%); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.compass-needle i:last-child { bottom: 0; background: linear-gradient(90deg, var(--steel) 50%, var(--steel-dark) 50%); clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.compass-pivot { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--brass-light), var(--brass-dark)); }
-/* le verre bombé, avec son reflet */
-.compass-glass { position: absolute; inset: 17%; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(60% 40% at 35% 25%, rgb(255 255 255 / .75), rgb(255 255 255 / 0) 70%), radial-gradient(circle at 70% 80%, rgb(255 255 255 / .2), transparent 40%); }
-/* le nom du prochain lieu, sur un petit bout de papier glissé sous la boussole */
-.compass-label { display: block; border: 0; font: inherit; color: inherit; margin-right: -10px; padding: 5px 16px 6px 10px; max-width: 46vw; text-align: right; background: var(--grain), var(--paper); border-radius: var(--radius-field);
-  box-shadow: var(--shadow-sm); transform: rotate(-1.5deg); line-height: 1.15; }
-.compass-label b { display: block; font-family: var(--font-hand); font-weight: 700; font-size: var(--hand-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.compass-label small { display: block; font-size: var(--text-2xs); color: var(--ink-soft); white-space: nowrap; }
-.compass:hover .compass-label b { color: var(--magenta); }
-.compass-hint { font-style: italic; }
-.compass-hint[hidden] { display: none !important; }
-/* « Y aller » : le mot souligné au pinceau, comme les onglets */
-.compass-go { display: inline-block; margin-top: 3px; padding: 0 2px 3px; font-weight: var(--weight-bold); font-size: var(--text-sm); color: var(--magenta);
-  background: var(--brush) center bottom / 100% 6px no-repeat; }
-@media (min-width: 900px) { .compass { --fab-base: 0px; right: var(--space-8); } body.bureau .compass { z-index: calc(var(--z-desk) + 60); } }
-@media (max-width: 899px) { body.bureau .compass { bottom: calc(130px + var(--fab-size) + 18px + var(--safe-bottom)); } }
-@media (orientation: landscape) and (max-height: 560px) and (min-width: 830px) { .compass { --fab-base: 0px; } }
-@media (orientation: landscape) and (max-height: 560px) and (max-width: 829px) { .compass { bottom: calc(var(--fab-base, var(--sheet-half)) + 18px + var(--fab-size) + 14px); } }
-
 /* « Avant de partir » : chaque ligne de la liste écrite à la main, comme les titres (coche toujours au stylo bleu) */
 .check label > span:last-child { font-family: var(--font-hand); font-weight: var(--weight-semi, 600); font-size: var(--hand-sm); line-height: 1.15; color: var(--ink); }
 .check.done label > span:last-child { color: var(--ink-soft); }

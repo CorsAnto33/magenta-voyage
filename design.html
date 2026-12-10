@@ -53,7 +53,6 @@
     .objects figure { margin: 0; }
     .objects figcaption { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); margin-bottom: var(--space-4); }
     .objects .leg { padding-left: 0; }
-    .demo-compass { position: static; justify-content: flex-end; margin: var(--space-8) 0; }
     .env-static { margin: var(--space-6) auto; animation: none; }
     .env-static * { animation: none !important; }
     .env-static .env-flap { transform: none; z-index: 3; }
@@ -103,7 +102,7 @@
   <div class="grid" data-swatches="rose lavender sky mint peach butter butter-light butter-deep"></div>
 
   <h2>Matières des objets</h2>
-  <div class="grid" data-swatches="yarn yarn-dark plane-fold plane-keel pen-ink receipt-paper receipt-ink album-cloth album-page passport-cover passport-gilt env-paper env-seal brass compass-dial stamp-ink-1 stamp-ink-2 stamp-ink-3 stamp-ink-4 stamp-ink-5"></div>
+  <div class="grid" data-swatches="yarn yarn-dark plane-fold plane-keel pen-ink receipt-paper receipt-ink album-cloth album-page passport-cover passport-gilt env-paper env-seal stamp-ink-1 stamp-ink-2 stamp-ink-3 stamp-ink-4 stamp-ink-5"></div>
 
   <h2>Teintes des jours</h2>
   <p class="muted">Jour 1, jour 2… puis on reboucle. Gris rosé : lieu pas encore placé.</p>
@@ -222,9 +221,6 @@
       <button class="album-card" type="button"><span class="album-mini"></span><span><b>L'album</b><br><span class="muted">12 photos, on tourne les pages</span></span></button>
       <button class="passport-card" type="button"><span class="passport-mini"></span><span><b>Le passeport</b><br><span class="muted">un tampon par pays visité</span></span></button>
     </figure>
-    <figure><figcaption>La boussole (carte)</figcaption>
-      <div class="compass demo-compass" id="compassdemo"></div>
-    </figure>
     <figure><figcaption>L'enveloppe du partage</figcaption>
       <div class="env env-static"><div class="env-back"></div><div class="env-card"><span class="env-stamp"></span><b>Londres</b><span>14 → 20 déc.</span></div><div class="env-front"></div><div class="env-flap"></div><div class="env-seal">M</div></div>
       <button type="button" class="text-link" id="playEnv">Voir l'animation</button>
@@ -253,7 +249,7 @@
   </div>
 
   <h2>Se déplacer avec l'app</h2>
-  <p>« Y aller » (papier de la boussole, popup d'un lieu, fiche, ou flèche du jour dans l'agenda) guide jusqu'au lieu avec les codes de Google Maps : indication en haut, temps restant en bas,
+  <p>« Y aller » (popup d'un lieu, fiche, ou flèche du jour dans l'agenda) guide jusqu'au lieu avec les codes de Google Maps : indication en haut, temps restant en bas,
     point bleu avec son faisceau, trajet à pied en points bleus, métro à la couleur de sa ligne, « Recentrer » si l'on a bougé la carte. La carte tourne dans le sens de la marche.</p>
   <div class="nav-demo">
     <div class="nav-top"><div class="nav-step"><span class="nav-arrow"><svg viewBox="0 0 24 24"><path d="M12 21 V12 Q12 11 14 11 L20 11 M15.1 7.6 L20 11 L15.1 14.4"/></svg></span>
@@ -368,13 +364,6 @@
   const drawChecks = (fresh) => { cd.innerHTML = items.map(([t, d], i) => `<div class="check ${d ? 'done' : ''}"><label class="grow"><input type="checkbox" data-i="${i}" ${d ? 'checked' : ''}><span class="pen-box" aria-hidden="true">${tick(i === fresh)}</span><span>${t}</span></label></div>`).join(''); };
   drawChecks(-1);
   cd.addEventListener('change', (e) => { const i = +e.target.dataset.i; items[i][1] = e.target.checked; drawChecks(e.target.checked ? i : -1); });
-  // boussole (objets.js)
-  document.getElementById('compassdemo').innerHTML = `<span class="compass-body" aria-hidden="true"><span class="compass-bail"></span><span class="compass-dial">
-    <svg viewBox="-50 -50 100 100"><g class="compass-ticks">${Array.from({ length: 36 }, (_, i) => `<path d="M0 -40 V${i % 9 === 0 ? -33 : i % 3 === 0 ? -35.5 : -37.5}" transform="rotate(${i * 10})"/>`).join('')}</g>
-    <text y="-22" class="compass-n">N</text><text x="24" y="3.5">E</text><text y="29">S</text><text x="-24" y="3.5">O</text>
-    <path class="compass-rose" d="M0 -14 L3 -3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3 -3 Z"/></svg>
-    <span class="compass-needle" style="transform:rotate(38deg)"><i></i><i></i></span><span class="compass-pivot"></span><span class="compass-glass"></span></span></span>
-    <span class="compass-label"><b>Tate Modern</b><small>à 850 m, un peu sur la droite</small><span class="compass-go">Y aller</span></span>`;
   // feuilles du petit bureau
   document.querySelectorAll('[data-desk]').forEach((g) => { g.innerHTML = g.dataset.desk.split(' ').map((x) => { const [n, l] = x.split(':'); return `<div class="sw"><i style="background:var(--desk-paper-${n}), var(--grain), var(--paper)"></i><div><b>${l}</b>--desk-paper-${n}</div></div>`; }).join(''); });
   // enveloppe et corbeille : mêmes animations que dans l'app (carnet.js playEnvelope, app.js crumple)

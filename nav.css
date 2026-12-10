@@ -2,7 +2,7 @@
    Tokens : tokens.css §15. Règles : DESIGN.md §16. */
 
 /* pendant le trajet, il ne reste que la carte et le guidage */
-body.navigating .topbar, body.navigating #sheet, body.navigating .fab, body.navigating .compass,
+body.navigating .topbar, body.navigating #sheet, body.navigating .fab,
 body.navigating .leaflet-control-container, body.navigating .desk-win, body.navigating .desk-dock,
 body.navigating .panel-resize, body.navigating #installHint { display: none !important; }
 body.navigating #map::after { display: none; }           /* la lampe ne tourne pas avec la carte */
