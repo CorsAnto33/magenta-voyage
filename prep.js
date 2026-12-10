@@ -184,6 +184,7 @@ async function shrinkImage(file) {
 
 /* ================= onglet ================= */
 let prepView = localStorage.getItem('mv.prepView') || 'budget';
+if (!['budget', 'stays', 'check'].includes(prepView)) prepView = 'budget';  // valeur abîmée ou d'une ancienne version : on n'affiche pas une page blanche
 function renderPrep() {
   const el = $('#tab-prep'); if (!el) return;
   const views = { budget: 'Budget', stays: 'Hôtels', check: 'Avant de partir' };

@@ -534,6 +534,8 @@
     return { done, failed };
   }
   const MAX_VIEW_TILES = 500;
+  // « ce téléphone » ou « cet ordinateur » selon l'écran (même seuil que le bureau, desktop.js)
+  const ici = () => (matchMedia('(min-width: 900px)').matches ? 'cet ordinateur' : 'ce téléphone');
   // voyages déjà gardés sur ce téléphone : { [id du voyage]: { at, sig } }
   const OFF_KEY = 'mv.offline.v1';
   const offDone = loadJSON(OFF_KEY);
@@ -568,7 +570,7 @@
     if (offlineRun.stop) return;
     await Promise.all(t.days.map((d) => { const l = wxLoc(d); return l && d.date ? forecast(l).catch(() => {}) : null; }));
     if (r.failed <= r.done * 0.2) { offDone[t.id] = { at: todayISO(), sig: placesSig(t) }; saveJSON(OFF_KEY, offDone); }
-    lastSay = `C'est prêt : ${r.done - r.failed} morceaux de carte et ${places.length} lieux gardés sur ce téléphone.` + (r.failed ? ` ${r.failed} morceaux n'ont pas pu se charger, relancez plus tard pour les compléter.` : '');
+    lastSay = `C'est prêt : ${r.done - r.failed} morceaux de carte et ${places.length} lieux gardés sur ${ici()}.` + (r.failed ? ` ${r.failed} morceaux n'ont pas pu se charger, relancez plus tard pour les compléter.` : '');
     return true;
   }
   let lastSay = '';
@@ -589,7 +591,7 @@
         <button class="btn light" id="offView">${offlineRun ? 'Arrêter' : 'Garder la zone affichée'}</button>
       </div>
       <p class="muted off-status">${offlineRun ? esc(lastSay || 'Téléchargement en cours…') : lastSay ? esc(lastSay)
-        : fresh ? `Gardé sur ce téléphone le ${esc(fmtDate(done.at))}.` : t.places.length ? `Environ ${tiles.size} morceaux de carte, ${mb} Mo${satNote()}.` : 'Ajoutez des lieux pour préparer le voyage.'}</p>`;
+        : fresh ? `Gardé sur ${ici()} le ${esc(fmtDate(done.at))}.` : t.places.length ? `Environ ${tiles.size} morceaux de carte, ${mb} Mo${satNote()}.` : 'Ajoutez des lieux pour préparer le voyage.'}</p>`;
     $('#offTrip', box).addEventListener('click', () => runOffline(() => prepareTrip(sayAll), sayAll));
     $('#offView', box).addEventListener('click', () => {
       if (offlineRun) { offlineRun.stop = true; return; }
@@ -610,15 +612,15 @@
     if (!t.places.length || !first || last < today || daysBetween(today, first) > 14) { box.innerHTML = ''; return; }
     const done = offDone[t.id]; const fresh = done && done.sig === placesSig(t);
     if (fresh && !offlineRun) {
-      box.innerHTML = `<p class="off-ok">Carte, photos et horaires gardés sur ce téléphone le ${esc(fmtDate(done.at))} : tout reste lisible sans réseau.</p>`;
+      box.innerHTML = `<p class="off-ok">Carte, photos et horaires gardés sur ${ici()} le ${esc(fmtDate(done.at))} : tout reste lisible sans réseau.</p>`;
       return;
     }
     const n = daysBetween(today, first);
     const when = n > 1 ? `${t.name} dans ${n} jours.` : n === 1 ? `${t.name}, c'est demain.` : `Bon voyage à ${t.name} !`;
     const mb = tileMb(tripTiles(t.places).size);
     box.innerHTML = `<div class="off-note">
-      <p><b>${esc(when)}</b> ${done ? 'Des lieux ont changé depuis la dernière fois : gardez-les aussi' : 'Pour lire la carte dans le métro ou l\'avion, sans réseau, gardez-la sur ce téléphone avec les photos et les horaires'} (environ ${mb} Mo${satNote()}, plutôt en wifi).</p>
-      <button type="button" class="btn small" data-offgo>${offlineRun ? 'Arrêter' : 'Garder sur le téléphone'}</button>
+      <p><b>${esc(when)}</b> ${done ? 'Des lieux ont changé depuis la dernière fois : gardez-les aussi' : 'Pour lire la carte dans le métro ou l\'avion, sans réseau, gardez-la sur ' + ici() + ' avec les photos et les horaires'} (environ ${mb} Mo${satNote()}, plutôt en wifi).</p>
+      <button type="button" class="btn small" data-offgo>${offlineRun ? 'Arrêter' : (ici() === 'ce téléphone' ? 'Garder sur le téléphone' : 'Garder sur l\'ordinateur')}</button>
       <p class="muted off-status">${offlineRun ? esc(lastSay || 'Téléchargement en cours…') : ''}</p></div>`;
     $('[data-offgo]', box).addEventListener('click', () => runOffline(() => prepareTrip(sayAll), sayAll));
   }

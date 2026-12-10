@@ -1118,12 +1118,18 @@ for (const el of [$('#sheetHandle'), $('.tabs')]) {
     else setSheet(s === 'full' ? 'half' : 'min');
   });
 }
+// chaque onglet garde sa place dans la feuille : on revient là où on en était, et un onglet neuf s'ouvre en haut
+const tabScroll = {};
 function showTab(name) {
+  const body = $('.sheet-body');
+  if (body && name !== currentTab) tabScroll[currentTab] = body.scrollTop;
+  const back = name !== currentTab;
   currentTab = name;
   $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   $$('.tab-panel').forEach((p) => (p.hidden = p.id !== 'tab-' + name));
   if ($('#sheet').dataset.state === 'min') setSheet('half');
   renderTab();
+  if (body && back) { const y = tabScroll[name] || 0; body.scrollTop = y; requestAnimationFrame(() => { body.scrollTop = y; }); }
 }
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 $('#tripBtn').addEventListener('click', openTrips);
