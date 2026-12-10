@@ -265,3 +265,8 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
 .install-hint { align-self: flex-start; border: 0; padding: var(--space-2) var(--space-6) var(--space-2); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); color: var(--ink);
   background: var(--wash-tape-mint); transform: rotate(.8deg); filter: var(--shadow-tape); }
 .install-hint .x { margin-left: var(--space-4); padding: 0 var(--space-2); color: var(--ink-soft); }
+
+/* ---- déménagement vers maggiemonde.fr (demenagement.js) ---- */
+.move-hint { background: var(--wash-tape); transform: rotate(-.6deg); text-align: left; }
+.move-bar { height: 10px; border-radius: 2px; background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.move-bar > span { display: block; height: 100%; background: var(--brush) left center / 100% 100% no-repeat, rgb(var(--rose-rgb) / .35); transition: width .4s var(--ease-paper); }

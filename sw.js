@@ -1,6 +1,6 @@
 /* Service worker : l'appli fonctionne hors ligne, et les morceaux de carte déjà vus restent disponibles. */
-const VERSION = 'mv-v75';
-const SHELL = ['./', 'index.html', 'tokens.css', 'style.css', 'app.js', 'info.js', 'info.css', 'prep.js', 'prep.css', 'carnet.js', 'carnet.css', 'album.js', 'objets.js', 'drive.js', 'desktop.js', 'desktop.css', 'objets.css', 'nav.js', 'nav.css', 'importer.js', 'importer.css', 'voir.html', 'voir.js', 'data/pays.json', 'manifest.webmanifest',
+const VERSION = 'mv-v76';
+const SHELL = ['./', 'index.html', 'tokens.css', 'style.css', 'app.js', 'info.js', 'info.css', 'prep.js', 'prep.css', 'carnet.js', 'carnet.css', 'album.js', 'objets.js', 'drive.js', 'desktop.js', 'desktop.css', 'objets.css', 'nav.js', 'nav.css', 'importer.js', 'importer.css', 'demenagement.js', 'voir.html', 'voir.js', 'data/pays.json', 'manifest.webmanifest',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
   'fonts/caveat-latin-600-normal.woff2', 'fonts/caveat-latin-700-normal.woff2', 'fonts/nunito-latin-400-normal.woff2',

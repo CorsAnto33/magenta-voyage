@@ -1,0 +1,10 @@
+{
+  // Hébergement Cloudflare (gratuit) de maggiemonde.fr : simple dossier de fichiers, sans programme côté serveur.
+  "name": "maggiemonde",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",
+    // garder les adresses telles quelles (index.html, voir.html) : le service worker les met en cache sous ces noms
+    "html_handling": "none"
+  }
+}
