@@ -371,16 +371,6 @@
   --receipt-ink: #4a3d4a;             /* impression thermique, un peu passée */
   --staple: linear-gradient(180deg, #eef0f2, #a9adb3 55%, #7d8188);  /* agrafe en acier */
 }
-/* la boussole posée sur la carte (objets.js, objets.css) */
-:root {
-  --brass: #c9a25a;                   /* laiton */
-  --brass-dark: #8a6a2e;
-  --brass-light: #f0d9a0;
-  --compass-dial: #fbf6ec;            /* cadran crème, comme les pages de l'album */
-  --steel: #d9dce0;                   /* moitié acier de l'aiguille */
-  --steel-dark: #a3a8ae;
-  --compass-size: 66px;
-}
 
 /* =========== 15. SE DÉPLACER AVEC L'APP (nav.js, nav.css) ===========
    Les codes de Google Maps (l'app de Magenta) en version papier : point bleu, trajet à pied en
