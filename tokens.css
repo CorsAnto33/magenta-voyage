@@ -10,6 +10,7 @@
    12 ordinateur · 13 petit bureau · 14 objets du bureau (objets.css)
    15 se déplacer avec l'app (nav.js, nav.css)
    16 coller un programme (importer.js, importer.css)
+   17 carte du monde à colorier (carnet.js, carnet.css)
    ===================================================================== */
 
 /* ---------- polices (auto-hébergées, aucune requête externe) ---------- */
@@ -403,4 +404,17 @@
   --notepad-margin: rgb(var(--magenta-rgb) / .35);  /* trait de marge du bloc-notes */
   --notepad-step: 26px;               /* interligne du bloc-notes */
   --late: var(--brick);               /* heure prévue qu'on ne tient plus (trajet trop long) */
+}
+
+/* =========== 17. CARTE DU MONDE À COLORIER (carnet.js openWorldMap, carnet.css) ===========
+   Chaque pays, territoire d'outre-mer ou grande île se colorie à part (data/pays.json).
+   Toucher un coin = une fiche de papier scotchée en bas : « Arrivée le … » au stylo bleu. */
+:root {
+  --world-sea: rgb(var(--sky-rgb) / .35);          /* la mer, derrière les pays */
+  --world-dot: 5px;                                 /* rond des tout petits (Monaco, Hong Kong, Martinique), comme dans un atlas */
+  --world-dot-picked: 7px;
+  --slip-paper: var(--paper);                       /* la fiche « quand ? » */
+  --slip-tilt: -.7deg;                              /* scotchée un peu de travers */
+  --slip-tape: var(--note-tape);                    /* son bout de scotch */
+  --slip-width: 360px;
 }

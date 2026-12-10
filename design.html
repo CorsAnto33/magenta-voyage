@@ -308,6 +308,25 @@
     </div>
     <p class="addr-note">La punaise sera replantée ici en enregistrant, à 1,8 km de sa place actuelle.</p>
   </form>
+  <h2>La carte de mes pays</h2>
+  <p>Chaque pays, territoire d'outre-mer ou grande île se colorie à part : la Corse, la Guyane, la Martinique, Hokkaidō, l'Angleterre…
+    Les tout petits ont un rond, comme dans un atlas. Toucher un coin pose une fiche scotchée : la date d'arrivée au stylo bleu, le départ si on veut,
+    ou seulement l'année. C'est cette date qui va sur le tampon du passeport (toucher un tampon ouvre la même fiche).</p>
+  <div style="position:relative;height:330px;max-width:420px;border-radius:var(--radius-field);overflow:hidden;background:var(--grain),var(--world-sea)">
+    <svg viewBox="0 0 420 330" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+      <path d="M150 20 L235 35 L262 90 L240 150 L180 165 L120 140 L100 80 Z" style="fill:var(--day-3);fill-opacity:.85;stroke:var(--day-3)"/>
+      <path d="M290 120 l14 -6 l6 22 l-8 30 l-12 -10 z" style="fill:var(--paper);fill-opacity:.7;stroke:var(--magenta);stroke-width:2.4"/>
+      <circle cx="350" cy="60" r="5" style="fill:var(--paper);stroke:var(--ink-faint);stroke-width:1.2"/>
+    </svg>
+    <div class="world-slip" style="animation:none;bottom:14px">
+      <span class="slip-tape" aria-hidden="true"></span>
+      <div class="ws-title">Corse<small>France</small></div>
+      <div class="ws-line"><span>Arrivée le</span><label class="visit-date"><span class="visit-date-ink">2 août 2024</span></label></div>
+      <div class="ws-line"><span>Départ le</span><label class="visit-date"><span class="visit-date-ink"><i>facultatif</i></span></label></div>
+      <button type="button" class="ws-switch">Je ne me souviens que de l'année</button>
+      <div class="ws-actions"><button type="button" class="btn danger">Effacer la couleur</button><span class="grow"></span><button type="button" class="btn ghost small">Annuler</button><button type="button" class="btn small">Enregistrer</button></div>
+    </div>
+  </div>
 </main>
 <script>
   const css = getComputedStyle(document.documentElement);

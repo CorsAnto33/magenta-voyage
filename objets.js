@@ -14,23 +14,14 @@
     let h = 0x9e3779b9; for (const c of String(s)) { h = Math.imul(h ^ c.charCodeAt(0), 0x5bd1e995); h ^= h >>> 13; }
     return (Math.imul(h ^ (h >>> 15), 0x27d4eb2d) ^ (h >>> 16)) >>> 0;
   };
-  const stampDate = (iso) => { if (!iso) return ''; const d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? '' : `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
-  const longDate = (iso) => new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const stampDate = (iso) => { if (!iso) return ''; if (String(iso).length === 4) return String(iso); const d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? '' : `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+  const longDate = (iso) => String(iso).length === 4 ? 'en ' + iso : new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   const upper = (s) => String(s || '').toLocaleUpperCase('fr-FR');
   const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || []; } catch (e) { return []; } };
 
-  /** Les pays visités, du premier au dernier : date et ville de la première visite. */
-  function stamps() {
-    const st = countryStatus(); const out = [];
-    for (const [cc, s] of Object.entries(st)) {
-      if (s !== 'visited') continue;
-      const places = state.trips.flatMap((t) => t.places).filter((p) => p.cc === cc && p.done).sort((a, b) => String(a.visitedAt || '9').localeCompare(String(b.visitedAt || '9')));
-      const first = places[0];
-      const at = first?.visitedAt || (state.countries?.[cc]?.at ? new Date(state.countries[cc].at).toISOString().slice(0, 10) : '');
-      out.push({ cc, name: countryName(cc), city: first?.city || '', at });
-    }
-    return out.sort((a, b) => String(a.at || '9').localeCompare(String(b.at || '9')) || a.name.localeCompare(b.name, 'fr'));
-  }
+  /** Les pays visités, du premier au dernier : date de la première arrivée (écrite sur la carte du monde, sinon le jour du premier lieu visité)
+   *  et ville du premier lieu visité. Calculés dans carnet.js (countryStamps), qui sait dans quel coin de carte est chaque lieu. */
+  const stamps = () => countryStamps();
 
   /* un tampon : forme et encre choisies selon le pays, toujours les mêmes pour un même pays */
   const SHAPES = ['round', 'rect', 'octo', 'round', 'arch'];
@@ -54,7 +45,7 @@
       body = `<rect x="-58" y="-34" width="116" height="68" rx="5" fill="none" stroke-width="3"/><rect x="-53" y="-29" width="106" height="58" rx="2" fill="none" stroke-width="1"/>
         <text y="-12" font-size="${13 * fit(name, 13)}" letter-spacing="1" font-weight="800" text-anchor="middle">${esc(name)}</text>
         <path d="M-44 -5 H44" stroke-width="1"/>
-        <text y="9" font-size="7.4" letter-spacing=".6" font-weight="700" text-anchor="middle">ADMIS · ${esc(date)}</text>
+        <text y="9" font-size="7.4" letter-spacing=".6" font-weight="700" text-anchor="middle">ADMIS${date ? ' · ' + esc(date) : ''}</text>
         <text y="22" font-size="${7 * fit(city, 18)}" letter-spacing="1" font-weight="700" text-anchor="middle">${esc(city || 'ARRIVÉE')}</text>`;
     } else if (shape === 'octo') {
       body = `<path d="M-22 -50 H22 L50 -22 V22 L22 50 H-22 L-50 22 V-22 Z" fill="none" stroke-width="3"/><path d="M-19 -43 H19 L43 -19 V19 L19 43 H-19 L-43 19 V-19 Z" fill="none" stroke-width="1"/>
@@ -97,7 +88,8 @@
       const chunk = list.slice(pg * PER_PAGE, (pg + 1) * PER_PAGE);
       const html = chunk.map((s, i) => {
         const isNew = !old.has(s.cc); if (isNew && fresh < 0) fresh = faces.length;
-        return `<div class="pp-slot pp-slot-${i}${isNew ? ' pp-new' : ''}">${stampSvg(s, pg * PER_PAGE + i)}</div>`;
+        // toucher un tampon : changer sa date (un bouton, pour que le livre ne tourne pas la page)
+        return `<div class="pp-slot pp-slot-${i}${isNew ? ' pp-new' : ''}"><button type="button" class="pp-stamp-btn" data-stamp="${esc(s.cc)}" title="Changer la date">${stampSvg(s, pg * PER_PAGE + i)}</button></div>`;
       }).join('');
       faces.push({ kind: 'page', html: `<div class="pp-visas"><span class="pp-visas-title">Visas</span>${html}
         ${!list.length && pg === 0 ? '<p class="pp-empty">Cochez un lieu « visité » dans sa fiche : son pays viendra se tamponner ici.</p>' : ''}
@@ -120,7 +112,20 @@
     cls: 'passport-dlg',
     buildFaces: () => (faces = buildFaces()),
     names: { end: 'Fin du passeport', close: 'Fermer le passeport' },
-    setup: (dlg) => { dlg.insertAdjacentHTML('beforeend', INK_FILTER); $('.al-hint', dlg).textContent = 'Tirez le coin d\'une page pour feuilleter'; },
+    setup: (dlg, refresh) => {
+      dlg.insertAdjacentHTML('beforeend', INK_FILTER); $('.al-hint', dlg).textContent = 'Tirez le coin d\'une page pour feuilleter, touchez un tampon pour changer sa date';
+      // la date d'un tampon se corrige sur une fiche, comme sur la carte du monde
+      $('.al-book', dlg).addEventListener('click', (e) => {
+        const b = e.target.closest('[data-stamp]'); if (!b) return;
+        const s = stamps().find((x) => x.cc === b.dataset.stamp); if (!s) return;
+        $('.world-slip', dlg)?.remove();
+        const close = () => slip.remove();
+        const slip = dateSlip({ title: s.name, note: s.regions.length > 1 ? 'La date du tampon est la première arrivée dans le pays.' : '', d: s.at, d2: '', noEnd: true, okLabel: 'Enregistrer',
+          onOk: (d) => { window.mvStampDate(s.cc, d); close(); refresh(); toast('Tampon ' + s.name + (d ? ' : ' + stampDate(d).toLowerCase() : ' : sans date')); },
+          onCancel: close });
+        slip.classList.add('pp-slip'); dlg.append(slip);
+      });
+    },
     opened: (dlg) => {
       // la photo d'identité : la toute première photo du carnet, s'il y en a une
       PhotoDB.all().then((l) => {

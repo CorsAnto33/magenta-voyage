@@ -340,6 +340,8 @@ dialog.nudge { animation: dlg-nudge .35s ease; }
 .pp-backside .pp-num, .al-backside .pp-num { right: auto; left: 0; }
 .pp-empty { position: absolute; inset: 30% 6% auto; text-align: center; color: var(--ink-soft); font-size: var(--text-sm); }
 .pp-slot { position: absolute; width: 64%; }
+.pp-stamp-btn { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pp-stamp-btn:focus-visible { outline: 2.5px dashed var(--magenta); outline-offset: 2px; }
 .pp-slot-0 { left: 2%; top: 6%; }
 .pp-slot-1 { right: 0; top: 36%; width: 60%; }
 .pp-slot-2 { left: 6%; top: 66%; width: 58%; }

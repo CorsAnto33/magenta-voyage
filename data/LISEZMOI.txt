@@ -1,1 +1,4 @@
-Frontières : Natural Earth (domaine public), simplifiées.
+Frontières : Natural Earth 1:10m « map units » (domaine public), simplifiées (mapshaper 5 %, keep-shapes).
+Territoires d'outre-mer à part ; grandes îles et régions découpées (Corse, Sicile, Sardaigne, Baléares, Canaries, Alaska, Hawaï,
+Hokkaidō, Shikoku, Kyūshū, Okinawa, Hainan, Crète, Tasmanie, Île du Sud, Svalbard, Galápagos, Bornéo malaisien, Jeju, Andaman,
+Île de Pâques, Terre-Neuve, Bornholm, Bali). Royaume-Uni en 4 nations. stamps = pays du tampon et son morceau principal. Scripts : split.py + final.py (dossier du projet magenta-voyage/carte-pays).

@@ -149,29 +149,165 @@ async function viewPhoto(id, after) {
 }
 
 /* ================= pays visités ================= */
-const COUNTRY_NAMES = {};  // code -> nom français (rempli par la carte des pays)
-let countriesGeo = null;
+/* data/pays.json : un morceau de carte par pays, par territoire d'outre-mer (Guyane, La Réunion…) et par grande île ou région
+   qu'on visite à part (Corse, Sicile, Hokkaidō, Angleterre, Écosse…). Chaque morceau : id, n (son nom), s (le pays du tampon),
+   p (le pays dont dépend un territoire : FR pour la Martinique), c (le centre, pour les tout petits qu'on dessine d'un rond). En haut du fichier, stamps : {pays: {n: nom, m: morceau principal}}.
+   state.countries[id] = {v: colorié ou non, at: quand on l'a touché (pour la synchro), d: arrivée ('2024-05-03' ou '2024'), d2: départ}.
+   Les anciennes clés (un code pays) valent pour le morceau principal de ce pays. */
+const COUNTRY_NAMES = {};  // code du tampon -> nom français
+let countriesGeo = null, REG = null;
+function geoBox(g) {
+  let a = 180, b = 90, c = -180, e = -90;
+  for (const poly of g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates]) for (const [x, y] of poly[0]) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > e) e = y; }
+  return [a, b, c, e];
+}
 async function loadCountries() {
   if (!countriesGeo) {
-    countriesGeo = await (await fetch('data/pays.json')).json();
-    for (const f of countriesGeo.features) if (f.properties.a2) COUNTRY_NAMES[f.properties.a2] = f.properties.n;
+    const geo = await (await fetch('data/pays.json')).json();
+    const byId = {};
+    for (const f of geo.features) { f.box = geoBox(f.geometry); byId[f.properties.id] = f; }
+    for (const [s, x] of Object.entries(geo.stamps || {})) COUNTRY_NAMES[s] = x.n;
+    REG = { byId, stamps: geo.stamps || {} };
+    countriesGeo = geo;
   }
   return countriesGeo;
 }
-/** {code: 'visited' | 'planned'} : visité = un lieu coché ou colorié à la main ; prévu = un lieu dans un voyage. */
+const inRing = (x, y, r) => { let o = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) o = !o; return o; };
+const placeRegionCache = new Map();
+/** Le morceau de carte où se trouve un lieu (la Corse pour Ajaccio, la Guyane pour Cayenne). */
+function placeRegion(p) {
+  if (!REG) return p.cc || null;
+  const k = p.lat + ',' + p.lon + ',' + (p.cc || '');
+  if (placeRegionCache.has(k)) return placeRegionCache.get(k);
+  let id = null;
+  if (p.lat != null && p.lon != null) {
+    for (const f of countriesGeo.features) {
+      const [a, b, c, e] = f.box; if (p.lon < a || p.lon > c || p.lat < b || p.lat > e) continue;
+      const g = f.geometry;
+      if ((g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates]).some((poly) => inRing(p.lon, p.lat, poly[0]))) { id = f.properties.id; break; }
+    }
+    // au bord de l'eau, la carte simplifiée peut laisser le point dans la mer : le morceau le plus proche du même pays
+    if (!id && p.cc) {
+      let best = Infinity;
+      for (const f of countriesGeo.features) {
+        if (f.properties.s !== p.cc) continue;
+        const [a, b, c, e] = f.box; const dx = Math.max(a - p.lon, 0, p.lon - c), dy = Math.max(b - p.lat, 0, p.lat - e); const dd = dx * dx + dy * dy;
+        if (dd < best) { best = dd; id = f.properties.id; }
+      }
+    }
+  }
+  id ||= REG.stamps[p.cc]?.m || null;
+  placeRegionCache.set(k, id);
+  return id;
+}
+const stampOf = (id) => REG?.byId[id]?.properties.s || id;
+const regionName = (id) => REG?.byId[id]?.properties.n || COUNTRY_NAMES[id] || id;
+/** Ce que la main a décidé pour chaque morceau (les anciennes clés « pays » comptent pour le morceau principal). */
+function handChoices() {
+  const out = {};
+  for (const [k, v] of Object.entries(state.countries || {})) {
+    const id = !REG || REG.byId[k] ? k : REG.stamps[k]?.m; if (!id) continue;
+    if (!out[id] || (v.at || 0) > (out[id].at || 0)) out[id] = v;
+  }
+  return out;
+}
+/** {morceau: {st: 'visited' | 'planned', d, d2, auto, places}} : visité = un lieu coché ou colorié à la main ; prévu = un lieu dans un voyage.
+ *  La date : celle écrite à la main, sinon le jour du premier lieu visité là-bas, sinon rien (pas de date inventée). */
+function regionStatus() {
+  const out = {};
+  for (const t of state.trips) for (const p of t.places) {
+    const id = placeRegion(p); if (!id) continue;
+    const o = out[id] ||= { st: 'planned', d: '', places: [] };
+    if (p.done) { o.st = 'visited'; o.places.push(p); if (p.visitedAt && (!o.pd || p.visitedAt < o.pd)) o.pd = p.visitedAt; }
+  }
+  for (const [id, h] of Object.entries(handChoices())) {
+    if (h.v) { const o = out[id] ||= { places: [] }; o.st = 'visited'; o.hand = h; }
+    else if (out[id]) { out[id].hand = h; if (out[id].st === 'visited') out[id].st = 'planned'; }
+  }
+  for (const o of Object.values(out)) {
+    o.auto = o.st === 'visited' && !o.hand?.v;
+    o.d = (o.st === 'visited' && (o.hand?.d || o.pd)) || '';
+    o.d2 = (o.st === 'visited' && o.hand?.d && o.hand.d2) || '';
+  }
+  return out;
+}
+/** Par pays (code du tampon) : 'visited' | 'planned'. */
 function countryStatus() {
   const st = {};
-  for (const t of state.trips) for (const p of t.places) {
-    if (!p.cc) continue;
-    if (p.done) st[p.cc] = 'visited'; else if (!st[p.cc]) st[p.cc] = 'planned';
-  }
-  for (const [cc, v] of Object.entries(state.countries || {})) {
-    if (v.v) st[cc] = 'visited'; else if (st[cc] === 'visited') st[cc] = 'planned';
-  }
+  for (const [id, o] of Object.entries(regionStatus())) { const s = stampOf(id); if (o.st === 'visited') st[s] = 'visited'; else st[s] ||= 'planned'; }
   return st;
+}
+/** Les tampons du passeport : un par pays visité, à la date de la première arrivée connue et dans la ville du premier lieu visité. */
+function countryStamps() {
+  const by = {};
+  for (const [id, o] of Object.entries(regionStatus())) {
+    if (o.st !== 'visited') continue;
+    const s = stampOf(id); const x = by[s] ||= { cc: s, name: countryName(s), city: '', at: '', regions: [] };
+    x.regions.push(id);
+    if (o.d && (!x.at || o.d < x.at)) x.at = o.d;
+    const first = [...o.places].sort((a, b) => String(a.visitedAt || '9').localeCompare(String(b.visitedAt || '9')))[0];
+    if (first?.city && (!x.cityAt || String(first.visitedAt || '9') < x.cityAt)) { x.city = first.city; x.cityAt = String(first.visitedAt || '9'); }
+  }
+  return Object.values(by).sort((a, b) => String(a.at || '9').localeCompare(String(b.at || '9')) || a.name.localeCompare(b.name, 'fr'));
 }
 const countryName = (cc) => COUNTRY_NAMES[cc] || state.trips.flatMap((t) => t.places).find((p) => p.cc === cc)?.country || cc;
 const hashColor = (s) => COLORS[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+/** Écrire une date d'arrivée à la main (d : '2024-05-03', '2024' ou '' pour aucune). */
+function setRegionDate(id, d, d2) {
+  (state.countries ||= {})[id] = { v: true, at: Date.now(), ...(d ? { d } : {}), ...(d && d2 && d2.length === 10 && d2 > d ? { d2 } : {}) };
+  store(); scheduleSync();
+}
+/** Changer la date d'un tampon depuis le passeport : on l'écrit sur le morceau qui donnait cette date (ou le principal). */
+window.mvStampDate = function (cc, d) {
+  const x = countryStamps().find((s) => s.cc === cc); if (!x) return;
+  const rs = regionStatus();
+  const id = x.regions.find((r) => rs[r].d && rs[r].d === x.at) || (x.regions.includes(REG?.stamps[cc]?.m) ? REG.stamps[cc].m : x.regions[0]);
+  setRegionDate(id, d, d && rs[id].d2 && rs[id].d2 > d ? rs[id].d2 : '');
+};
+/** « 3 mai 2024 », « en 2024 » ou « » */
+function fmtArrive(d) {
+  if (!d) return '';
+  if (d.length === 4) return d;
+  return new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** La fiche « Quand y suis-je allée ? » : arrivée (ou seulement l'année), départ facultatif. Rend un élément ; onOk(d, d2) à l'enregistrement.
+ *  Sert à la carte du monde et au passeport (toucher un tampon). */
+function dateSlip({ title, sub, note, d, d2, noEnd, okLabel, onOk, onErase, onCancel }) {
+  const el = document.createElement('div'); el.className = 'world-slip'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Dates de ' + title);
+  let yearOnly = !!d && d.length === 4;
+  const now = new Date().getFullYear();
+  const years = Array.from({ length: now - 1949 }, (_, i) => now - i);
+  const ink = (v) => v ? esc(v.length === 4 ? v : fmtVisit(v)) : '…';
+  const draw = () => {
+    el.innerHTML = `<span class="slip-tape" aria-hidden="true"></span>
+      <div class="ws-title">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>
+      ${note ? `<p class="ws-note">${esc(note)}</p>` : ''}
+      <div class="ws-line"><span>${yearOnly ? 'J\'y suis allée en' : 'Arrivée le'}</span>
+        <label class="visit-date ws-d" title="${yearOnly ? 'Choisir l\'année' : 'Choisir la date'}"><span class="visit-date-ink">${ink(d)}</span>
+          ${yearOnly ? `<select aria-label="Année"><option value=""></option>${years.map((y) => `<option${String(y) === d ? ' selected' : ''}>${y}</option>`).join('')}</select>`
+            : `<input type="date" value="${esc(d || '')}" max="${localISO()}" aria-label="Date d'arrivée">`}</label></div>
+      ${yearOnly || noEnd ? '' : `<div class="ws-line"><span>Départ le</span>
+        <label class="visit-date ws-d2" title="Facultatif"><span class="visit-date-ink">${d2 ? ink(d2) : '<i>facultatif</i>'}</span>
+          <input type="date" value="${esc(d2 || '')}" ${d ? `min="${esc(d)}"` : ''} aria-label="Date de départ, facultatif"></label></div>`}
+      <button type="button" class="ws-switch">${yearOnly ? 'Je connais le jour exact' : 'Je ne me souviens que de l\'année'}</button>
+      <div class="ws-actions">
+        ${onErase ? '<button type="button" class="btn danger" data-erase>Effacer la couleur</button>' : ''}
+        <span class="grow"></span>
+        <button type="button" class="btn ghost small" data-cancel>Annuler</button>
+        <button type="button" class="btn small" data-ok>${esc(okLabel)}</button></div>`;
+    const f1 = $('.ws-d input, .ws-d select', el), f2 = $('.ws-d2 input', el);
+    for (const f of [f1, f2]) if (f?.tagName === 'INPUT') f.addEventListener('click', () => { try { f.showPicker(); } catch (e) { /* le navigateur l'ouvre seul */ } });
+    f1.addEventListener('change', () => { d = f1.value; if (d2 && d && d2 <= d) d2 = ''; draw(); });
+    f2?.addEventListener('change', () => { d2 = f2.value; draw(); });
+    $('.ws-switch', el).onclick = () => { yearOnly = !yearOnly; d = d ? (yearOnly ? d.slice(0, 4) : '') : ''; d2 = ''; draw(); };
+    $('[data-ok]', el).onclick = () => onOk(d || '', yearOnly || noEnd ? '' : d2 || '');
+    $('[data-cancel]', el).onclick = onCancel;
+    $('[data-erase]', el)?.addEventListener('click', onErase);
+  };
+  draw();
+  return el;
+}
 
 async function openWorldMap() {
   let geo;
@@ -181,43 +317,76 @@ async function openWorldMap() {
   dlg = document.createElement('dialog'); dlg.id = 'worldDlg'; dlg.className = 'world-dlg';
   dlg.innerHTML = `<div class="world-head"><div class="grow"><div class="world-title">Mes pays</div><div class="world-count muted"></div></div>
       <button class="btn" data-close>Fermer</button></div>
-    <div id="worldMap"></div>
-    <p class="world-help muted">Touchez un pays pour le colorier, ou pour l'effacer. Les pays où vous avez coché un lieu « visité » se colorient tout seuls. Les pointillés montrent les pays prévus.</p>`;
+    <div class="world-wrap"><div id="worldMap"></div></div>
+    <p class="world-help muted">Touchez un pays, une île ou un territoire pour le colorier et noter quand vous y étiez. La Corse, la Guyane ou Hokkaidō se colorient à part. Les lieux cochés « visité » colorient leur coin tout seuls ; les pointillés montrent ceux qui sont prévus.</p>`;
   document.body.append(dlg);
   dlg.showModal();
-  const wm = L.map($('#worldMap', dlg), { zoomControl: false, attributionControl: false, worldCopyJump: false, minZoom: 1, maxZoom: 7, zoomSnap: 0.25,
+  const wm = L.map($('#worldMap', dlg), { zoomControl: false, attributionControl: false, worldCopyJump: false, minZoom: 1, maxZoom: 8, zoomSnap: 0.25,
     maxBounds: [[-65, -200], [85, 200]], renderer: L.svg({ padding: 0.3 }) });
-  wm.fitBounds([[-50, -150], [75, 160]]);
-  let st = countryStatus();
+  wm.fitBounds([[-50, -150], [75, 160]]); window.mvWorldMap = wm;   // (pour le banc d'essai)
+  let st = regionStatus(); let picked = null;
   const style = (f) => {
-    const cc = f.properties.a2, s = st[cc];
-    if (s === 'visited') return { fillColor: hashColor(cc), fillOpacity: 0.85, color: hashColor(cc), weight: 1.2, opacity: 0.9, className: 'wc-wash' };
-    if (s === 'planned') return { fillColor: tok('paper'), fillOpacity: 0.7, color: tok('magenta'), weight: 1.3, dashArray: '3 4', opacity: 0.8 };
-    return { fillColor: tok('paper'), fillOpacity: 0.55, color: tok('ink-faint'), weight: 0.6, opacity: 0.9 };
+    const id = f.properties.id, s = st[id]?.st, col = hashColor(f.properties.s);
+    const sel = id === picked ? { color: tok('magenta'), weight: 2.4, opacity: 1, dashArray: null } : {};
+    if (s === 'visited') return { fillColor: col, fillOpacity: 0.85, color: col, weight: 1.2, opacity: 0.9, className: 'wc-wash', ...sel };
+    if (s === 'planned') return { fillColor: tok('paper'), fillOpacity: 0.7, color: tok('magenta'), weight: 1.3, dashArray: '3 4', opacity: 0.8, ...sel };
+    return { fillColor: tok('paper'), fillOpacity: 0.55, color: tok('ink-faint'), weight: 0.6, opacity: 0.9, ...sel };
   };
-  const layer = L.geoJSON(geo, { style, onEachFeature: (f, l) => {
-    l.on('click', () => {
-      const cc = f.properties.a2; if (!cc) return toast(f.properties.n);
-      const on = st[cc] !== 'visited';
-      (state.countries ||= {})[cc] = { v: on, at: Date.now() };
-      // un pays effacé à la main alors qu'il a des lieux visités : on garde le choix de la main
-      store(); scheduleSync();
-      st = countryStatus(); layer.setStyle(style); count();
-      toast(f.properties.n + (on ? ' colorié' : (st[cc] === 'planned' ? ' : prévu, pas encore visité' : ' effacé')));
+  // les tout petits (Monaco, Hong Kong, la Martinique…) : un rond par-dessus, comme dans un atlas, pour qu'on puisse les toucher
+  const dotStyle = (f) => { const x = style(f); return { ...x, radius: parseFloat(tok(f.properties.id === picked ? 'world-dot-picked' : 'world-dot')) || 5, weight: Math.max(1.2, x.weight), dashArray: null, className: '' }; };
+  const dots = [];
+  const layer = L.geoJSON(geo, { style, onEachFeature: (f, l) => l.on('click', (e) => { L.DomEvent.stop(e); pick(f, e.latlng); }) }).addTo(wm);
+  for (const f of geo.features) if (f.properties.c) {
+    const m = L.circleMarker(f.properties.c, dotStyle(f)).addTo(wm); m.feature = f; dots.push(m);
+    m.on('click', (e) => { L.DomEvent.stop(e); pick(f, L.latLng(f.properties.c)); });
+  }
+  const restyle = () => { st = regionStatus(); layer.setStyle(style); dots.forEach((m) => m.setStyle(dotStyle(m.feature))); count(); };
+  let slip = null;
+  const closeSlip = () => { slip?.remove(); slip = null; picked = null; layer.setStyle(style); dots.forEach((m) => m.setStyle(dotStyle(m.feature))); };
+  function pick(f, at) {
+    const { id, n, s, p } = f.properties; const o = st[id]; const visited = o?.st === 'visited';
+    slip?.remove(); picked = id; layer.setStyle(style); dots.forEach((m) => m.setStyle(dotStyle(m.feature)));
+    const country = countryName(s);
+    const nPl = o?.places?.length || 0;
+    slip = dateSlip({
+      title: n, sub: country !== n ? country : (p ? countryName(p) : ''),   // la Corse : France ; la Martinique : France aussi
+      note: visited ? (o.auto ? `Colorié tout seul : ${nPl > 1 ? nPl + ' lieux cochés' : 'un lieu coché'} « visité » ici.` : '')
+        : 'Quand y étiez-vous ? La date ira sur le tampon du passeport. Vous pouvez la laisser vide.',
+      d: visited ? o.d : '', d2: visited ? o.d2 : '',
+      okLabel: visited ? 'Enregistrer' : 'Colorier',
+      onOk: (d, d2) => {
+        setRegionDate(id, d, d2); closeSlip(); restyle();
+        toast(visited ? n + (d ? ' : ' + fmtArrive(d) : ' : sans date') : n + ' colorié' + (d ? ', ' + (d.length === 4 ? 'en ' : 'le ') + fmtArrive(d) : ''));
+      },
+      onErase: visited ? () => {
+        state.countries[id] = { v: false, at: Date.now() };   // plus récent qu'une ancienne clé « pays » : c'est lui qui compte
+        store(); scheduleSync(); closeSlip(); restyle();
+        toast(n + (st[id]?.st === 'planned' ? ' : prévu, pas encore visité' : ' effacé'));
+      } : null,
+      onCancel: closeSlip,
     });
-  } }).addTo(wm);
+    $('.world-wrap', dlg).append(slip);
+    // le coin touché ne doit pas finir sous la fiche : on fait glisser la carte vers le haut
+    if (at) {
+      const y = wm.latLngToContainerPoint(at).y, top = slip.offsetTop - 24;
+      if (y > top) wm.panBy([0, y - top / 2]);
+    }
+  }
+  wm.on('click', closeSlip);
   const count = () => {
-    const v = Object.entries(st).filter(([, s]) => s === 'visited').map(([cc]) => countryName(cc)).sort((a, b) => a.localeCompare(b, 'fr'));
-    const pl = Object.values(st).filter((s) => s === 'planned').length;
+    const cs = countryStatus();
+    const v = Object.entries(cs).filter(([, s]) => s === 'visited').map(([cc]) => countryName(cc)).sort((a, b) => a.localeCompare(b, 'fr'));
+    const pl = Object.values(cs).filter((s) => s === 'planned').length;
     $('.world-count', dlg).textContent = (v.length ? v.length + ' pays visité' + (v.length > 1 ? 's' : '') + ' : ' + v.join(', ') : 'Aucun pays colorié pour l\'instant') +
       (pl ? '. ' + pl + ' prévu' + (pl > 1 ? 's' : '') + '.' : '.');
   };
   count();
-  // sur un téléphone le monde entier est minuscule : on cadre d'abord sur les pays visités ou prévus
+  // sur un téléphone le monde entier est minuscule : on cadre d'abord sur les coins visités ou prévus
   const mine = L.latLngBounds([]);
-  layer.eachLayer((l) => { if (st[l.feature.properties.a2] && l.feature.properties.a2 !== 'RU') mine.extend(l.getBounds()); });
+  layer.eachLayer((l) => { const id = l.feature.properties.id; if (st[id] && l.feature.properties.s !== 'RU' && id !== 'US-AK') mine.extend(l.getBounds()); });
   setTimeout(() => { wm.invalidateSize(); if (mine.isValid()) wm.fitBounds(mine.pad(0.5), { maxZoom: 4 }); }, 50);
   $('[data-close]', dlg).onclick = () => dlg.close();
+  dlg.addEventListener('cancel', (e) => { if (slip) { e.preventDefault(); closeSlip(); } });
   dlg.addEventListener('close', () => { wm.remove(); dlg.remove(); if (currentTab === 'carnet') renderCarnet(); });
 }
 
@@ -234,6 +403,7 @@ async function computeStats() {
   const done = all.filter((p) => p.done);
   let km = 0;
   for (const t of state.trips) { const l = visitedOrder(t); for (let i = 1; i < l.length; i++) km += haversine(l[i - 1], l[i]) / 1000; }
+  try { await loadCountries(); } catch (e) { /* hors ligne : par pays, comme avant */ }
   const st = countryStatus();
   let photos = 0; try { photos = await PhotoDB.count(); } catch (e) { /* rien */ }
   const days = new Set(state.trips.flatMap((t) => t.days.filter((d) => t.places.some((p) => p.dayId === d.id && p.done)).map((d) => d.id))).size;
