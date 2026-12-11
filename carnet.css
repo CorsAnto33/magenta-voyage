@@ -154,7 +154,7 @@ html:has(body.voir) { overflow: auto; height: auto; }
 .tapes:empty { display: none; }
 .tape { display: inline-flex; align-items: center; }
 .tape-play { display: flex; align-items: center; gap: 6px; padding: 5px 9px 5px 6px; border: 0; border-radius: 5px 4px 6px 4px; color: var(--ink);
-  background: var(--dicta-window); box-shadow: var(--shadow-sm); }
+  background: var(--dicta-grille);   /* même rose que le haut-parleur (Anthony) */ box-shadow: var(--shadow-sm); }
 .tape-label { padding: 0 8px; border-radius: 2px; background: var(--paper); font-family: var(--font-hand); font-weight: 700; font-size: 19px; line-height: 1.25; }
 .tape-play small { color: var(--ink); font-weight: 700; font-size: var(--text-2xs); }
 .tape.on .tape-play { outline: 2px solid var(--magenta); outline-offset: 2px; }

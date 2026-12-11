@@ -426,7 +426,7 @@
   --dicta-chrome: #e2dfe4;            /* cerclage chromé */
   --dicta-chrome-dark: #9d97a0;
   --dicta-grille: color-mix(in srgb, var(--magenta) 30%, #f6dbe6);   /* tissu rose du haut-parleur */
-  --dicta-window: var(--dicta-grille);   /* fenêtre de la cassette et mini-cassettes : même rose que le haut-parleur (Anthony, 11/12) */
+  --dicta-window: color-mix(in srgb, var(--magenta) 55%, #3e2a3f);   /* fenêtre fumée magenta autour des bobines */
   --dicta-reel: #f3eee9;              /* moyeux blancs des bobines */
   --dicta-key: linear-gradient(180deg, #fffdf9, #eadccb);            /* touches piano crème */
   --dicta-key-edge: #cdbba6;          /* tranche des touches */
