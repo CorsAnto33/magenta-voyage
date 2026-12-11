@@ -543,7 +543,7 @@ function openDicta(spot) {
   // les lieux du jour d'abord, puis les autres du voyage
   const places = [...t.places].sort((a, b) => (b.dayId === d.id) - (a.dayId === d.id) || a.name.localeCompare(b.name, 'fr'));
   // en-tête = où l'on est (le choix fait titre) ; le jour où c'est rangé vient en petit dessous
-  dlg.innerHTML = `<label class="dicta-where"><small>Où suis-je ?</small><select data-spot><option value="">Ma journée</option>${places.map((x) => `<option value="${x.id}"${x === p ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+  dlg.innerHTML = `<label class="dicta-where"><small>Où suis-je ?</small><select data-spot><option value="">Journal du jour</option>${places.map((x) => `<option value="${x.id}"${x === p ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
     <p class="dicta-day">Rangé dans le journal : ${esc(dayTitle(d))}${d.date ? ', ' + esc(d.date === localISO() ? 'aujourd\'hui' : fmtDate(d.date)) : ''}</p>
     ${dictaBlock(d, p)}
     <div class="row"><span class="grow"></span><button type="button" class="btn" data-close>Fermer</button></div>`;
