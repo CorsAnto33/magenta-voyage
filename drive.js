@@ -89,8 +89,9 @@ async function upload(rec) {
   rec.driveId = j.id; rec.pending = false;
   await PhotoDB.add(rec);
   if (hit) {
+    const old = hit.p.photos?.find((x) => x.id === rec.id);  // garde la clé de synchro d'un son (k, f)
     hit.p.photos = (hit.p.photos || []).filter((x) => x.id !== rec.id);
-    hit.p.photos.push({ id: rec.id, d: j.id, at: rec.at, ...(rec.audio && { len: rec.len, s: rec.spot, h: rec.here }) });
+    hit.p.photos.push({ ...old, id: rec.id, d: j.id, at: rec.at, ...(rec.audio && { len: rec.len, s: rec.spot, h: rec.here }) });
     touch(hit.t);
   }
 }
@@ -120,7 +121,7 @@ async function runDrive() {
   const have = new Set(all.map((x) => x.id));
   const pending = all.filter((x) => x.pending || (!x.driveId && x.big));
   const missing = [];
-  for (const t of state.trips) for (const p of [...t.places, ...t.days]) for (const ph of p.photos || []) if (!have.has(ph.id) && !skipped.has(ph.id)) missing.push([p.id, ph]);
+  for (const t of state.trips) for (const p of [...t.places, ...t.days]) for (const ph of p.photos || []) if (ph.d && !have.has(ph.id) && !skipped.has(ph.id)) missing.push([p.id, ph]);
   for (const t of state.trips) for (const ph of t.loosePhotos || []) if (!have.has(ph.id) && !skipped.has(ph.id)) missing.push([null, ph, t.id]);
   driveInfo.pending = pending.length; driveInfo.missing = missing.length;
   const dels = delQueue();
