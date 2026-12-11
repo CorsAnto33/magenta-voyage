@@ -8,7 +8,8 @@ const CACHE_KEY = 'mv.routes.v1';
 // Couleurs lues dans tokens.css (charte : DESIGN.md). Ne jamais écrire de couleur en dur ici :
 // tok('ink'), tok('day-3'), tok('magenta')…
 const ROOT_STYLE = getComputedStyle(document.documentElement);
-const tok = (name) => ROOT_STYLE.getPropertyValue('--' + name).trim();
+// mémorisé : relire un style calculé après un changement de la page force le navigateur à tout recalculer (saccades du zoom)
+const TOK = {}; const tok = (name) => TOK[name] || (TOK[name] = ROOT_STYLE.getPropertyValue('--' + name).trim());
 // teintes des jours : --day-1, --day-2… autant qu'il y en a dans tokens.css
 const COLORS = [];
 for (let i = 1; tok('day-' + i); i++) COLORS.push(tok('day-' + i));
@@ -446,6 +447,8 @@ function syncPinScale(m) {
   m.getContainer().classList.toggle('pins-small', k < 0.62);
 }
 map.on('zoom zoomend', () => syncPinScale(map));
+// pendant un zoom, les effets aquarelle (bords, flous) sont coupés : les redessiner à chaque image fait saccader les téléphones
+map.on('zoomstart zoomend', (e) => map.getContainer().classList.toggle('map-zooming', e.type === 'zoomstart'));
 syncPinScale(map);
 const markersLayer = L.layerGroup().addTo(map);
 const routeLayer = L.layerGroup().addTo(map);
@@ -544,15 +547,21 @@ function yarnShape(a, b, fly) {
   const sag = Math.min(len * 0.045, 18 * k) * (0.3 + 0.7 * Math.abs(dx) / len) * (fly ? 0.25 : 1);
   const C = L.point((A.x + B.x) / 2, (A.y + B.y) / 2 + sag * 2);
   const at = (t) => { const u = 1 - t; return L.point(u * u * A.x + 2 * u * t * C.x + t * t * B.x, u * u * A.y + 2 * u * t * C.y + t * t * B.y); };
-  // points tous les ~1,5 px, avec la distance parcourue
-  const n = Math.max(4, Math.ceil(len / 1.5)); const pts = []; let dist = 0;
+  // points tous les ~3 px, avec la distance parcourue
+  const n = Math.max(4, Math.ceil(len / 3)); let pts = []; let dist = 0;
   for (let i = 0; i <= n; i++) { const p = at(i / n); if (i) dist += p.distanceTo(pts[i - 1].p); pts.push({ p, d: dist }); }
+  // seul le morceau à l'écran (plus une marge d'un écran) est dessiné : zoomé de près, un fil fait des dizaines de milliers de px
+  const sz = map.getSize(), o0 = map.containerPointToLayerPoint([0, 0]);
+  const view = L.bounds(o0.subtract(sz), o0.add(sz.multiplyBy(2)));
+  const i0 = pts.findIndex((x) => view.contains(x.p)); if (i0 < 0) return null;
+  let i1 = pts.length - 1; while (!view.contains(pts[i1].p)) i1--;
+  pts = pts.slice(Math.max(0, i0 - 1), i1 + 2);
   const ll = (p) => map.layerPointToLatLng(p);
   const curve = pts.map((x) => ll(x.p));
   // brins : un petit trait en biais tous les « pas » de torsade
   const pitch = w * 1.35; const strands = []; const hi = [];
   let j = 1;
-  for (let d = pitch * 0.6; d < dist - pitch * 0.4; d += pitch) {
+  for (let d = pitch * 0.6 + Math.max(0, Math.ceil((pts[0].d - pitch * 0.6) / pitch)) * pitch; d < Math.min(dist - pitch * 0.4, pts.at(-1).d); d += pitch) {
     while (j < pts.length - 1 && pts[j].d < d) j++;
     const p0 = pts[j - 1].p, p1 = pts[j].p; const seg = p0.distanceTo(p1) || 1;
     const ux = (p1.x - p0.x) / seg, uy = (p1.y - p0.y) / seg; const nx = -uy, ny = ux;
@@ -593,7 +602,9 @@ function drawYarn(layer, a, b, animate, fly) {
         html: `<span style="transform: rotate(${g.angle.toFixed(1)}deg) scale(${s.toFixed(2)}, ${(flip ? -s : s).toFixed(2)})">${PAPER_PLANE}</span>` }) }).addTo(layer);
   }
 }
+let yarnView = null;        // zoom et zone (en px) déjà couverts par le dernier dessin du fil
 function paintYarn() {
+  const b = map.getPixelBounds(), sz = map.getSize(); yarnView = { z: map.getZoom(), b: L.bounds(b.min.subtract(sz), b.max.add(sz)) };
   yarnLayer.clearLayers(); freeYarn.clearLayers();
   const now = Date.now();
   for (const s of yarnSegs) drawYarn(s.layer, s.a, s.b, now < s.until, s.fly);
@@ -612,7 +623,8 @@ function renderYarn(replayDayId) {
   yarnSeen = seen;
   paintYarn();
 }
-map.on('zoomend viewreset', paintYarn);   // le fil est dessiné en pixels : on le redessine à chaque zoom
+// le fil est dessiné en pixels, pour la partie à l'écran (+ un écran de marge) : on le redessine après un zoom, ou quand on sort de la marge
+map.on('moveend viewreset', () => { if (yarnView?.z !== map.getZoom() || !yarnView.b.contains(map.getPixelBounds())) paintYarn(); });
 function drawRoute(points, geom, color, straight, dayId) {
   routeLayer.clearLayers();
   yarnSegs = yarnSegs.filter((s) => s.layer !== freeYarn);
