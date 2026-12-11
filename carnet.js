@@ -467,8 +467,8 @@ async function renderCarnet() {
             <span class="dicta-keys"><button type="button" class="dicta-rec" data-rec="${g.d.id}" aria-pressed="false" aria-label="Enregistrer le son"></button>
               <button type="button" class="dicta-pen" data-mic="${g.d.id}" aria-pressed="false" aria-label="Dicter pour écrire">${icon('pencil')}</button></span>
             <span class="dicta-legend" aria-hidden="true"><span>son</span><span>écrire</span></span></div>
-          <textarea class="journal-text" data-dayj="${g.d.id}" placeholder="Touchez « écrire » et racontez votre journée, ou « son » pour garder le bruit d'un train, des mouettes…">${esc(g.d.journal || '')}</textarea>
-        </div><div class="tapes" data-tapes="${g.d.id}"></div><button type="button" class="text-link jday-tell" data-tell="${g.d.id}">Raconter ma journée</button>` : ''}</div>`).join('')
+          <textarea class="paste-pad" data-dayj="${g.d.id}" placeholder="Ma journée en quelques mots…">${esc(g.d.journal || '')}</textarea>
+        </div><p class="dicta-live" aria-live="polite"></p><div class="tapes" data-tapes="${g.d.id}"></div><button type="button" class="text-link jday-tell" data-tell="${g.d.id}">Raconter ma journée</button>` : ''}</div>`).join('')
       : `<div class="empty-state" style="padding:12px"><span class="hand">Le carnet attend vos souvenirs</span>
         Ouvrez la fiche d'un lieu et cochez « visité », puis ajoutez vos photos et quelques mots.</div>`}
     ${shareSection(t)}
@@ -518,24 +518,46 @@ function dictate(ta, btn) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const keyboard = () => { ta.focus(); toast('Touchez le micro du clavier et parlez', 4000); };
   if (btn.rec) return btn.rec.stop();
+  if (busy(btn)) return;
   if (!SR) return keyboard();
   const r = btn.rec = new SR(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true;
-  const base = ta.value.trimEnd() ? ta.value.trimEnd() + ' ' : '';
+  const live = liveOf(btn); let done = 0, last = '';
+  // ce qu'on dit s'affiche en direct sous le dictaphone ; seules les phrases comprises vont dans le texte
   r.onresult = (e) => {
-    ta.value = base + [...e.results].map((x) => x[0].transcript.trim()).join(' ');
-    ta.dispatchEvent(new Event('input'));
+    let now = '';
+    for (let i = done; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript.trim();
+      if (!e.results[i].isFinal) { now += ' ' + t; continue; }
+      // Android renvoie parfois la phrase entière depuis le début : on n'ajoute que la suite
+      const add = last && t.startsWith(last) ? t.slice(last.length).trim() : t; last = t; done = i + 1;
+      if (add) { ta.value = (ta.value.trimEnd() ? ta.value.trimEnd() + ' ' : '') + add; ta.dispatchEvent(new Event('input')); }
+    }
+    live.textContent = now.trim() || 'Je vous écoute…'; hears(btn);
   };
+  r.onspeechstart = () => hears(btn);
   r.onerror = (e) => { if (/not-allowed/.test(e.error)) keyboard(); else if (!/no-speech|aborted/.test(e.error)) toast('Le dictaphone n\'entend rien, réessayez'); };
   r.onend = () => { btn.rec = null; onAir(btn, false); };
   try { r.start(); } catch (e) { btn.rec = null; return keyboard(); }
-  onAir(btn, true);
+  onAir(btn, true, 'Je vous écoute… parlez, le texte s\'écrit sur le bloc-notes');
 }
-const onAir = (btn, on) => { btn.closest('.dicta').classList.toggle('on', on); btn.setAttribute('aria-pressed', on); };
+const busy = (btn) => btn.closest('.dicta').classList.contains('on');   // une seule touche à la fois, comme un vrai dictaphone
+const liveOf = (btn) => btn.closest('.jday-say').nextElementSibling;
+const onAir = (btn, on, say = '') => {
+  btn.closest('.dicta').classList.toggle('on', on); btn.setAttribute('aria-pressed', on);
+  if (!on) btn.closest('.dicta').classList.remove('hears');
+  liveOf(btn).textContent = say;
+};
+// les bobines ne tournent que quand une voix ou un son arrive : on voit que c'est pris
+const hears = (btn, on = true) => {
+  const dev = btn.closest('.dicta'); dev.classList.toggle('hears', on);
+  clearTimeout(dev.hearT); if (on) dev.hearT = setTimeout(() => dev.classList.remove('hears'), 900);
+};
 
 /* Enregistrer le son pour de vrai (un train, des mouettes) : gardé sur l'appareil avec les photos (PhotoDB, audio: true),
    envoyé sur le Drive comme elles ; le lien Drive est dans d.photos du jour. */
 async function recordSound(d, btn, done) {
   if (btn.rec) return btn.rec.stop();
+  if (busy(btn)) return;
   if (!window.MediaRecorder) return toast('Ce téléphone ne sait pas enregistrer ici');
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return toast('Le micro est refusé : autorisez-le dans les réglages du téléphone', 4000); }
@@ -549,7 +571,21 @@ async function recordSound(d, btn, done) {
       window.mvDrive?.kick(); done();
     } catch (e) { toast('Le son n\'a pas pu être gardé sur ce téléphone'); }
   };
-  r.start(); onAir(btn, true);
+  r.start(); onAir(btn, true, 'Ça enregistre… touchez encore « son » pour arrêter');
+  // niveau du micro : les bobines tournent quand il y a du bruit, le compteur avance
+  try {
+    const ac = new AudioContext(), an = ac.createAnalyser(), buf = new Uint8Array(an.fftSize);
+    ac.createMediaStreamSource(stream).connect(an);
+    const tick = () => {
+      if (btn.rec !== r) return ac.close();
+      an.getByteTimeDomainData(buf);
+      if (Math.max(...buf) - 128 > 10) hears(btn);
+      const s = Math.round((Date.now() - at) / 1000);
+      liveOf(btn).textContent = 'Ça enregistre ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' · touchez encore « son » pour arrêter';
+      requestAnimationFrame(tick);
+    };
+    tick();
+  } catch (e) { /* sans niveau : les bobines restent sages, l'enregistrement continue */ }
 }
 /* Les sons du jour : une mini-cassette chacun, l'heure écrite sur l'étiquette. Toucher = écouter, la poubelle = effacer (deux appuis). */
 let player = null;
