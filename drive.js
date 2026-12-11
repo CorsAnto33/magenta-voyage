@@ -131,6 +131,7 @@ async function runDrive() {
     for (const rec of pending) { await upload(rec); driveInfo.pending--; refreshUi(); }
     for (const [placeId, ph, tripId] of missing) { await download(placeId, ph, tripId); driveInfo.missing--; refreshUi(); }
     drive.at = Date.now(); driveStore();
+    if (missing.length && currentTab === 'carnet' && !userIsTyping() && !$('.dicta.on')) renderCarnet();
   } catch (e) {
     driveInfo.error = e.message === 'reconnexion' ? 'connexion Google expirée' : 'réseau (' + e.message + ')';
   } finally { driveInfo.busy = false; refreshUi(); }
@@ -140,7 +141,11 @@ const kick = () => { clearTimeout(kickTimer); kickTimer = setTimeout(runDrive, 8
 let uiTimer = null;
 function refreshUi() {
   clearTimeout(uiTimer);
-  uiTimer = setTimeout(() => { const box = $('#driveBox'); if (box && currentTab === 'carnet') renderCarnet(); }, 300);
+  uiTimer = setTimeout(() => {
+    const box = $('#driveBox'); if (!box) return;
+    const t = document.createElement('div'); t.innerHTML = section(); const nb = t.firstElementChild;
+    box.replaceWith(nb); bind(nb, false);
+  }, 300);
 }
 
 /* ---------- section du Carnet ---------- */
@@ -162,7 +167,7 @@ function section() {
       <button class="btn danger" id="driveOff">Ne plus sauvegarder sur cet appareil</button>
     </div></div>`;
 }
-function bind(el) {
+function bind(el, kickAgain = true) {
   const go = async (first) => {
     try { await connectDrive(first); toast('Google Drive relié'); runDrive(); }
     catch (e) { toast(e.message === 'Google injoignable' ? 'Google est injoignable (pas de réseau, ou en Chine)' : 'Connexion à Google annulée'); }
@@ -175,7 +180,7 @@ function bind(el) {
     try { if (drive.token) google?.accounts?.oauth2?.revoke(drive.token, () => {}); } catch (e) { /* rien */ }
     drive = {}; driveStore(); renderCarnet();
   });
-  if (drive.on && !driveInfo.busy) runDriveSoon();
+  if (kickAgain && drive.on && !driveInfo.busy) runDriveSoon();
 }
 let soon = null;
 const runDriveSoon = () => { if (!soon) soon = setTimeout(() => { soon = null; runDrive(); }, 1500); };

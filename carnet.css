@@ -139,7 +139,14 @@ html:has(body.voir) { overflow: auto; height: auto; }
   box-shadow: inset 0 0 0 2px var(--dicta-chrome), inset 1px 2px 4px rgb(var(--ink-rgb) / .5); }
 .reel { width: 19px; height: 19px; border-radius: 50%; background: conic-gradient(var(--dicta-reel) 0 20%, var(--dicta-window) 0 33%, var(--dicta-reel) 0 53%, var(--dicta-window) 0 66%, var(--dicta-reel) 0 86%, var(--dicta-window) 0); border: 3px solid rgb(var(--ink-rgb) / .55); }
 .dicta.on .reel { animation: reel 1.6s linear infinite paused; }
-.dicta.hears .reel { animation-play-state: running; }
+.dicta.hears .reel, .dicta.sound .reel { animation-play-state: running; }
+/* les petites vagues entre les bobines : plates au repos, elles dansent quand une voix ou un son arrive (--lvl = niveau du micro) */
+.dicta-vu { display: flex; align-items: center; gap: 2px; height: 22px; }
+.dicta-vu i { width: 3px; height: 4px; border-radius: 2px; background: var(--dicta-grille); }
+.dicta.hears .dicta-vu i, .dicta.sound .dicta-vu i { height: calc(8px + 14px * var(--lvl, 1)); animation: vu .5s ease-in-out infinite alternate; }
+.dicta-vu i:nth-child(2) { animation-delay: -.2s !important; } .dicta-vu i:nth-child(3) { animation-delay: -.4s !important; }
+.dicta-vu i:nth-child(4) { animation-delay: -.1s !important; } .dicta-vu i:nth-child(5) { animation-delay: -.3s !important; }
+@keyframes vu { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
 .dicta-live { margin: var(--space-3) 0 0; font-family: var(--font-hand); font-size: var(--hand-xs); line-height: 1.2; color: var(--magenta); }
 .dicta-live:empty { display: none; }
 .dicta-keys { display: flex; justify-content: space-around; gap: 3px; }
@@ -162,4 +169,4 @@ html:has(body.voir) { overflow: auto; height: auto; }
 .tape-play small { color: var(--ink); font-weight: 700; font-size: var(--text-2xs); }
 .tape.on .tape-play { outline: 2px solid var(--magenta); outline-offset: 2px; }
 .tape .icon-btn.sure { color: var(--brick); }
-@media (prefers-reduced-motion: reduce) { .dicta.on .reel, .dicta-keys [aria-pressed="true"] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dicta-vu i, .dicta.on .reel, .dicta-keys [aria-pressed="true"] { animation: none; } }
