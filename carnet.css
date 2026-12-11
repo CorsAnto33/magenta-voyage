@@ -130,7 +130,7 @@ html:has(body.voir) { overflow: auto; height: auto; }
 /* ---------- le dictaphone du journal (tokens §18) ---------- */
 .jday-say { display: flex; gap: var(--space-5); align-items: stretch; margin-top: var(--space-4); }
 .jday-say textarea { flex: 1; min-width: 0; min-height: calc(var(--notepad-step) * 5); padding: 9px var(--space-4) 9px 40px; line-height: var(--notepad-step); font-size: var(--text-md); color: var(--ink); background-attachment: local; resize: vertical; }
-.dicta { flex: none; width: 100px; padding: 10px 8px 7px; display: grid; grid-template-rows: auto 1fr auto auto; gap: 7px; transform: rotate(2deg);
+.dicta { flex: none; align-self: start; width: 100px; padding: 10px 8px 7px; display: grid; grid-template-rows: auto 1fr auto auto; gap: 7px; transform: rotate(2deg);
   border-radius: 22px 20px 24px 20px / 18px 18px 22px 20px; background: radial-gradient(ellipse at 30% 15%, rgb(255 255 255 / .8), transparent 45%), linear-gradient(165deg, var(--dicta-body), var(--dicta-body-dark));
   box-shadow: var(--shadow-md), inset -2px -3px 6px rgb(var(--ink-rgb) / .12), inset 2px 2px 3px rgb(255 255 255 / .9); }
 .dicta-grille { justify-self: center; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, rgb(var(--ink-rgb) / .5) 1.2px, transparent 1.6px) 0 0 / 5px 5px, var(--dicta-grille);
