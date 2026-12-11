@@ -172,4 +172,6 @@ html:has(body.voir) { overflow: auto; height: auto; }
 .dicta-view h3 { margin: 0; font-family: var(--font-hand); font-weight: 700; font-size: 24px; line-height: 1.1; }
 .dicta-view h3 small { font-family: var(--font-text); font-weight: 600; font-size: 12px; color: var(--ink-soft); margin-left: 6px; }
 .dicta-view .row { margin-top: var(--space-4); }
+.dicta-where { display: flex; align-items: center; gap: var(--space-4); margin-top: var(--space-3); font-family: var(--font-hand); font-weight: 700; font-size: var(--hand-xs); color: var(--ink-soft); }
+.dicta-where select { flex: 1; min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .dicta.on .reel, .dicta-keys [aria-pressed="true"] { animation: none; } }
