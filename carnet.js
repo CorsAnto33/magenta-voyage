@@ -722,7 +722,7 @@ async function drawTapes(box, d) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const slide = async (b, back) => {
     const dev = b.closest('.jday, dialog')?.querySelector('.dicta'), w = dev?.querySelector('.dicta-window');
-    if (!w || matchMedia('(prefers-reduced-motion: reduce)').matches) return dev?.classList.toggle('loaded', !back);
+    if (!w) return dev?.classList.toggle('loaded', !back);
     dev.classList.add('open'); if (back) dev.classList.remove('loaded'); await wait(280);
     const a = b.getBoundingClientRect(), z = w.getBoundingClientRect(), c = b.cloneNode(true);
     Object.assign(c.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px', margin: 0, zIndex: 50, pointerEvents: 'none', transformOrigin: '50% 50%' });

@@ -219,5 +219,5 @@ html:has(body.voir) { overflow: auto; height: auto; }
 .tapebox-day { margin-top: var(--space-5); }
 .tapebox-day b { font-family: var(--font-hand); font-size: var(--hand-sm); }
 .tapebox-day small { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
-@media (prefers-reduced-motion: reduce) { .dicta.playing .reel { animation: none; } .dicta-window::after { transition: none; } }
+/* pas de coupure « animations réduites » pour la cassette : son mouvement EST le geste demandé (Anthony, PC Windows sans effets d'animation, 11/12) */
 @media (prefers-reduced-motion: reduce) { .dicta.on .reel, .dicta-keys [aria-pressed="true"] { animation: none; } }
