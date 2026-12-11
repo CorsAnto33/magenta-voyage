@@ -675,16 +675,19 @@ async function drawTapes(box, d) {
       <span class="tape-win" aria-hidden="true"><i></i><i></i></span></button>
     <button type="button" class="icon-btn" data-erase="${s.id}" aria-label="Effacer ce son">${icon('trash')}</button></span>`).join('');
   const dev = box.closest('.jday, dialog')?.querySelector('.dicta');
-  const stop = () => { player?.pause(); player = null; $$('.tape.on').forEach((x) => x.classList.remove('on')); $$('.dicta.playing').forEach((x) => x.classList.remove('playing')); };
-  // la cassette glisse dans la fenêtre du dictaphone voisin avant de jouer
-  const slide = (b) => {
-    const w = dev?.querySelector('.dicta-window'); if (!w || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const stop = () => { player?.pause(); player = null; $$('.tape.on').forEach((x) => x.classList.remove('on')); $$('.dicta.playing, .dicta.loaded').forEach((x) => x.classList.remove('playing', 'loaded')); };
+  // comme en vrai : la trappe du dictaphone voisin s'ouvre, la cassette vient s'y poser, la trappe se referme, puis ça joue
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const slide = async (b) => {
+    const w = dev?.querySelector('.dicta-window'); if (!w || matchMedia('(prefers-reduced-motion: reduce)').matches) return dev?.classList.add('loaded');
+    dev.classList.add('open'); await wait(280);
     const a = b.getBoundingClientRect(), z = w.getBoundingClientRect(), c = b.cloneNode(true);
-    Object.assign(c.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', margin: 0, zIndex: 50, pointerEvents: 'none' });
+    Object.assign(c.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px', margin: 0, zIndex: 50, pointerEvents: 'none', transformOrigin: '50% 50%' });
     (b.closest('dialog') || document.body).append(c);
-    const dx = z.left + z.width / 2 - a.left - a.width / 2, dy = z.top + z.height / 2 - a.top - a.height / 2;
-    return c.animate([{ transform: 'none' }, { transform: `translate(${dx * .6}px, ${dy * .6 - 30}px) rotate(-8deg) scale(.7)`, offset: .55 },
-      { transform: `translate(${dx}px, ${dy}px) scale(.3)`, opacity: .2 }], { duration: 650, easing: 'ease-in' }).finished.then(() => c.remove(), () => c.remove());
+    const dx = z.left + z.width / 2 - a.left - a.width / 2, dy = z.top + z.height / 2 - a.top - a.height / 2, k = z.width / a.width;
+    await c.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy - 46}px) scale(${k * 1.15}) rotate(-4deg)`, offset: .7 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: 750, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' }).finished.catch(() => {});
+    dev.classList.add('loaded'); c.remove(); dev.classList.remove('open'); await wait(300);
   };
   $$('[data-play]', box).forEach((b) => b.addEventListener('click', async () => {
     const was = player?.dataset.id; stop();
@@ -707,11 +710,13 @@ async function openTapeBox() {
   let dlg = $('#tapeBox');
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'tapeBox'; dlg.className = 'dicta-view'; document.body.append(dlg); dlg.addEventListener('close', () => { player?.pause(); player = null; }); }
   dlg.innerHTML = `<h3 class="tapebox-title">Ma boîte à cassettes</h3>
-    <div class="dicta tapebox-player" aria-hidden="true"><span class="dicta-grille"></span><span class="dicta-window"><span class="reel"></span><span class="reel"></span></span></div>
+    <div class="dicta tapebox-player"><i class="dicta-lamp" aria-hidden="true"></i><span class="dicta-grille"></span><span class="dicta-window"><span class="reel"></span><span class="reel"></span></span>
+      <span class="dicta-keys"><button type="button" class="dicta-playkey" aria-label="Arrêter la cassette"></button></span><span class="dicta-legend" aria-hidden="true"><span>lecture</span></span></div>
     ${days.length ? days.map((d) => `<div class="tapebox-day"><b>${esc(dayTitle(d))}</b>${d.date ? ' <small>' + esc(fmtDate(d.date)) + '</small>' : ''}<div class="tapes" data-tapes="${d.id}"></div></div>`).join('')
       : '<p class="muted">Pas encore de cassette. Touchez « son » sur le dictaphone (Journal ou bouton de la carte) pour garder un bruit du voyage.</p>'}
     <div class="row"><span class="grow"></span><button type="button" class="btn" data-close>Fermer</button></div>`;
   $('[data-close]', dlg).onclick = () => dlg.close();
+  $('.dicta-playkey', dlg).onclick = () => player?.onended?.();
   $$('[data-tapes]', dlg).forEach((box) => drawTapes(box, dayById(box.dataset.tapes)));
   dlg.showModal();
 }

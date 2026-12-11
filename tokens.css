@@ -431,4 +431,5 @@
   --dicta-key: linear-gradient(180deg, #fffdf9, #eadccb);            /* touches piano crème */
   --dicta-key-edge: #cdbba6;          /* tranche des touches */
   --dicta-led: var(--brick);          /* voyant d'enregistrement */
+  --dicta-tape: #6b4636;              /* bande magnétique marron des cassettes */
 }
