@@ -330,7 +330,7 @@ Demandé par Anthony le 9/12 : pouvoir modifier une adresse après coup.
 
 ## 22. Le dictaphone du journal (carnet.js dictate / recordSound / drawTapes, tokens §18)
 
-- Sous chaque jour du « Journal de ce voyage » : un petit dictaphone à mini-cassette années 60 en bakélite crème (haut-parleur rond rose cerclé de chrome, fenêtre magenta, touches piano, « son / écrire » à la main), posé un peu de travers, et le champ « ma journée » (d.journal, synchronisé, repris par « Raconter ma journée »).
+- Sous chaque jour du « Journal de ce voyage » : un petit dictaphone à mini-cassette années 60 en bakélite crème (haut-parleur rond rose cerclé de chrome, fenêtre et mini-cassettes du même rose que le haut-parleur, touches piano, « son / écrire » à la main), posé un peu de travers, et le champ « ma journée » (d.journal, synchronisé, repris par « Raconter ma journée »).
 - Deux touches : la rouge « son » enregistre le bruit pour de vrai (train, mouettes) ; le stylo « écrire » dicte et le texte s'écrit (Web Speech fr-FR). Pendant l'un ou l'autre, les bobines tournent et la touche luit.
 - Sans dictée possible (iPhone en app installée, micro refusé) : le champ s'ouvre et un mot propose le micro du clavier.
 - Chaque son = une mini-cassette, l'heure écrite à la main sur l'étiquette, la durée à côté ; toucher = écouter, poubelle = effacer en deux appuis. Les sons vivent avec les photos (PhotoDB, audio: true) et partent sur le Drive ; jamais dans l'album ni le compte des photos.
