@@ -2031,5 +2031,14 @@ renderAll();
 setTimeout(() => syncNow(), 1500);
 setTimeout(syncPoll, 15000);
 setTimeout(() => fitAll(), 200);
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // l'app installée reste ouverte des jours en arrière-plan : en revenant dessus, on regarde s'il y a une nouvelle version
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {}));
+  // nouvelle version arrivée : on recharge tout de suite, sauf si Magenta écrit, enregistre, est guidée ou a une fenêtre ouverte (alors au prochain retour)
+  const had = !!navigator.serviceWorker.controller; let fresh = false;
+  const reloadIfCalm = () => { if (fresh && !userIsTyping() && !$('.dicta.on, dialog[open]') && !document.body.classList.contains('navigating')) location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { fresh = had; reloadIfCalm(); });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && reloadIfCalm());
+}
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
