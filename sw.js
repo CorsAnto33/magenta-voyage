@@ -1,5 +1,5 @@
 /* Service worker : l'appli fonctionne hors ligne, et les morceaux de carte déjà vus restent disponibles. */
-const VERSION = 'mv-v91';
+const VERSION = 'mv-v92';
 const SHELL = ['./', 'index.html', 'tokens.css', 'style.css', 'app.js', 'info.js', 'info.css', 'prep.js', 'prep.css', 'carnet.js', 'carnet.css', 'album.js', 'objets.js', 'drive.js', 'desktop.js', 'desktop.css', 'objets.css', 'nav.js', 'nav.css', 'importer.js', 'importer.css', 'pochette.js', 'demenagement.js', 'voir.html', 'voir.js', 'data/pays.json', 'manifest.webmanifest',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
