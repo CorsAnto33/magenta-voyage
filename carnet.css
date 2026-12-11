@@ -159,11 +159,23 @@ html:has(body.voir) { overflow: auto; height: auto; }
 .tapes { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); margin-top: var(--space-4); }
 .tapes:empty { display: none; }
 .tape { display: inline-flex; align-items: center; }
-.tape-play { display: flex; align-items: center; gap: 6px; padding: 5px 9px 5px 6px; border: 0; border-radius: 5px 4px 6px 4px; color: var(--ink);
-  background: var(--dicta-grille);   /* même rose que le haut-parleur (Anthony) */ box-shadow: var(--shadow-sm); }
-.tape-label { padding: 0 8px; border-radius: 2px; background: var(--paper); font-family: var(--font-hand); font-weight: 700; font-size: 19px; line-height: 1.25; }
-.tape-play small { color: var(--ink); font-weight: 700; font-size: var(--text-2xs); }
-.tape.on .tape-play { outline: 2px solid var(--magenta); outline-offset: 2px; }
+.tape-play { display: grid; gap: 5px; width: 150px; padding: 7px 9px 13px; border: 0; border-radius: 6px 5px 7px 5px; color: var(--ink); text-align: left; position: relative;
+  /* une mini-cassette : coque du même rose que le haut-parleur (Anthony), quatre vis, étiquette papier, fenêtre et deux bobines, languette en bas */
+  background: radial-gradient(circle at 5px 5px, rgb(var(--ink-rgb) / .35) 1.4px, transparent 2px), radial-gradient(circle at calc(100% - 5px) 5px, rgb(var(--ink-rgb) / .35) 1.4px, transparent 2px),
+    radial-gradient(circle at 5px calc(100% - 5px), rgb(var(--ink-rgb) / .35) 1.4px, transparent 2px), radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), rgb(var(--ink-rgb) / .35) 1.4px, transparent 2px), var(--dicta-grille);
+  box-shadow: var(--shadow-sm), inset 0 0 0 1px rgb(var(--ink-rgb) / .1); transition: opacity var(--dur-fast); }
+.tape-play::after { content: ""; position: absolute; left: 24%; right: 24%; bottom: 0; height: 9px; background: rgb(var(--ink-rgb) / .13); clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%); }
+.tape-label { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 6px; padding: 1px 7px; border-radius: 2px; background: var(--paper);
+  background-image: repeating-linear-gradient(transparent 0 15px, rgb(var(--ink-rgb) / .08) 15px 16px); }
+.tape-label b { font-family: var(--font-hand); font-weight: 700; font-size: 19px; line-height: 1.2; }
+.tape-label small { color: var(--ink); font-weight: 700; font-size: var(--text-2xs); }
+.tape-label em { grid-column: 1 / -1; font-style: normal; font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tape-win { justify-self: center; display: flex; gap: 26px; padding: 3px 9px; border-radius: 9px; background: var(--dicta-window); box-shadow: inset 1px 2px 3px rgb(var(--ink-rgb) / .5); }
+.tape-win i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgb(var(--ink-rgb) / .5);
+  background: conic-gradient(var(--dicta-reel) 0 20%, var(--dicta-window) 0 33%, var(--dicta-reel) 0 53%, var(--dicta-window) 0 66%, var(--dicta-reel) 0 86%, var(--dicta-window) 0); }
+/* pendant l'écoute, la cassette est « dans » le dictaphone : sa place reste en creux */
+.tape.on .tape-play { opacity: .45; outline: 2px dashed var(--magenta); outline-offset: 2px; }
+.tape.on .tape-win i { animation: reel 1.6s linear infinite; }
 .tape .icon-btn.sure { color: var(--brick); }
 /* le dictaphone dans la poche : sur la carte, au-dessus des deux autres boutons, la grille ronde du haut-parleur */
 .fab-dicta { bottom: calc(var(--fab-base, var(--sheet-half)) + 126px); background: linear-gradient(165deg, var(--dicta-body), var(--dicta-body-dark)); }
@@ -177,8 +189,8 @@ html:has(body.voir) { overflow: auto; height: auto; }
   font-family: var(--font-hand); font-weight: 700; font-size: 26px; line-height: 1.15; color: var(--ink); }
 .dicta-day { margin: var(--space-2) 0 0; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
 /* triangle « lecture » sur chaque cassette, deux barres « pause » pendant l'écoute */
-.tape-play::before { content: ""; flex: none; width: 0; height: 0; border-left: 9px solid var(--ink); border-block: 6px solid transparent; }
-.tape.on .tape-play::before { width: 3px; height: 11px; border: 0; border-inline: 3px solid var(--ink); }
+.tape-label::before { content: ""; width: 0; height: 0; border-left: 9px solid var(--ink); border-block: 6px solid transparent; }
+.tape.on .tape-label::before { width: 3px; height: 11px; border: 0; border-inline: 3px solid var(--ink); }
 .dicta.playing .reel { animation: reel 1.6s linear infinite; }
 /* la boîte à cassettes : un petit dictaphone posé en haut, qui tourne pendant l'écoute */
 .tapes-mini { flex: none; width: 58px; height: 38px; border-radius: 5px 4px 6px 4px; position: relative; background: var(--dicta-grille); box-shadow: var(--shadow-sm); }
@@ -188,5 +200,5 @@ html:has(body.voir) { overflow: auto; height: auto; }
 .tapebox-day { margin-top: var(--space-5); }
 .tapebox-day b { font-family: var(--font-hand); font-size: var(--hand-sm); }
 .tapebox-day small { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
-@media (prefers-reduced-motion: reduce) { .dicta.playing .reel { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dicta.playing .reel, .tape.on .tape-win i { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .dicta.on .reel, .dicta-keys [aria-pressed="true"] { animation: none; } }
