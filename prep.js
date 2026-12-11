@@ -157,11 +157,7 @@ function settle() {
 /* ================= photos des billets (sur l'appareil seulement) ================= */
 const photoDB = (() => {
   let dbp = null;
-  const open = () => (dbp ||= new Promise((res, rej) => {
-    const r = indexedDB.open('mv-receipts', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('img');
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  }));
+  const open = () => (dbp ||= openIdb('mv-receipts', 'img', (db) => db.createObjectStore('img')).catch((e) => { dbp = null; throw e; }));
   const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('img', mode); const q = fn(t.objectStore('img')); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); }); };
   return { get: (k) => tx('readonly', (s) => s.get(k)), put: (k, v) => tx('readwrite', (s) => s.put(v, k)), del: (k) => tx('readwrite', (s) => s.delete(k)) };
 })();

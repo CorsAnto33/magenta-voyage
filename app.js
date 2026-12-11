@@ -76,9 +76,26 @@ function fmtDate(iso) {
 }
 let toastTimer;
 function toast(msg, ms = 2600, undo = null) {
-  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  // une fenêtre ouverte passe par-dessus tout : le message s'affiche alors dans une copie posée dedans
+  const dlg = [...document.querySelectorAll('dialog[open]')].pop();
+  const t = dlg ? dlg.querySelector('.toast') || dlg.appendChild(Object.assign($('#toast').cloneNode(), { id: '' })) : $('#toast');
+  if (dlg) $('#toast').hidden = true;
+  t.textContent = msg; t.hidden = false;
   if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-undo'; b.textContent = 'Remettre'; b.onclick = () => { t.hidden = true; undo(); }; t.append(' ', b); }
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), ms);
+}
+/* Ouvre une base de l'appareil à sa version du moment et crée son magasin s'il manque.
+   Le carton de déménagement peut avoir monté la base en version 2 : l'ouvrir « en version 1 » échouait (VersionError). */
+function openIdb(name, store, make) {
+  return new Promise((res, rej) => {
+    const go = (v) => {
+      const r = indexedDB.open(name, v);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(store)) make(r.result); };
+      r.onsuccess = () => { const db = r.result; if (db.objectStoreNames.contains(store)) return res(db); const nv = db.version + 1; db.close(); go(nv); };
+      r.onerror = () => rej(r.error);
+    };
+    go();
+  });
 }
 async function fetchJSON(url, ms = 15000) {
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), ms);
