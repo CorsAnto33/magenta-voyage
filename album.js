@@ -168,7 +168,7 @@ window.mvBook = function makeBook(opts) {
     try { photos = await PhotoDB.all(); } catch (e) { /* IndexedDB indisponible */ }
     const ids = new Set(t.places.map((p) => p.id));
     // les photos du voyage, y compris celles d'un lieu supprimé depuis (elles restent dans l'album)
-    photos = photos.filter((ph) => ids.has(ph.placeId) || ph.tripId === t.id);
+    photos = photos.filter((ph) => !ph.audio && (ids.has(ph.placeId) || ph.tripId === t.id));
     // dans l'ordre du voyage : lieux visités jour après jour, puis les autres
     const order = [...visitedOrder(t), ...t.places.filter((p) => !p.done)];
     const faces = [{ kind: 'cover', html: `<div class="al-cover-label"><span class="al-cover-kicker">Album</span>${esc(t.name)}</div>` }];

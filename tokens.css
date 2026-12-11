@@ -417,3 +417,18 @@
   --slip-tape: var(--note-tape);                    /* son bout de scotch */
   --slip-width: 360px;
 }
+
+/* =========== 18. LE DICTAPHONE (carnet.js dictate / recordSound, carnet.css) ===========
+   Dictaphone années 60 en bakélite crème (choix d'Anthony, 11/12) : grille rose cerclée de chrome, fenêtre magenta, touches piano. */
+:root {
+  --dicta-body: #fbf3e8;              /* bakélite crème */
+  --dicta-body-dark: #ecdcc8;         /* bakélite dans l'ombre */
+  --dicta-chrome: #e2dfe4;            /* cerclage chromé */
+  --dicta-chrome-dark: #9d97a0;
+  --dicta-grille: color-mix(in srgb, var(--magenta) 30%, #f6dbe6);   /* tissu rose du haut-parleur */
+  --dicta-window: color-mix(in srgb, var(--magenta) 55%, #3e2a3f);   /* fenêtre fumée magenta autour des bobines */
+  --dicta-reel: #f3eee9;              /* moyeux blancs des bobines */
+  --dicta-key: linear-gradient(180deg, #fffdf9, #eadccb);            /* touches piano crème */
+  --dicta-key-edge: #cdbba6;          /* tranche des touches */
+  --dicta-led: var(--brick);          /* voyant d'enregistrement */
+}
