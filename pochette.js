@@ -41,6 +41,28 @@
     })().catch((e) => { ocr = null; throw e; });
     return (await (await ocr).recognize(blob)).data.text;
   }
+  /* un PDF : chaque page devient une image nette (pour le QR) et son texte est lu tel quel, sans erreur de lecture */
+  async function pdfPages(file) {
+    const pdfjs = await import(new URL('vendor/pdfjs/pdf.min.mjs', location.href).href);
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdfjs/pdf.worker.min.mjs', location.href).href;
+    const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    const out = [];
+    for (let n = 1; n <= Math.min(doc.numPages, 6); n++) {
+      const page = await doc.getPage(n); const v0 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: 2400 / Math.max(v0.width, v0.height) });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      const text = (await page.getTextContent()).items.map((x) => x.str + (x.hasEOL ? '\n' : ' ')).join('');
+      out.push({ blob: await new Promise((r) => c.toBlob(r, 'image/png')), text });
+    }
+    return out;
+  }
+  // attendre que la fenêtre (billet, puis « ne dit pas pareil ») soit refermée
+  async function modalFree() {
+    const dlg = $('#modal');
+    do { if (dlg.open) await new Promise((r) => dlg.addEventListener('close', r, { once: true })); await new Promise((r) => setTimeout(r, 200)); } while (dlg.open);
+  }
   const MOIS = [/^jan/, /^f[eé]v|^feb/, /^mar/, /^avr|^apr/, /^ma[iy]/, /^juin|^jun/, /^juil|^jul/, /^ao|^aug/, /^sep/, /^oct/, /^nov/, /^d[eé]c/];
   /** Ce qu'on reconnaît sur un billet (train, avion, musée) : numéro, date, heures, voiture, place, référence. */
   function parseTicket(s, days = []) {
@@ -54,6 +76,9 @@
     if (num) i.no = (brand ? (brand.length < 4 || / /.test(brand) ? brand.toUpperCase() : brand[0].toUpperCase() + brand.slice(1).toLowerCase()) : 'Train') + ' ' + num;
     const fl = s.match(/\b(?:[Ff]light|FLIGHT|[Vv]ol|VOL)\b\s*(?:n°|nº|[Nn]o\.?|[Nn]umber)?\s*:?\s*([A-Z\d]{2}) ?(\d{1,4})\b/);
     if (fl && /[A-Z]/.test(fl[1])) i.no = fl[1] + ' ' + fl[2];
+    // carte d'embarquement sans « Vol » devant (easyJet : « EJU8402 », siège « 20B* », dossier « KDSLFCX » seuls)
+    const bare = !i.no && /embarquement|boarding|gate|porte/i.test(s) && s.match(/\b([A-Z]{3}\d{3,4}|[A-Z\d]{2} \d{3,4})\b/);
+    if (bare) i.no = bare[1];
     i.dep = hm(new RegExp('(?:departure|d[ée]part|dep\\.?|leaves?)\\D{0,25}?' + T, 'i'));
     i.arr = hm(new RegExp('(?:arrival|arriv[ée]e|arr\\.?|arrives?)\\D{0,25}?' + T, 'i'));
     // sans mots autour (« Paris 07:01  Londres 08:30 ») : la 1re heure est le départ, la 2e l'arrivée
@@ -62,8 +87,11 @@
     i.car = hit(/\b(?:coach|voiture|carriage|car|wagen)\s*(?:n°|nº|no\.?)?\s*:?\s*(\d{1,3})\b/i);
     i.seat = hit(/\b(?:seat|place|si[eè]ge|sitz)\s*(?:n°|nº|no\.?)?\s*:?\s*(\d{1,3}[A-K]?)\b/i);
     // une référence est en capitales et contient une lettre (pas « confirmée »)
+    i.seat ||= isFlight(i.no) ? hit(/\b(\d{1,2}[A-K])\*?(?=\s)/) : '';
     i.ref = [...s.matchAll(/\b(?:booking ref(?:erence)?|reference|r[ée]f[ée]rence|r[ée]servation|dossier|pnr|confirmation|booking code)\s*(?:n°|nº|no\.?|number|code)?\s*:?\s*([A-Za-z0-9]{5,10})\b/gi)]
-      .map((x) => x[1]).find((x) => /^[A-Z0-9]+$/.test(x) && /[A-Z]/.test(x)) || '';
+      .map((x) => x[1]).find((x) => /^[A-Z0-9]+$/.test(x) && /[A-Z]/.test(x))
+      // vol : le dossier est souvent seul, 6 ou 7 capitales (pas sur la ligne du nom « CLARKE, MAGENTA »)
+      || (isFlight(i.no) && s.split('\n').filter((l) => !l.includes(',')).join('\n').match(/\b([A-Z]{6,7})\b/)?.[1]) || '';
     // la date : celle d'un jour du voyage si possible
     const iso = (y, m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31 ? (y ? (+y < 100 ? 2000 + +y : +y) : 0) + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') : '';
     const mo = (w) => MOIS.findIndex((re) => re.test(w.toLowerCase())) + 1;
@@ -79,7 +107,7 @@
     return i;
   }
   const FIELDS = [['no', 'Train ou vol', 'Eurostar 9014'], ['dep', 'Départ', ''], ['arr', 'Arrivée', ''], ['car', 'Voiture', '12'], ['seat', 'Place', '61'], ['ref', 'Référence', 'ABC123']];
-  const isFlight = (no) => /^(?=.*[A-Z])[A-Z\d]{2} ?\d{1,4}$/.test(no || '');
+  const isFlight = (no) => /^(?=.*[A-Z])[A-Z\d]{2} ?\d{1,4}$|^[A-Z]{3}\d{3,4}$/.test(no || '');
   const infoLine = ({ info: i = {}, label = '' }) => [label.toUpperCase() !== (i.no || '').toUpperCase() && i.no, i.dep && 'départ ' + i.dep, i.arr && 'arrivée ' + i.arr, i.car && 'voiture ' + i.car, i.seat && 'place ' + i.seat, i.ref && 'résa ' + i.ref].filter(Boolean).join(', ');
   /** Recopie le billet sur le grand trajet de son jour. Une case vide est remplie tout de suite ; ce qui diffère
       du planning n'est pas changé mais renvoyé dans diffs [{ txt, apply }], que Magenta valide ou non. */
@@ -109,6 +137,11 @@
     }
     // une heure prévue au départ après celle du train ne tient plus
     if (i.dep && a.at && parseHHMM(a.at) > parseHHMM(i.dep)) diffs.push({ txt: `Heure prévue à ${a.name} : ${a.at}, après le départ du billet (${i.dep}). L'enlever`, apply: () => { delete a.at; } });
+    if (plane && legModeOf(a, b) !== 'plane') {
+      // un vol sur un trajet pris pour un train (moins de 1 000 km) : c'est l'avion
+      const setPlane = () => { (t.legModes ||= {})[legKey(a, b)] = 'plane'; };
+      if (t.legModes?.[legKey(a, b)]) diffs.push({ txt: `Moyen : ${MODES[legModeOf(a, b)].label.toLowerCase()} dans le planning, avion sur le billet`, apply: setPlane }); else setPlane();
+    }
     if (plane) syncArrivalSlot(a, b, f);
     return { leg: best, diffs, f, plane };
   }
@@ -153,18 +186,24 @@
         <div class="poch-front"><span class="poch-title">Mes billets</span>
           <span class="poch-sub">${list.length ? list.length + (list.length > 1 ? ' billets glissés dedans' : ' billet glissé dedans') + '. Touchez-en un pour le sortir.' : 'Glissez-y la capture de chaque billet : Eurostar, musées, réservations.'}</span></div>
       </div>
-      <label class="btn poch-add"><input type="file" accept="image/*" hidden id="tkFile">Glisser un billet dans la pochette</label>
-      <p class="muted note">Une capture d'écran du billet suffit (le QR code doit être bien visible). Les images restent sur ce téléphone et s'ouvrent sans réseau ; seul leur nom passe à vos autres appareils.</p>${sosCard()}`;
+      <label class="btn poch-add"><input type="file" accept="image/*,application/pdf" hidden id="tkFile">Glisser un billet dans la pochette</label>
+      <p class="muted note">Le billet en PDF ou une capture d'écran (le QR code doit être bien visible). Les images restent sur ce téléphone et s'ouvrent sans réseau ; seul leur nom passe à vos autres appareils.</p>${sosCard()}`;
     $$('[data-tk]', el).forEach((b) => b.addEventListener('click', () => show(b.dataset.tk)));
     $('#tkFile', el).addEventListener('change', async (e) => {
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+        let pages; try { pages = await pdfPages(f); } catch (err) { return toast('Ce PDF n\'a pas pu être ouvert'); }
+        // une page = un billet (aller, retour…), l'un après l'autre
+        for (const pg of pages) { await modalFree(); edit(null, pg.blob, pg.text); await new Promise((r) => setTimeout(r, 100)); }
+        return;
+      }
       let blob; try { blob = await keepImage(f); } catch (err) { return toast('Cette image n\'a pas pu être lue'); }
       edit(null, blob);
     });
   }
 
   /* ---------- nommer un billet ---------- */
-  async function edit(x, blob = null) {
+  async function edit(x, blob = null, text = null) {
     const isNew = !x; const t = trip();
     x ||= { id: uid(), label: '', dayId: dayCardDay(t)?.d.id || null, at: Date.now() };
     const form = openModal(`<h2>${isNew ? 'Un billet dans la pochette' : 'Ce billet'}</h2>
@@ -203,7 +242,7 @@
     const src = blob || (!x.info && await photoDB.get(KEY(x.id)).catch(() => null));
     if (!src) return;
     st.textContent = ': je le lis…';
-    let i; try { i = parseTicket(await readText(src), t.days.map((d) => d.date).filter(Boolean)); } catch (err) { if (st.isConnected) st.textContent = ''; return; }
+    let i; try { i = parseTicket(text || await readText(src), t.days.map((d) => d.date).filter(Boolean)); } catch (err) { if (st.isConnected) st.textContent = ''; return; }
     if (!st.isConnected) return;  // fenêtre déjà fermée
     read = true;
     const set = (n, v) => { const el = $(`[name="${n}"]`, form); if (el && v && !el.value) el.value = v; };
