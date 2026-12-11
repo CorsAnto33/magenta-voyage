@@ -667,7 +667,7 @@ async function recordSound(d, btn, done, extra) {
   });
 }
 /* Les sons du jour : une mini-cassette chacun, l'heure écrite sur l'étiquette. Toucher = écouter, la poubelle = effacer (deux appuis). */
-let player = null;
+let player = null, sliding = false;
 async function drawTapes(box, d) {
   const l = await PhotoDB.byPlace(d.id).catch(() => []);
   const SHELLS = ['--dicta-grille', '--dicta-body-dark', '--dicta-window']; // rose, crème, violet de la fenêtre (Anthony)
@@ -677,26 +677,36 @@ async function drawTapes(box, d) {
     <button type="button" class="icon-btn" data-erase="${s.id}" aria-label="Effacer ce son">${icon('trash')}</button></span>`).join('');
   const dev = box.closest('.jday, dialog')?.querySelector('.dicta');
   const stop = () => { player?.pause(); player = null; $$('.tape.on').forEach((x) => x.classList.remove('on')); $$('.dicta.playing, .dicta.loaded').forEach((x) => x.classList.remove('playing', 'loaded')); };
-  // comme en vrai : la trappe du dictaphone voisin s'ouvre, la cassette vient s'y poser, la trappe se referme, puis ça joue
+  // comme en vrai : la trappe du dictaphone voisin s'ouvre, la cassette vient s'y poser (back : elle ressort et retourne à sa place), la trappe se referme
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const slide = async (b) => {
-    const w = dev?.querySelector('.dicta-window'); if (!w || matchMedia('(prefers-reduced-motion: reduce)').matches) return dev?.classList.add('loaded');
-    dev.classList.add('open'); await wait(280);
+  const slide = async (b, back) => {
+    const dev = b.closest('.jday, dialog')?.querySelector('.dicta'), w = dev?.querySelector('.dicta-window');
+    if (!w || matchMedia('(prefers-reduced-motion: reduce)').matches) return dev?.classList.toggle('loaded', !back);
+    dev.classList.add('open'); if (back) dev.classList.remove('loaded'); await wait(280);
     const a = b.getBoundingClientRect(), z = w.getBoundingClientRect(), c = b.cloneNode(true);
     Object.assign(c.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px', margin: 0, zIndex: 50, pointerEvents: 'none', transformOrigin: '50% 50%' });
     (b.closest('dialog') || document.body).append(c);
     const dx = z.left + z.width / 2 - a.left - a.width / 2, dy = z.top + z.height / 2 - a.top - a.height / 2, k = z.width / a.width;
     await c.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy - 46}px) scale(${k * 1.15}) rotate(-4deg)`, offset: .7 },
-      { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: 750, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' }).finished.catch(() => {});
-    dev.classList.add('loaded'); c.remove(); dev.classList.remove('open'); await wait(300);
+      { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: 750, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards', direction: back ? 'reverse' : 'normal' }).finished.catch(() => {});
+    if (back) b.parentNode.classList.remove('on'); else dev.classList.add('loaded');
+    c.remove(); dev.classList.remove('open'); await wait(300);
+  };
+  // la cassette en place ressort d'abord (fin du son, touche lecture, ou une autre cassette)
+  const eject = async () => {
+    const o = $('.tape.on .tape-play'); player?.pause(); player = null; $$('.dicta.playing').forEach((x) => x.classList.remove('playing'));
+    if (o) await slide(o, true); stop();
   };
   $$('[data-play]', box).forEach((b) => b.addEventListener('click', async () => {
-    const was = player?.dataset.id; stop();
-    if (was === b.dataset.play) return;
-    b.parentNode.classList.add('on'); await slide(b);
-    player = new Audio(urlOf(l.find((s) => s.id === b.dataset.play), 'big')); player.dataset.id = b.dataset.play;
-    player.onended = stop;
-    player.play().then(() => { b.parentNode.classList.add('on'); dev?.classList.add('playing'); }, () => { b.parentNode.classList.remove('on'); toast('Impossible de lire ce son ici'); });
+    if (sliding) return; sliding = true;
+    const was = $('.tape.on .tape-play'); await eject();
+    if (was !== b) {
+      b.parentNode.classList.add('on'); await slide(b);
+      player = new Audio(urlOf(l.find((s) => s.id === b.dataset.play), 'big'));
+      player.onended = eject;
+      player.play().then(() => dev?.classList.add('playing'), () => { stop(); toast('Impossible de lire ce son ici'); });
+    }
+    sliding = false;
   }));
   $$('[data-erase]', box).forEach((b) => b.addEventListener('click', async () => {
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.classList.add('sure'); return toast('Touchez encore la poubelle pour effacer ce son'); }
