@@ -3,7 +3,9 @@
    (QR Eurostar, entrée de musée, ETA, réservation). D'un toucher, le billet sort en plein écran sur fond blanc,
    l'écran reste allumé : on le présente au portique, même sans réseau.
    - trip.tickets = [{ id, label, dayId, at }] : synchronisé (fusion élément par élément de carnet.js).
-   - L'image reste sur l'appareil (IndexedDB « mv-receipts », clé « tk:<id> »), en grande taille pour que le QR se lise. */
+   - L'image reste sur l'appareil (IndexedDB « mv-receipts », clé « tk:<id> »), en grande taille pour que le QR se lise.
+   - 11/12 : le billet est lu (Tesseract.js, recopié dans vendor/tesseract : gratuit, sans clé, tout sur le téléphone) ;
+     x.info = { no, dep, arr, car, seat, ref } vérifiés par Magenta, puis recopiés sur le trajet du jour (trip.flights). */
 (() => {
   const KEY = (id) => 'tk:' + id;
   const tickets = (t = trip()) => (t.tickets ||= []);
@@ -29,6 +31,66 @@
     return tickets().slice().sort((a, b) => di(a) - di(b) || (a.at || 0) - (b.at || 0));
   };
 
+  /* ---------- lire le billet ---------- */
+  const V = (f) => new URL('vendor/tesseract/' + f, location.href).href;
+  let ocr = null;  // le lecteur, chargé une seule fois (≈ 7 Mo la première fois, puis gardé par le navigateur)
+  async function readText(blob) {
+    ocr ||= (async () => {
+      if (!window.Tesseract) await new Promise((ok, ko) => document.head.appendChild(Object.assign(document.createElement('script'), { src: V('tesseract.min.js'), onload: ok, onerror: ko })));
+      return Tesseract.createWorker(['eng', 'fra'], 1, { workerPath: V('worker.min.js'), corePath: V('tesseract-core-simd-lstm.wasm.js'), langPath: V('').replace(/\/$/, '') });
+    })().catch((e) => { ocr = null; throw e; });
+    return (await (await ocr).recognize(blob)).data.text;
+  }
+  const MOIS = [/^jan/, /^f[eé]v|^feb/, /^mar/, /^avr|^apr/, /^ma[iy]/, /^juin|^jun/, /^juil|^jul/, /^ao|^aug/, /^sep/, /^oct/, /^nov/, /^d[eé]c/];
+  /** Ce qu'on reconnaît sur un billet (train, avion, musée) : numéro, date, heures, voiture, place, référence. */
+  function parseTicket(s, days = []) {
+    const hit = (re) => s.match(re)?.[1] || '';
+    const T = '([01]?\\d|2[0-3]) ?[:hH] ?([0-5]\\d)\\b';  // 07:01, 7h01 (jamais 12.50 : c'est un prix)
+    const hm = (re) => { const x = s.match(re); return x ? x[1].padStart(2, '0') + ':' + x[2] : ''; };
+    const i = {};
+    // « Eurostar 9004 » : la compagnie est souvent en titre, le numéro plus bas (« Train 9004 »)
+    const brand = hit(/\b(eurostar|tgv inoui|tgv|ouigo|thalys|ice|intercit[eé]s?|ter|lner|gwr|avanti|shinkansen)\b/i) || (/paris/i.test(s) && /pancras/i.test(s) ? 'Eurostar' : '');
+    const num = hit(/\b(?:eurostar|tgv inoui|tgv|ouigo|thalys|ice|intercit[eé]s?|ter|lner|gwr|avanti|shinkansen|train)\s*(?:n°|nº|no\.?|number|num[eé]ro)?\s*:?\s*(\d{3,5})\b/i);
+    if (num) i.no = (brand ? (brand.length < 4 || / /.test(brand) ? brand.toUpperCase() : brand[0].toUpperCase() + brand.slice(1).toLowerCase()) : 'Train') + ' ' + num;
+    const fl = s.match(/\b(?:[Ff]light|FLIGHT|[Vv]ol|VOL)\b\s*(?:n°|nº|[Nn]o\.?|[Nn]umber)?\s*:?\s*([A-Z\d]{2}) ?(\d{1,4})\b/);
+    if (fl && /[A-Z]/.test(fl[1])) i.no = fl[1] + ' ' + fl[2];
+    i.dep = hm(new RegExp('(?:departure|d[ée]part|dep\\.?|leaves?)\\D{0,25}?' + T, 'i')) || hm(new RegExp('\\b' + T));
+    i.arr = hm(new RegExp('(?:arrival|arriv[ée]e|arr\\.?|arrives?)\\D{0,25}?' + T, 'i'));
+    i.car = hit(/\b(?:coach|voiture|carriage|car|wagen)\s*(?:n°|nº|no\.?)?\s*:?\s*(\d{1,3})\b/i);
+    i.seat = hit(/\b(?:seat|place|si[eè]ge|sitz)\s*(?:n°|nº|no\.?)?\s*:?\s*(\d{1,3}[A-K]?)\b/i);
+    // une référence est en capitales et contient une lettre (pas « confirmée »)
+    i.ref = [...s.matchAll(/\b(?:booking ref(?:erence)?|reference|r[ée]f[ée]rence|r[ée]servation|dossier|pnr|confirmation|booking code)\s*(?:n°|nº|no\.?|number|code)?\s*:?\s*([A-Za-z0-9]{5,10})\b/gi)]
+      .map((x) => x[1]).find((x) => /^[A-Z0-9]+$/.test(x) && /[A-Z]/.test(x)) || '';
+    // la date : celle d'un jour du voyage si possible
+    const iso = (y, m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31 ? (y ? (+y < 100 ? 2000 + +y : +y) : 0) + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') : '';
+    const mo = (w) => MOIS.findIndex((re) => re.test(w.toLowerCase())) + 1;
+    const ds = [];
+    for (const x of s.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) ds.push(iso(x[1], x[2], x[3]));
+    for (const x of s.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/g)) ds.push(iso(x[3], x[2], x[1]));
+    for (const x of s.matchAll(/\b(\d{1,2})(?:er|st|nd|rd|th)? ([a-zéû]{3,9})\.?(?: (\d{4}))?/gi)) if (mo(x[2])) ds.push(iso(x[3], mo(x[2]), x[1]));
+    for (const x of s.matchAll(/\b([a-z]{3,9})\.? (\d{1,2})(?:,? (\d{4}))?\b/gi)) if (mo(x[1])) ds.push(iso(x[3], mo(x[1]), x[2]));
+    // sans année : celle du jour du voyage qui tombe ce jour-là
+    const full = ds.filter(Boolean).map((d) => d.startsWith('0-') ? days.find((x) => x.slice(4) === d.slice(1)) || '' : d).filter(Boolean);
+    i.date = full.find((d) => days.includes(d)) || full[0] || '';
+    for (const k of Object.keys(i)) if (!i[k]) delete i[k];
+    return i;
+  }
+  const FIELDS = [['no', 'Train ou vol', 'Eurostar 9014'], ['dep', 'Départ', ''], ['arr', 'Arrivée', ''], ['car', 'Voiture', '12'], ['seat', 'Place', '61'], ['ref', 'Référence', 'ABC123']];
+  const isFlight = (no) => /^(?=.*[A-Z])[A-Z\d]{2} ?\d{1,4}$/.test(no || '');
+  const infoLine = ({ info: i = {}, label = '' }) => [label.toUpperCase() !== (i.no || '').toUpperCase() && i.no, i.dep && 'départ ' + i.dep, i.arr && 'arrivée ' + i.arr, i.car && 'voiture ' + i.car, i.seat && 'place ' + i.seat, i.ref && 'résa ' + i.ref].filter(Boolean).join(', ');
+  /** Recopie le billet sur le grand trajet de son jour (sans effacer ce qui y est déjà noté). Renvoie [départ, arrivée]. */
+  function copyToLeg(t, x) {
+    const i = x.info; if (!x.dayId || !i?.no) return null;
+    const list = placesOfDay(x.dayId); let best = null, bd = AUTO_WALK_M;
+    for (let k = 0; k + 1 < list.length; k++) { const d = haversine(list[k], list[k + 1]); if (d >= bd) { bd = d; best = [list[k], list[k + 1]]; } }
+    if (!best) return null;
+    const f = ((t.flights ||= {})[legKey(...best)] ||= {});
+    if (f.no && f.no !== i.no.toUpperCase()) return null;  // ce trajet porte déjà un autre billet
+    for (const n of ['no', 'dep', 'arr', 'car', 'seat', 'ref']) if (i[n] && !f[n] && (n !== 'car' || !isFlight(i.no)) && (n !== 'arr' || isFlight(i.no))) f[n] = i[n];
+    if (isFlight(i.no)) syncArrivalSlot(...best, f);
+    return best;
+  }
+
   /* ---------- en cas de souci : une fiche par pays du voyage (vérifié le 11/12/2026 sur diplomatie.gouv.fr) ---------- */
   const SOS = {
     GB: { name: 'Royaume-Uni', urg: [['Police, ambulance, pompiers', '999'], ['Conseil médical (pas urgent)', '111']], amb: ['Ambassade de France à Londres', '+44 20 7073 1000'] },
@@ -52,7 +114,7 @@
       <div class="pochette">
         <div class="poch-back" aria-hidden="true"></div>
         <div class="poch-tickets">${list.map((x, i) => `<button type="button" class="poch-ticket" data-tk="${esc(x.id)}" style="--i:${i};--day:${x.dayId ? dayColor(x.dayId) : 'var(--ink-faint)'}">
-            <span class="poch-label">${esc(x.label || 'Billet')}</span><small>${esc(dayLabel(x.dayId))}</small></button>`).join('')}</div>
+            <span class="poch-label">${esc(x.label || 'Billet')}</span><small>${esc([dayLabel(x.dayId), infoLine(x)].filter(Boolean).join(', '))}</small></button>`).join('')}</div>
         <div class="poch-front"><span class="poch-title">Mes billets</span>
           <span class="poch-sub">${list.length ? list.length + (list.length > 1 ? ' billets glissés dedans' : ' billet glissé dedans') + '. Touchez-en un pour le sortir.' : 'Glissez-y la capture de chaque billet : Eurostar, musées, réservations.'}</span></div>
       </div>
@@ -67,12 +129,14 @@
   }
 
   /* ---------- nommer un billet ---------- */
-  function edit(x, blob = null) {
+  async function edit(x, blob = null) {
     const isNew = !x; const t = trip();
     x ||= { id: uid(), label: '', dayId: dayCardDay(t)?.d.id || null, at: Date.now() };
-    openModal(`<h2>${isNew ? 'Un billet dans la pochette' : 'Ce billet'}</h2>
-      <label>Ce que c'est<input name="label" value="${esc(x.label)}" placeholder="Eurostar aller, British Museum 10 h…" maxlength="60" required></label>
+    const form = openModal(`<h2>${isNew ? 'Un billet dans la pochette' : 'Ce billet'}</h2>
+      <label>Ce que c'est<input type="text" name="label" value="${esc(x.label)}" placeholder="Eurostar aller, British Museum 10 h…" maxlength="60" required></label>
       <label>Pour quel jour<select name="dayId"><option value="">Pas de jour précis</option>${t.days.map((d) => `<option value="${esc(d.id)}" ${d.id === x.dayId ? 'selected' : ''}>${esc(dayLabel(d.id))}</option>`).join('')}</select></label>
+      <fieldset class="flight"><legend>Lu sur le billet <span data-reading></span></legend>
+        ${FIELDS.map(([n, l, ph]) => `<label>${l}<input name="${n}" ${n === 'dep' || n === 'arr' ? 'type="time"' : `type="text" placeholder="${ph}" autocomplete="off" autocapitalize="characters"`} value="${esc(x.info?.[n] || '')}"></label>`).join('')}</fieldset>
       <div class="modal-actions">${isNew ? '' : '<button class="btn danger" value="del" formnovalidate>Retirer de la pochette</button><span class="grow"></span>'}
         <button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">${isNew ? 'Glisser dedans' : 'Enregistrer'}</button></div>`,
     async (v, fd) => {
@@ -88,12 +152,29 @@
       }
       if (v !== 'ok') return;
       x.label = (fd.label || '').trim() || 'Billet'; x.dayId = fd.dayId || null;
+      const info = {}; for (const [n] of FIELDS) { const v = (fd[n] || '').trim(); if (v) info[n] = v.toUpperCase(); }  // en capitales, comme le billet du trajet
+      if (Object.keys(info).length || read) x.info = info;
+      const leg = copyToLeg(t, x);
       if (blob) {
         try { await photoDB.put(KEY(x.id), blob); } catch (err) { return toast('Le téléphone n\'a plus de place pour cette image'); }
       }
       if (isNew) tickets(t).push(x);
-      save(); renderTab(); if (isNew) toast('Billet glissé dans la pochette');
+      save(); renderTab();
+      if (leg) toast('Recopié aussi sur le trajet ' + leg[0].name + ' → ' + leg[1].name, 3200); else if (isNew) toast('Billet glissé dans la pochette');
     });
+    // on lit le billet pendant que la fenêtre est ouverte ; ce que Magenta a déjà tapé n'est jamais remplacé
+    let read = false; const st = $('[data-reading]', form); const sel = $('[name="dayId"]', form), day0 = sel.value;
+    const src = blob || (!x.info && await photoDB.get(KEY(x.id)).catch(() => null));
+    if (!src) return;
+    st.textContent = ': je le lis…';
+    let i; try { i = parseTicket(await readText(src), t.days.map((d) => d.date).filter(Boolean)); } catch (err) { if (st.isConnected) st.textContent = ''; return; }
+    if (!st.isConnected) return;  // fenêtre déjà fermée
+    read = true;
+    const set = (n, v) => { const el = $(`[name="${n}"]`, form); if (el && v && !el.value) el.value = v; };
+    for (const [n] of FIELDS) set(n, i[n]);
+    set('label', i.no && (isFlight(i.no) ? 'Vol ' + i.no : i.no));
+    const day = t.days.find((d) => d.date && d.date === i.date); if (day && sel.value === day0) sel.value = day.id;
+    st.textContent = Object.keys(i).length ? ': vérifiez d\'un coup d\'œil' : ': rien trouvé, à remplir si besoin';
   }
 
   /* ---------- le billet sorti en plein écran ---------- */
@@ -110,7 +191,7 @@
     const paint = async () => {
       const x = list[i];
       $('.tk-show-label', dlg).textContent = x.label || 'Billet';
-      $('.tk-show-day', dlg).textContent = dayLabel(x.dayId);
+      $('.tk-show-day', dlg).textContent = [dayLabel(x.dayId), infoLine(x)].filter(Boolean).join(', ');
       $('.tk-show-n', dlg).textContent = list.length > 1 ? (i + 1) + ' sur ' + list.length : '';
       $('[data-prev]', dlg).hidden = $('[data-next]', dlg).hidden = list.length < 2;
       const box = $('.tk-show-img', dlg); const u = await imageURL(x.id);
@@ -131,5 +212,5 @@
     try { lock = await navigator.wakeLock?.request('screen'); } catch (err) { /* pas grave : l'écran peut s'éteindre */ }
   }
 
-  window.mvPochette = { render, show, count: () => tickets().length };
+  window.mvPochette = { render, show, parse: parseTicket, count: () => tickets().length };
 })();
