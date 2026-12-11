@@ -406,7 +406,7 @@ async function computeStats() {
   for (const t of state.trips) { const l = visitedOrder(t); for (let i = 1; i < l.length; i++) km += haversine(l[i - 1], l[i]) / 1000; }
   try { await loadCountries(); } catch (e) { /* hors ligne : par pays, comme avant */ }
   const st = countryStatus();
-  let photos = 0; try { photos = await PhotoDB.count(); } catch (e) { /* rien */ }
+  let photos = 0; try { photos = (await PhotoDB.all()).filter((x) => !x.audio).length; } catch (e) { /* rien */ }
   const days = new Set(state.trips.flatMap((t) => t.days.filter((d) => t.places.some((p) => p.dayId === d.id && p.done)).map((d) => d.id))).size;
   return {
     countries: Object.values(st).filter((s) => s === 'visited').length,
@@ -462,7 +462,13 @@ async function renderCarnet() {
           <div class="jentry-name">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : ''}</div>
           <div class="jthumbs" data-thumbs="${p.id}"></div>
           ${p.journal ? `<div class="jtext can-copy">${esc(p.journal)}</div>` : '<div class="muted">Pas encore de souvenirs écrits.</div>'}
-        </div>`).join('')}${g.d ? `<button type="button" class="text-link jday-tell" data-tell="${g.d.id}">Raconter ma journée</button>` : ''}</div>`).join('')
+        </div>`).join('')}${g.d ? `<div class="jday-say">
+          <div class="dicta"><span class="dicta-grille"></span><span class="dicta-window"><span class="reel"></span><span class="reel"></span></span>
+            <span class="dicta-keys"><button type="button" class="dicta-rec" data-rec="${g.d.id}" aria-pressed="false" aria-label="Enregistrer le son"></button>
+              <button type="button" class="dicta-pen" data-mic="${g.d.id}" aria-pressed="false" aria-label="Dicter pour écrire">${icon('pencil')}</button></span>
+            <span class="dicta-legend" aria-hidden="true"><span>son</span><span>écrire</span></span></div>
+          <textarea class="journal-text" data-dayj="${g.d.id}" placeholder="Touchez « écrire » et racontez votre journée, ou « son » pour garder le bruit d'un train, des mouettes…">${esc(g.d.journal || '')}</textarea>
+        </div><div class="tapes" data-tapes="${g.d.id}"></div><button type="button" class="text-link jday-tell" data-tell="${g.d.id}">Raconter ma journée</button>` : ''}</div>`).join('')
       : `<div class="empty-state" style="padding:12px"><span class="hand">Le carnet attend vos souvenirs</span>
         Ouvrez la fiche d'un lieu et cochez « visité », puis ajoutez vos photos et quelques mots.</div>`}
     ${shareSection(t)}
@@ -475,12 +481,19 @@ async function renderCarnet() {
   // le soir : la journée (lieux visités et ce qu'on en a écrit) glissée dans l'enveloppe, envoyée par message
   $$('[data-tell]', el).forEach((b) => b.addEventListener('click', async () => {
     const g = byDay.find((x) => x.key === b.dataset.tell); const d = g.d;
-    const text = dayTitle(d) + (d.date ? ', ' + fmtDate(d.date) : '') + ' (' + t.name + ')\n\n' +
+    const text = dayTitle(d) + (d.date ? ', ' + fmtDate(d.date) : '') + ' (' + t.name + ')\n\n' + (d.journal ? d.journal + '\n\n' : '') +
       g.list.map((p) => '• ' + p.name + (p.journal ? ' : ' + p.journal : '')).join('\n');
     playEnvelope(dayTitle(d), 'Ma journée, pour toi');
     if (navigator.share) { try { await navigator.share({ title: dayTitle(d), text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(text); toast('Journée copiée : collez-la dans un message'); } catch (e) { toast('Impossible de copier ici'); }
   }));
+  $$('[data-dayj]', el).forEach((ta) => {
+    const d = dayById(ta.dataset.dayj); let tmr;
+    ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { d.journal = ta.value; save(); }, 600); });
+  });
+  $$('[data-mic]', el).forEach((b) => b.addEventListener('click', () => dictate($(`[data-dayj="${b.dataset.mic}"]`, el), b)));
+  $$('[data-tapes]', el).forEach((box) => drawTapes(box, dayById(box.dataset.tapes)));
+  $$('[data-rec]', el).forEach((b) => b.addEventListener('click', () => recordSound(dayById(b.dataset.rec), b, () => drawTapes($(`[data-tapes="${b.dataset.rec}"]`, el), dayById(b.dataset.rec)))));
   $$('[data-jp]', el).forEach((x) => x.addEventListener('click', (e) => {
     if (e.target.closest('[data-ph]')) return;
     const p = placeById(x.dataset.jp); if (p) showPlace(p);
@@ -498,6 +511,67 @@ async function renderCarnet() {
   window.mvDrive?.bind(el);
 }
 (window.mvTabs ||= {}).carnet = renderCarnet;
+
+/* Le dictaphone : on parle, le texte s'écrit (Web Speech, fr-FR). Sans elle (iPhone en app installée, micro refusé),
+   le micro du clavier fait la même chose : on ouvre le clavier et on le dit. */
+function dictate(ta, btn) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const keyboard = () => { ta.focus(); toast('Touchez le micro du clavier et parlez', 4000); };
+  if (btn.rec) return btn.rec.stop();
+  if (!SR) return keyboard();
+  const r = btn.rec = new SR(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true;
+  const base = ta.value.trimEnd() ? ta.value.trimEnd() + ' ' : '';
+  r.onresult = (e) => {
+    ta.value = base + [...e.results].map((x) => x[0].transcript.trim()).join(' ');
+    ta.dispatchEvent(new Event('input'));
+  };
+  r.onerror = (e) => { if (/not-allowed/.test(e.error)) keyboard(); else if (!/no-speech|aborted/.test(e.error)) toast('Le dictaphone n\'entend rien, réessayez'); };
+  r.onend = () => { btn.rec = null; onAir(btn, false); };
+  try { r.start(); } catch (e) { btn.rec = null; return keyboard(); }
+  onAir(btn, true);
+}
+const onAir = (btn, on) => { btn.closest('.dicta').classList.toggle('on', on); btn.setAttribute('aria-pressed', on); };
+
+/* Enregistrer le son pour de vrai (un train, des mouettes) : gardé sur l'appareil avec les photos (PhotoDB, audio: true),
+   envoyé sur le Drive comme elles ; le lien Drive est dans d.photos du jour. */
+async function recordSound(d, btn, done) {
+  if (btn.rec) return btn.rec.stop();
+  if (!window.MediaRecorder) return toast('Ce téléphone ne sait pas enregistrer ici');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return toast('Le micro est refusé : autorisez-le dans les réglages du téléphone', 4000); }
+  const r = btn.rec = new MediaRecorder(stream), parts = [], at = Date.now();
+  r.ondataavailable = (e) => parts.push(e.data);
+  r.onstop = async () => {
+    stream.getTracks().forEach((x) => x.stop()); btn.rec = null; onAir(btn, false);
+    try {
+      await PhotoDB.add({ id: uid(), placeId: d.id, placeName: dayTitle(d), tripId: trip().id, at, audio: true,
+        len: Math.round((Date.now() - at) / 1000), big: new Blob(parts, { type: r.mimeType }), pending: true });
+      window.mvDrive?.kick(); done();
+    } catch (e) { toast('Le son n\'a pas pu être gardé sur ce téléphone'); }
+  };
+  r.start(); onAir(btn, true);
+}
+/* Les sons du jour : une mini-cassette chacun, l'heure écrite sur l'étiquette. Toucher = écouter, la poubelle = effacer (deux appuis). */
+let player = null;
+async function drawTapes(box, d) {
+  const l = await PhotoDB.byPlace(d.id).catch(() => []);
+  box.innerHTML = l.map((s) => `<span class="tape"><button type="button" class="tape-play" data-play="${s.id}" aria-label="Écouter le son de ${esc(clockOf(s.at))}">
+      <span class="tape-label">${esc(clockOf(s.at))}</span><small>${Math.floor(s.len / 60)}:${String(s.len % 60).padStart(2, '0')}</small></button>
+    <button type="button" class="icon-btn" data-erase="${s.id}" aria-label="Effacer ce son">${icon('trash')}</button></span>`).join('');
+  $$('[data-play]', box).forEach((b) => b.addEventListener('click', () => {
+    const was = player?.dataset.id; player?.pause(); $$('.tape.on', box).forEach((x) => x.classList.remove('on')); player = null;
+    if (was === b.dataset.play) return;
+    player = new Audio(urlOf(l.find((s) => s.id === b.dataset.play), 'big')); player.dataset.id = b.dataset.play;
+    player.onended = () => { b.parentNode.classList.remove('on'); player = null; };
+    player.play().then(() => b.parentNode.classList.add('on'), () => toast('Impossible de lire ce son ici'));
+  }));
+  $$('[data-erase]', box).forEach((b) => b.addEventListener('click', async () => {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.classList.add('sure'); return toast('Touchez encore la poubelle pour effacer ce son'); }
+    const rec = l.find((s) => s.id === b.dataset.erase);
+    await PhotoDB.del(rec.id); window.mvDrive?.removed(rec); drawTapes(box, d);
+  }));
+}
+const clockOf = (at) => new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 /* ================= Firestore (même projet gratuit que la synchro) ================= */
 async function fsGet(code) {

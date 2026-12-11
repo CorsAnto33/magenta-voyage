@@ -126,3 +126,34 @@ html:has(body.voir) { overflow: auto; height: auto; }
   .voir .day { break-inside: avoid; }
   .voir-foot button, .leaflet-control-zoom { display: none !important; }
 }
+
+/* ---------- le dictaphone du journal (tokens §18) ---------- */
+.jday-say { display: flex; gap: var(--space-5); align-items: stretch; margin-top: var(--space-4); }
+.jday-say .journal-text { flex: 1; }
+.dicta { flex: none; width: 92px; padding: 9px 8px 7px; display: grid; grid-template-rows: auto 1fr auto auto; gap: 6px;
+  border-radius: 10px 9px 12px 9px; background: linear-gradient(135deg, var(--dicta-body), var(--dicta-body-dark)); box-shadow: var(--shadow-sm), var(--edge-light); transform: rotate(-2deg); }
+.dicta-grille { height: 16px; background: radial-gradient(circle, rgb(var(--ink-rgb) / .45) 1.2px, transparent 1.6px) 0 0 / 6px 6px; }
+.dicta-window { min-height: 34px; display: flex; justify-content: space-around; align-items: center; border-radius: 4px; background: var(--dicta-window); box-shadow: inset 1px 2px 3px rgb(var(--ink-rgb) / .5); }
+.reel { width: 19px; height: 19px; border-radius: 50%; background: conic-gradient(var(--dicta-reel) 0 20%, var(--dicta-window) 0 33%, var(--dicta-reel) 0 53%, var(--dicta-window) 0 66%, var(--dicta-reel) 0 86%, var(--dicta-window) 0); border: 3px solid rgb(var(--ink-rgb) / .55); }
+.dicta.on .reel { animation: reel 1.6s linear infinite; }
+.dicta-keys { display: flex; justify-content: space-around; }
+.dicta-keys button { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--ink);
+  background: var(--dicta-body); box-shadow: var(--pebble-light), 1px 2px 2px rgb(var(--ink-rgb) / .3); }
+.dicta-keys button:active { transform: translateY(1px); box-shadow: var(--pebble-light); }
+.dicta-keys .dicta-rec { background: radial-gradient(circle, var(--dicta-led) 0 7px, var(--dicta-body) 7.5px); }
+.dicta-keys [aria-pressed="true"] { animation: rec 1s ease-in-out infinite alternate; }
+.dicta-keys .ic { width: 18px; height: 18px; }
+.dicta-legend { display: flex; justify-content: space-around; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgb(var(--ink-rgb) / .6); }
+@keyframes reel { to { transform: rotate(360deg); } }
+@keyframes rec { to { box-shadow: var(--pebble-light), 0 0 9px 3px color-mix(in srgb, var(--dicta-led) 60%, transparent); } }
+/* les sons du jour : des mini-cassettes, l'heure écrite à la main sur l'étiquette */
+.tapes { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); margin-top: var(--space-4); }
+.tapes:empty { display: none; }
+.tape { display: inline-flex; align-items: center; }
+.tape-play { display: flex; align-items: center; gap: 6px; padding: 5px 9px 5px 6px; border: 0; border-radius: 5px 4px 6px 4px; color: var(--ink);
+  background: var(--dicta-window); box-shadow: var(--shadow-sm); }
+.tape-label { padding: 0 8px; border-radius: 2px; background: var(--paper); font-family: var(--font-hand); font-weight: 700; font-size: 19px; line-height: 1.25; }
+.tape-play small { color: var(--dicta-reel); font-weight: 700; font-size: var(--text-2xs); }
+.tape.on .tape-play { outline: 2px solid var(--magenta); outline-offset: 2px; }
+.tape .icon-btn.sure { color: var(--brick); }
+@media (prefers-reduced-motion: reduce) { .dicta.on .reel, .dicta-keys [aria-pressed="true"] { animation: none; } }

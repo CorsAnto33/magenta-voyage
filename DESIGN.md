@@ -327,3 +327,10 @@ Demandé par Anthony le 9/12 : pouvoir modifier une adresse après coup.
 - Après « Supprimer » ou « Retirer » : le message « Jeté à la corbeille » porte « Remettre » (souligné magenta, pas de bouton plein) pendant 7 s ; tout redevient comme avant. Les images (billet, ticket) ne sont effacées de l'appareil qu'après 10 s.
 - « Raconter ma journée », sous chaque jour du journal : l'enveloppe se ferme, puis la journée (lieux visités et ce qu'on en a écrit) part par message (partage du téléphone, sinon copiée).
 - En Chine, « Y aller » ouvre Amap au lieu de Google Maps (Google y est bloqué), avec les coordonnées converties en GCJ-02 (sinon ~300 m d'écart). La liste « Avant de partir » de la Chine rappelle le VPN.
+
+## 22. Le dictaphone du journal (carnet.js dictate / recordSound / drawTapes, tokens §18)
+
+- Sous chaque jour du « Journal de ce voyage » : un petit dictaphone à mini-cassette, argenté, posé un peu de travers, et le champ « ma journée » (d.journal, synchronisé, repris par « Raconter ma journée »).
+- Deux touches : la rouge « son » enregistre le bruit pour de vrai (train, mouettes) ; le stylo « écrire » dicte et le texte s'écrit (Web Speech fr-FR). Pendant l'un ou l'autre, les bobines tournent et la touche luit.
+- Sans dictée possible (iPhone en app installée, micro refusé) : le champ s'ouvre et un mot propose le micro du clavier.
+- Chaque son = une mini-cassette, l'heure écrite à la main sur l'étiquette, la durée à côté ; toucher = écouter, poubelle = effacer en deux appuis. Les sons vivent avec les photos (PhotoDB, audio: true) et partent sur le Drive ; jamais dans l'album ni le compte des photos.
