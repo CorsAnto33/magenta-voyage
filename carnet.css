@@ -169,9 +169,11 @@ html:has(body.voir) { overflow: auto; height: auto; }
 .fab-dicta { bottom: calc(var(--fab-base, var(--sheet-half)) + 126px); background: linear-gradient(165deg, var(--dicta-body), var(--dicta-body-dark)); }
 .fab-dicta .dicta-grille { width: 24px; height: 24px; background-size: 4px 4px, auto; box-shadow: 0 0 0 2px var(--dicta-chrome), 0 0 0 3px var(--dicta-chrome-dark), inset 1px 1px 2px rgb(var(--ink-rgb) / .3); }
 .dicta-view { padding: var(--space-6) var(--space-7) var(--space-5); background: var(--paper) var(--grain); }
-.dicta-view h3 { margin: 0; font-family: var(--font-hand); font-weight: 700; font-size: 24px; line-height: 1.1; }
-.dicta-view h3 small { font-family: var(--font-text); font-weight: 600; font-size: 12px; color: var(--ink-soft); margin-left: 6px; }
 .dicta-view .row { margin-top: var(--space-4); }
-.dicta-where { display: flex; align-items: center; gap: var(--space-4); margin-top: var(--space-3); font-family: var(--font-hand); font-weight: 700; font-size: var(--hand-xs); color: var(--ink-soft); }
-.dicta-where select { flex: 1; min-width: 0; }
+.dicta-where { display: grid; }
+.dicta-where small { font-family: var(--font-text); font-weight: 600; font-size: 12px; color: var(--ink-soft); }
+/* le choix du lieu est le titre de la fenêtre, écrit à la main, souligné en pointillés comme « placer au… » */
+.dicta-where select { min-width: 0; border: 0; border-bottom: var(--border) dashed var(--ink-faint); border-radius: 0; background-color: transparent; padding: 0 var(--space-2) var(--space-1) 0;
+  font-family: var(--font-hand); font-weight: 700; font-size: 26px; line-height: 1.15; color: var(--ink); }
+.dicta-day { margin: var(--space-2) 0 0; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) { .dicta.on .reel, .dicta-keys [aria-pressed="true"] { animation: none; } }
