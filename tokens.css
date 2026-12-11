@@ -418,17 +418,17 @@
   --slip-width: 360px;
 }
 
-/* =========== 18. LE DICTAPHONE (carnet.js dictate, carnet.css) ===========
-   Petit dictaphone à mini-cassette du journal : on appuie, on parle, le texte s'écrit ; les bobines tournent. */
+/* =========== 18. LE DICTAPHONE (carnet.js dictate / recordSound, carnet.css) ===========
+   Dictaphone années 70 (simili-cuir grainé, bandeau chromé, touches carrées) aux couleurs crème et rose (choix d'Anthony, 11/12). */
 :root {
-  --dicta-body: #cfcbd0;              /* métal argenté */
-  --dicta-body-dark: #9d97a0;         /* tranche dans l'ombre */
-  --dicta-shine: #fbfafc;             /* reflet de la lampe sur le métal */
-  /* métal brossé et brillant : stries fines, reflet en diagonale depuis la lampe (haut gauche), dégradé du corps */
-  --dicta-metal: repeating-linear-gradient(0deg, rgb(255 255 255 / .16) 0 1px, transparent 1px 2px, rgb(var(--ink-rgb) / .05) 2px 3px),
-    linear-gradient(120deg, transparent 18%, color-mix(in srgb, var(--dicta-shine) 85%, transparent) 30%, transparent 44%, transparent 64%, rgb(255 255 255 / .45) 72%, transparent 80%),
-    linear-gradient(160deg, var(--dicta-shine), var(--dicta-body) 35%, var(--dicta-body-dark) 70%, var(--dicta-body) 88%, var(--dicta-body-dark));
-  --dicta-window: #4a3d4b;            /* fenêtre fumée de la cassette */
+  --dicta-body: #f4e6d6;              /* simili-cuir crème */
+  --dicta-body-dark: #e3cdb6;         /* le cuir dans l'ombre */
+  --dicta-grain: rgb(var(--ink-rgb) / .07);   /* grain du cuir */
+  --dicta-chrome: linear-gradient(180deg, #fbfafc, #b9b3bc 45%, #eceaee 55%, #9d97a0);  /* bandeau chromé, éclairé d'en haut */
+  --dicta-grille: color-mix(in srgb, var(--magenta) 35%, #f6dbe6);  /* tissu rose derrière la grille */
+  --dicta-window: color-mix(in srgb, var(--magenta) 55%, #3e2a3f);  /* fenêtre fumée magenta de la cassette */
   --dicta-reel: #f3eee9;              /* moyeux blancs des bobines */
+  --dicta-key: linear-gradient(180deg, #fffdf9, #eadccb);           /* touches crème */
+  --dicta-key-edge: #cdbba6;          /* tranche des touches */
   --dicta-led: var(--brick);          /* voyant d'enregistrement */
 }
