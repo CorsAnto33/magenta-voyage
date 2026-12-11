@@ -508,39 +508,56 @@ async function renderCarnet() {
 }
 (window.mvTabs ||= {}).carnet = renderCarnet;
 
-const dictaBlock = (d) => `<div class="jday-say">
+const dictaBlock = (d, p) => `<div class="jday-say">
           <div class="dicta"><span class="dicta-grille"></span><span class="dicta-window"><span class="reel"></span><span class="dicta-vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="reel"></span></span>
             <span class="dicta-keys"><button type="button" class="dicta-rec" data-rec="${d.id}" aria-pressed="false" aria-label="Enregistrer le son"></button>
               <button type="button" class="dicta-pen" data-mic="${d.id}" aria-pressed="false" aria-label="Dicter pour écrire">${icon('pencil')}</button></span>
             <span class="dicta-legend" aria-hidden="true"><span>son</span><span>écrire</span></span></div>
-          <textarea class="paste-pad" data-dayj="${d.id}" placeholder="Ma journée en quelques mots…">${esc(d.journal || '')}</textarea>
+          ${p ? `<textarea class="paste-pad" data-pj="${p.id}" placeholder="Ce que je retiens de ce lieu…">${esc(p.journal || '')}</textarea>`
+            : `<textarea class="paste-pad" data-dayj="${d.id}" placeholder="Ma journée en quelques mots…">${esc(d.journal || '')}</textarea>`}
         </div><p class="dicta-live" aria-live="polite"></p><div class="tapes" data-tapes="${d.id}"></div>`;
-function bindDicta(el) {
-  $$('[data-dayj]', el).forEach((ta) => {
-    const d = dayById(ta.dataset.dayj); let tmr;
-    ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { d.journal = ta.value; save(); }, 600); });
+function bindDicta(el, spot) {
+  $$('[data-dayj], [data-pj]', el).forEach((ta) => {
+    const o = ta.dataset.pj ? placeById(ta.dataset.pj) : dayById(ta.dataset.dayj); let tmr;
+    ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { o.journal = ta.value; save(); }, 600); });
   });
-  $$('[data-mic]', el).forEach((b) => b.addEventListener('click', () => dictate($(`[data-dayj="${b.dataset.mic}"]`, el), b)));
+  $$('[data-mic]', el).forEach((b) => b.addEventListener('click', () => dictate($('textarea', b.closest('.jday-say')), b)));
   $$('[data-tapes]', el).forEach((box) => drawTapes(box, dayById(box.dataset.tapes)));
-  $$('[data-rec]', el).forEach((b) => b.addEventListener('click', () => recordSound(dayById(b.dataset.rec), b, () => drawTapes($(`[data-tapes="${b.dataset.rec}"]`, el), dayById(b.dataset.rec)))));
+  $$('[data-rec]', el).forEach((b) => b.addEventListener('click', () => recordSound(dayById(b.dataset.rec), b, () => drawTapes($(`[data-tapes="${b.dataset.rec}"]`, el), dayById(b.dataset.rec)), spot)));
 }
 // le jour où ranger ce qu'on enregistre sur le moment : aujourd'hui, sinon le jour daté le plus proche
 const nowDay = (t) => { const n = Date.parse(localISO()); return t.days.filter((d) => d.date).sort((a, b) => Math.abs(Date.parse(a.date) - n) - Math.abs(Date.parse(b.date) - n))[0] || t.days[0]; };
 /* Le dictaphone dans la poche : le bouton de la carte l'ouvre n'importe quand (dans le train, un klaxon, des oiseaux),
    rangé au jour d'aujourd'hui ; on le retrouve ensuite dans le Journal du Carnet. */
-$('#dictaBtn')?.addEventListener('click', () => {
-  const d = nowDay(trip()); if (!d) return toast('Ajoutez d\'abord un jour au planning');
+$('#dictaBtn')?.addEventListener('click', () => openDicta());
+// spot : le lieu choisi en haut (le texte va alors dans les notes du lieu, le son porte son nom) ; sinon la journée
+function openDicta(spot) {
+  const t = trip(), d = nowDay(t); if (!d) return toast('Ajoutez d\'abord un jour au planning');
+  const p = spot && placeById(spot);
   let dlg = $('#dictaView');
   if (!dlg) {
     dlg = document.createElement('dialog'); dlg.id = 'dictaView'; dlg.className = 'dicta-view'; document.body.append(dlg);
     // fermé = on arrête ce qui tourne (le son est gardé), et le Journal se remet à jour
     dlg.addEventListener('close', () => { $$('.dicta button', dlg).forEach((b) => b.rec?.stop()); dlg.replaceChildren(); if (currentTab === 'carnet') setTimeout(renderCarnet, 300); });
   }
-  dlg.innerHTML = `<h3>${esc(dayTitle(d))}${d.date ? '<small>' + esc(d.date === localISO() ? 'aujourd\'hui' : fmtDate(d.date)) + '</small>' : ''}</h3>${dictaBlock(d)}
+  // les lieux du jour d'abord, puis les autres du voyage
+  const places = [...t.places].sort((a, b) => (b.dayId === d.id) - (a.dayId === d.id) || a.name.localeCompare(b.name, 'fr'));
+  dlg.innerHTML = `<h3>${esc(dayTitle(d))}${d.date ? '<small>' + esc(d.date === localISO() ? 'aujourd\'hui' : fmtDate(d.date)) + '</small>' : ''}</h3>
+    <label class="dicta-where">Où suis-je ? <select data-spot><option value="">Pas de lieu précis</option>${places.map((x) => `<option value="${x.id}"${x === p ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    ${dictaBlock(d, p)}
     <div class="row"><span class="grow"></span><button type="button" class="btn" data-close>Fermer</button></div>`;
   $('[data-close]', dlg).onclick = () => dlg.close();
-  bindDicta(dlg); dlg.showModal();
-});
+  $('[data-spot]', dlg).onchange = (e) => { $$('.dicta button', dlg).forEach((b) => b.rec?.stop()); openDicta(e.target.value); };
+  bindDicta(dlg, p?.id);
+  if (dlg.open) return;
+  dlg.showModal();
+  // GPS déjà autorisé : on choisit tout seul le lieu à moins d'un kilomètre (sans jamais demander l'autorisation ici)
+  navigator.permissions?.query({ name: 'geolocation' }).then((s) => s.state === 'granted' && navigator.geolocation.getCurrentPosition((pos) => {
+    const me = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+    const near = places.filter((x) => x.lat != null).sort((a, b) => haversine(me, a) - haversine(me, b))[0];
+    if (near && haversine(me, near) < 1000 && dlg.open && !$('[data-spot]', dlg).value && !$('.dicta.on', dlg)) openDicta(near.id);
+  })).catch(() => {});
+}
 
 /* Le dictaphone : on parle, le texte s'écrit (Web Speech, fr-FR). Sans elle (iPhone en app installée, micro refusé),
    le micro du clavier fait la même chose : on ouvre le clavier et on le dit. */
@@ -616,7 +633,7 @@ const hears = (btn, on = true) => {
 
 /* Enregistrer le son pour de vrai (un train, des mouettes) : gardé sur l'appareil avec les photos (PhotoDB, audio: true),
    envoyé sur le Drive comme elles ; le lien Drive est dans d.photos du jour. */
-async function recordSound(d, btn, done) {
+async function recordSound(d, btn, done, spot) {
   if (btn.rec) return btn.rec.stop();
   if (busy(btn)) return;
   if (!window.MediaRecorder) return toast('Ce téléphone ne sait pas enregistrer ici');
@@ -629,7 +646,7 @@ async function recordSound(d, btn, done) {
     try {
       // gardé en octets bruts : Chrome sur Android refuse parfois de ranger dans IndexedDB le Blob sorti du MediaRecorder
       const type = (r.mimeType || parts[0]?.type || 'audio/webm');
-      await PhotoDB.add({ id: uid(), placeId: d.id, placeName: dayTitle(d), tripId: trip().id, at, audio: true, type,
+      await PhotoDB.add({ id: uid(), placeId: d.id, placeName: dayTitle(d), tripId: trip().id, at, audio: true, type, spot,
         len: Math.round((Date.now() - at) / 1000), big: await new Blob(parts).arrayBuffer(), pending: true });
       window.mvDrive?.kick(); done();
     } catch (e) { toast('Le son n\'a pas pu être gardé sur ce téléphone (' + e.name + ')', 5000); }
@@ -645,7 +662,7 @@ let player = null;
 async function drawTapes(box, d) {
   const l = await PhotoDB.byPlace(d.id).catch(() => []);
   box.innerHTML = l.map((s) => `<span class="tape"><button type="button" class="tape-play" data-play="${s.id}" aria-label="Écouter le son de ${esc(clockOf(s.at))}">
-      <span class="tape-label">${esc(clockOf(s.at))}</span><small>${Math.floor(s.len / 60)}:${String(s.len % 60).padStart(2, '0')}</small></button>
+      <span class="tape-label">${esc(clockOf(s.at))}</span><small>${Math.floor(s.len / 60)}:${String(s.len % 60).padStart(2, '0')}${s.spot && placeById(s.spot) ? '<br>' + esc(placeById(s.spot).name) : ''}</small></button>
     <button type="button" class="icon-btn" data-erase="${s.id}" aria-label="Effacer ce son">${icon('trash')}</button></span>`).join('');
   $$('[data-play]', box).forEach((b) => b.addEventListener('click', () => {
     const was = player?.dataset.id; player?.pause(); $$('.tape.on', box).forEach((x) => x.classList.remove('on')); player = null;
