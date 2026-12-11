@@ -437,6 +437,12 @@ async function renderCarnet() {
     let g = byDay.find((x) => x.key === key); if (!g) byDay.push(g = { key, d, list: [] });
     g.list.push(p);
   }
+  // aussi les jours sans lieu visité qui ont un mot, un son, ou aujourd'hui : le dictaphone sert sur le moment
+  const sounds = new Set(await PhotoDB.all().then((l) => l.filter((x) => x.audio).map((x) => x.placeId), () => []));
+  if (token !== carnetToken) return;
+  const nd = nowDay(t);
+  for (const d of t.days) if (!byDay.some((g) => g.key === d.id) && (d.journal || sounds.has(d.id) || d === nd)) byDay.push({ key: d.id, d, list: [] });
+  byDay.sort((a, b) => (a.d ? t.days.indexOf(a.d) : 1e9) - (b.d ? t.days.indexOf(b.d) : 1e9));
   el.innerHTML = `
     <h3>Mes voyages en chiffres</h3>
     <div class="stats">
@@ -458,19 +464,13 @@ async function renderCarnet() {
       <span><b>Ma carte du monde</b><br><span class="muted">Colorier les pays où je suis allée</span></span></button>
 
     <h3>Journal de ce voyage</h3>
-    ${visited.length ? byDay.map((g) => `<div class="jday">
+    ${byDay.length ? byDay.map((g) => `<div class="jday">
         <div class="jday-title"><span class="swatch" style="background:${g.d ? dayColor(g.d.id) : UNPLANNED}"></span>${g.d ? esc(dayTitle(g.d)) + (g.d.date ? '<small>' + esc(fmtDate(g.d.date)) + '</small>' : '') : 'Hors planning'}</div>
         ${g.list.map((p) => `<div class="jentry" data-jp="${p.id}">
           <div class="jentry-name">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : ''}</div>
           <div class="jthumbs" data-thumbs="${p.id}"></div>
           ${p.journal ? `<div class="jtext can-copy">${esc(p.journal)}</div>` : '<div class="muted">Pas encore de souvenirs écrits.</div>'}
-        </div>`).join('')}${g.d ? `<div class="jday-say">
-          <div class="dicta"><span class="dicta-grille"></span><span class="dicta-window"><span class="reel"></span><span class="dicta-vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="reel"></span></span>
-            <span class="dicta-keys"><button type="button" class="dicta-rec" data-rec="${g.d.id}" aria-pressed="false" aria-label="Enregistrer le son"></button>
-              <button type="button" class="dicta-pen" data-mic="${g.d.id}" aria-pressed="false" aria-label="Dicter pour écrire">${icon('pencil')}</button></span>
-            <span class="dicta-legend" aria-hidden="true"><span>son</span><span>écrire</span></span></div>
-          <textarea class="paste-pad" data-dayj="${g.d.id}" placeholder="Ma journée en quelques mots…">${esc(g.d.journal || '')}</textarea>
-        </div><p class="dicta-live" aria-live="polite"></p><div class="tapes" data-tapes="${g.d.id}"></div><button type="button" class="text-link jday-tell" data-tell="${g.d.id}">Raconter ma journée</button>` : ''}</div>`).join('')
+        </div>`).join('')}${g.d ? dictaBlock(g.d) + `<button type="button" class="text-link jday-tell" data-tell="${g.d.id}">Raconter ma journée</button>` : ''}</div>`).join('')
       : `<div class="empty-state" style="padding:12px"><span class="hand">Le carnet attend vos souvenirs</span>
         Ouvrez la fiche d'un lieu et cochez « visité », puis ajoutez vos photos et quelques mots.</div>`}
     ${shareSection(t)}
@@ -489,13 +489,7 @@ async function renderCarnet() {
     if (navigator.share) { try { await navigator.share({ title: dayTitle(d), text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(text); toast('Journée copiée : collez-la dans un message'); } catch (e) { toast('Impossible de copier ici'); }
   }));
-  $$('[data-dayj]', el).forEach((ta) => {
-    const d = dayById(ta.dataset.dayj); let tmr;
-    ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { d.journal = ta.value; save(); }, 600); });
-  });
-  $$('[data-mic]', el).forEach((b) => b.addEventListener('click', () => dictate($(`[data-dayj="${b.dataset.mic}"]`, el), b)));
-  $$('[data-tapes]', el).forEach((box) => drawTapes(box, dayById(box.dataset.tapes)));
-  $$('[data-rec]', el).forEach((b) => b.addEventListener('click', () => recordSound(dayById(b.dataset.rec), b, () => drawTapes($(`[data-tapes="${b.dataset.rec}"]`, el), dayById(b.dataset.rec)))));
+  bindDicta(el);
   $$('[data-jp]', el).forEach((x) => x.addEventListener('click', (e) => {
     if (e.target.closest('[data-ph]')) return;
     const p = placeById(x.dataset.jp); if (p) showPlace(p);
@@ -513,6 +507,40 @@ async function renderCarnet() {
   window.mvDrive?.bind(el);
 }
 (window.mvTabs ||= {}).carnet = renderCarnet;
+
+const dictaBlock = (d) => `<div class="jday-say">
+          <div class="dicta"><span class="dicta-grille"></span><span class="dicta-window"><span class="reel"></span><span class="dicta-vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="reel"></span></span>
+            <span class="dicta-keys"><button type="button" class="dicta-rec" data-rec="${d.id}" aria-pressed="false" aria-label="Enregistrer le son"></button>
+              <button type="button" class="dicta-pen" data-mic="${d.id}" aria-pressed="false" aria-label="Dicter pour écrire">${icon('pencil')}</button></span>
+            <span class="dicta-legend" aria-hidden="true"><span>son</span><span>écrire</span></span></div>
+          <textarea class="paste-pad" data-dayj="${d.id}" placeholder="Ma journée en quelques mots…">${esc(d.journal || '')}</textarea>
+        </div><p class="dicta-live" aria-live="polite"></p><div class="tapes" data-tapes="${d.id}"></div>`;
+function bindDicta(el) {
+  $$('[data-dayj]', el).forEach((ta) => {
+    const d = dayById(ta.dataset.dayj); let tmr;
+    ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { d.journal = ta.value; save(); }, 600); });
+  });
+  $$('[data-mic]', el).forEach((b) => b.addEventListener('click', () => dictate($(`[data-dayj="${b.dataset.mic}"]`, el), b)));
+  $$('[data-tapes]', el).forEach((box) => drawTapes(box, dayById(box.dataset.tapes)));
+  $$('[data-rec]', el).forEach((b) => b.addEventListener('click', () => recordSound(dayById(b.dataset.rec), b, () => drawTapes($(`[data-tapes="${b.dataset.rec}"]`, el), dayById(b.dataset.rec)))));
+}
+// le jour où ranger ce qu'on enregistre sur le moment : aujourd'hui, sinon le jour daté le plus proche
+const nowDay = (t) => { const n = Date.parse(localISO()); return t.days.filter((d) => d.date).sort((a, b) => Math.abs(Date.parse(a.date) - n) - Math.abs(Date.parse(b.date) - n))[0] || t.days[0]; };
+/* Le dictaphone dans la poche : le bouton de la carte l'ouvre n'importe quand (dans le train, un klaxon, des oiseaux),
+   rangé au jour d'aujourd'hui ; on le retrouve ensuite dans le Journal du Carnet. */
+$('#dictaBtn')?.addEventListener('click', () => {
+  const d = nowDay(trip()); if (!d) return toast('Ajoutez d\'abord un jour au planning');
+  let dlg = $('#dictaView');
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'dictaView'; dlg.className = 'dicta-view'; document.body.append(dlg);
+    // fermé = on arrête ce qui tourne (le son est gardé), et le Journal se remet à jour
+    dlg.addEventListener('close', () => { $$('.dicta button', dlg).forEach((b) => b.rec?.stop()); dlg.replaceChildren(); if (currentTab === 'carnet') setTimeout(renderCarnet, 300); });
+  }
+  dlg.innerHTML = `<h3>${esc(dayTitle(d))}${d.date ? '<small>' + esc(d.date === localISO() ? 'aujourd\'hui' : fmtDate(d.date)) + '</small>' : ''}</h3>${dictaBlock(d)}
+    <div class="row"><span class="grow"></span><button type="button" class="btn" data-close>Fermer</button></div>`;
+  $('[data-close]', dlg).onclick = () => dlg.close();
+  bindDicta(dlg); dlg.showModal();
+});
 
 /* Le dictaphone : on parle, le texte s'écrit (Web Speech, fr-FR). Sans elle (iPhone en app installée, micro refusé),
    le micro du clavier fait la même chose : on ouvre le clavier et on le dit. */
