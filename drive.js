@@ -90,7 +90,7 @@ async function upload(rec) {
   await PhotoDB.add(rec);
   if (hit) {
     hit.p.photos = (hit.p.photos || []).filter((x) => x.id !== rec.id);
-    hit.p.photos.push({ id: rec.id, d: j.id, at: rec.at, ...(rec.audio && { len: rec.len, s: rec.spot }) });
+    hit.p.photos.push({ id: rec.id, d: j.id, at: rec.at, ...(rec.audio && { len: rec.len, s: rec.spot, h: rec.here }) });
     touch(hit.t);
   }
 }
@@ -107,7 +107,7 @@ async function download(placeId, ph, tripId) {
   const blob = await r.blob(); const audio = 'len' in ph || blob.type.startsWith('audio');
   const [big, thumb] = audio ? [await blob.arrayBuffer()] : await Promise.all([shrinkImage(blob, 2048, 0.86), shrinkImage(blob, 360, 0.75)]);
   const hit = findPlace(placeId);
-  await PhotoDB.add({ id: ph.id, placeId, tripId: hit?.t.id || tripId, placeName: hit?.p.name || ph.place || '', placeGone: !hit, at: ph.at, name: '', big, thumb, audio, type: audio ? blob.type : undefined, len: ph.len, spot: ph.s, driveId: ph.d, pending: false });
+  await PhotoDB.add({ id: ph.id, placeId, tripId: hit?.t.id || tripId, placeName: hit?.p.name || ph.place || '', placeGone: !hit, at: ph.at, name: '', big, thumb, audio, type: audio ? blob.type : undefined, len: ph.len, spot: ph.s, here: ph.h, driveId: ph.d, pending: false });
   return true;
 }
 function delQueue() { try { return JSON.parse(localStorage.getItem('mv.drive.del')) || []; } catch (e) { return []; } }
