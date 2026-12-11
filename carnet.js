@@ -586,7 +586,7 @@ function dictate(ta, btn) {
         const add = last && t.startsWith(last) ? t.slice(last.length).trim() : t; last = t; done = i + 1;
         if (add) { ta.value = (ta.value.trimEnd() ? ta.value.trimEnd() + ' ' : '') + add; ta.dispatchEvent(new Event('input')); }
       }
-      live.textContent = now.trim() || 'Je vous écoute…'; heard = Date.now(); hears(btn);
+      live.textContent = now.trim() || 'Blablabla…'; heard = Date.now(); hears(btn);
     };
     r.onerror = (e) => {
       if (/not-allowed/.test(e.error)) { stopped = true; keyboard(); }
@@ -600,7 +600,7 @@ function dictate(ta, btn) {
   listen();
   if (!btn.rec) return;
   // pas de vumètre ici : sur Android, ouvrir le micro une 2e fois coupe la dictée sans erreur
-  onAir(btn, true, 'Je vous écoute… parlez, le texte s\'écrit sur le bloc-notes');
+  onAir(btn, true, 'Blablabla…');
 }
 /* Vumètre : cinq barres entre les bobines, chacune suit une bande du vrai son du micro.
    Silence = plat, plus on parle fort, plus elles montent. Les bobines tournent tant qu'il y a du son. */
