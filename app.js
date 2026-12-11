@@ -74,8 +74,9 @@ function fmtDate(iso) {
   return d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 let toastTimer;
-function toast(msg, ms = 2600) {
+function toast(msg, ms = 2600, undo = null) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-undo'; b.textContent = 'Remettre'; b.onclick = () => { t.hidden = true; undo(); }; t.append(' ', b); }
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 async function fetchJSON(url, ms = 15000) {
@@ -886,7 +887,21 @@ function ask(title, text, okLabel = 'Oui', danger = false) {
   return new Promise((res) => {
     openModal(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>
       <div class="modal-actions"><button class="btn light" value="cancel">Annuler</button><button class="btn ${danger ? 'danger' : ''}" value="ok">${esc(okLabel)}</button></div>`,
-    (v) => { if (v === 'ok' && danger) crumple($('#modal'), text || title); res(v === 'ok'); });
+    (v) => {
+      if (v === 'ok' && danger) {
+        crumple($('#modal'), text || title);
+        // une suppression se rattrape quelques secondes : on garde l'état d'avant, « Remettre » le rétablit
+        if (/^(Supprimer|Retirer)$/.test(okLabel)) {
+          const before = JSON.stringify(state);
+          setTimeout(() => toast('Jeté à la corbeille', 7000, () => {
+            state = JSON.parse(before); const now = Date.now();
+            state.trips.forEach((t) => { t.updatedAt = now; delete state.deleted?.[t.id]; });   // la synchro ne doit pas le rejeter aussitôt
+            save(); routeLayer.clearLayers(); renderAll(); toast('Remis à sa place');
+          }), 1300);
+        }
+      }
+      res(v === 'ok');
+    });
     $('#modal').addEventListener('close', () => res(false), { once: true });
   });
 }
@@ -1253,13 +1268,14 @@ function dayCard(t) {
   rows.push(`<p class="dc-wx" data-dcwx="${esc(d.id)}" hidden></p>`);
   const tks = (t.tickets || []).filter((x) => x.dayId === d.id);
   if (tks.length) rows.push(`<p><span class="dc-k">billets</span><span class="dc-list">${tks.map((x) => `<button type="button" class="dc-go" data-dctk="${esc(x.id)}">${esc(x.label || 'Billet')}</button>`).join(', ')}</span></p>`);
-  if (night) rows.push(`<p><span class="dc-k">${when === "Demain" ? "le soir" : "ce soir"}</span>${esc(night.name)}${night.address ? `<span class="dc-addr can-copy">${esc(night.address)}</span>` : ''}</p>`);
+  if (night) rows.push(`<p><span class="dc-k">${when === "Demain" ? "le soir" : "ce soir"}</span><button type="button" class="dc-go" data-dctaxi="${esc(night.id)}" title="Montrer au taxi">${esc(night.name)}</button>${night.address ? `<span class="dc-addr can-copy">${esc(night.address)}</span>` : ''}</p>`);
   return `<div class="day-card" style="--day:${dayColor(d.id)}"><span class="dc-clip" aria-hidden="true"></span>
     <h4>${when}, ${esc(WEEKDAY[dt.getDay()])} ${dt.getDate()}<small>${esc(dayTitle(d))}, ${list.length} lieu${list.length > 1 ? 'x' : ''}</small></h4>${rows.join('')}</div>`;
 }
 function bindDayCard(el) {
   const card = $('.day-card', el); if (!card) return;
   $$('[data-dcfocus]', card).forEach((b) => b.addEventListener('click', () => { const p = placeById(b.dataset.dcfocus); if (p) showPlace(p); }));
+  $$('[data-dctaxi]', card).forEach((b) => b.addEventListener('click', () => window.MVInfo?.showTaxi((trip().stays || []).find((s) => s.id === b.dataset.dctaxi))));
   $$('[data-dctk]', card).forEach((b) => b.addEventListener('click', () => window.mvPochette?.show(b.dataset.dctk)));
   $$('[data-dcleg]', card).forEach((b) => b.addEventListener('click', () => {
     const [dayId] = b.dataset.dcleg.split(':'); const i = trip().days.findIndex((x) => x.id === dayId);

@@ -494,7 +494,14 @@ window.mvGeo = (() => {
   }));
   function updateGmaps() {
     const mode = route?.kind === 'transit' || (route?.kind !== 'walk' && haversine(me || target, target) > AUTO_WALK_M) ? 'transit' : 'walking';
-    q('.nav-gmaps').href = q('.nav-gmaps-now').href = `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lon}&travelmode=${mode}` + (me ? `&origin=${me.lat},${me.lon}` : '');
+    // en Chine Google est bloqué : Amap (高德), qui veut des coordonnées chinoises GCJ-02
+    const cn = target.cc === 'CN';
+    q('.nav-gmaps-now').textContent = cn ? 'Amap' : 'Google Maps';
+    q('.nav-gmaps').textContent = cn ? 'Ouvrir ce trajet dans Amap' : 'Ouvrir ce trajet dans Google Maps';
+    const [lat, lon] = cn ? gcj02(target.lat, target.lon) : [target.lat, target.lon];
+    q('.nav-gmaps').href = q('.nav-gmaps-now').href = cn
+      ? `https://uri.amap.com/navigation?to=${lon},${lat},${encodeURIComponent(target.name || '')}&mode=${mode === 'walking' ? 'walk' : 'bus'}&coordinate=gaode&callnative=1`
+      : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=${mode}` + (me ? `&origin=${me.lat},${me.lon}` : '');
   }
 
   /* ---------- position reçue ---------- */
@@ -600,5 +607,16 @@ window.mvGeo = (() => {
     if (!p) return toast(placesOfDay(id).length ? 'Tout est déjà visité ce jour-là' : 'Ce jour n\'a pas encore de lieux');
     start(p, { dayId: id });
   }
-  window.mvNav = { start, startDay, stop, get active() { return active; }, _decode: decodePolyline, _turnText: turnText };
+  /** GPS (WGS-84) → coordonnées chinoises GCJ-02 (sinon le lieu tombe ~300 m à côté dans Amap). Formule publique habituelle. */
+  function gcj02(lat, lon) {
+    const A = 6378245, EE = 0.00669342162296594323, x = lon - 105, y = lat - 35;
+    let dLat = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x)) + (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2 / 3
+      + (20 * Math.sin(y * Math.PI) + 40 * Math.sin(y / 3 * Math.PI)) * 2 / 3 + (160 * Math.sin(y / 12 * Math.PI) + 320 * Math.sin(y * Math.PI / 30)) * 2 / 3;
+    let dLon = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x)) + (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2 / 3
+      + (20 * Math.sin(x * Math.PI) + 40 * Math.sin(x / 3 * Math.PI)) * 2 / 3 + (150 * Math.sin(x / 12 * Math.PI) + 300 * Math.sin(x / 30 * Math.PI)) * 2 / 3;
+    const r = lat / 180 * Math.PI; let m = 1 - EE * Math.sin(r) ** 2; const sm = Math.sqrt(m);
+    dLat = (dLat * 180) / ((A * (1 - EE)) / (m * sm) * Math.PI); dLon = (dLon * 180) / (A / sm * Math.cos(r) * Math.PI);
+    return [lat + dLat, lon + dLon];
+  }
+  window.mvNav = { start, startDay, stop, _gcj02: gcj02, get active() { return active; }, _decode: decodePolyline, _turnText: turnText };
 })();

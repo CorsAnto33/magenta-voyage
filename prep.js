@@ -354,7 +354,8 @@ function editExpense(e = null, preset = {}) {
     if (v === 'delete') {
       setTimeout(async () => {
         if (await ask('Supprimer cette dépense ?', e.label || money(e.amount, e.cur), 'Supprimer', true)) {
-          t.expenses = (t.expenses || []).filter((x) => x.id !== e.id); photoDB.del(e.id).catch(() => {}); save(); renderAll();
+          t.expenses = (t.expenses || []).filter((x) => x.id !== e.id);
+          setTimeout(() => { if (!trip().expenses?.some((x) => x.id === e.id)) photoDB.del(e.id).catch(() => {}); }, 10000);  // après « Remettre » save(); renderAll();
         }
       }, 50);
       return;
@@ -500,6 +501,7 @@ function renderStays(el) {
       <div class="grow info" data-sfocus="${s.id}"><div class="name">${esc(s.name)}</div>
         <div class="sub">${esc(fmtRange(s))}</div>
         ${s.address ? `<div class="sub">${esc(s.address)}</div>` : ''}
+        <button type="button" class="text-link" data-staxi="${s.id}">Montrer au taxi</button>
         ${s.amount ? `<div class="sub"><b>${money(s.amount, s.cur)}</b>${n > 1 ? ', soit ' + money(s.amount / n, s.cur) + ' la nuit' : ''}${s.paid ? ', payé' : ', à payer'}${s.ref ? ' · réservation ' + esc(s.ref) : ''}</div>` : ''}</div>
       <button class="icon-btn" data-sedit="${s.id}" aria-label="Modifier">${icon('pencil')}</button></div>`;
   }).join('') : `<div class="empty-state"><span class="hand">Où dort-on ?</span>
@@ -507,6 +509,7 @@ function renderStays(el) {
     (missing.length ? `<p class="stay-missing">${missing.length > 1 ? missing.length + ' nuits n\'ont' : 'Une nuit n\'a'} pas encore d'hôtel : ${missing.slice(0, 6).map((d) => 'nuit du ' + esc(fmtDate(d))).join(', ')}${missing.length > 6 ? '…' : ''}.</p>` : '') +
     `<button class="add-link" id="addStay">+ ajouter un hébergement</button>`;
   $('#addStay', el).addEventListener('click', () => editStay(null, missing[0] ? { from: missing[0], to: addDays(missing[0], 1) } : {}));
+  $$('[data-staxi]', el).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); window.MVInfo?.showTaxi((t.stays || []).find((s) => s.id === b.dataset.staxi)); }));
   $$('[data-sedit]', el).forEach((b) => b.addEventListener('click', () => editStay((t.stays || []).find((s) => s.id === b.dataset.sedit))));
   $$('[data-sfocus]', el).forEach((b) => b.addEventListener('click', () => {
     const s = (t.stays || []).find((x) => x.id === b.dataset.sfocus);
@@ -630,7 +633,7 @@ const CHECK_TEMPLATES = {
     ['Papiers', 'Passeport toujours sur soi : il est demandé dans les gares, les hôtels et à l\'entrée des grands sites'],
     ['Argent', 'Alipay et WeChat Pay installés et reliés à la carte bancaire avant le départ'],
     ['Argent', 'Un peu de yuans en liquide pour les petits achats'],
-    ['Téléphone', 'VPN installé et testé avant d\'arriver (Google, WhatsApp et Instagram sont bloqués)'],
+    ['Téléphone', 'VPN installé et testé avant d\'arriver (Google, WhatsApp et Instagram sont bloqués ; sans VPN, dans cette app, la synchro, Google Drive et les photos Wikipédia ne marchent pas : « Y aller » ouvre Amap)'],
     ['Téléphone', 'eSIM de voyage, souvent avec accès à internet sans blocage'],
     ['Téléphone', 'Applis utiles : Trip.com pour les trains, Amap ou Baidu Maps, un traducteur qui marche hors ligne'],
     ['Transports', 'Billets de train réservés sur 12306 ou Trip.com avec le numéro de passeport, ouverts environ 15 jours avant'],

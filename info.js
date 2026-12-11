@@ -272,12 +272,20 @@
     ov.className = 'big-name';
     ov.setAttribute('role', 'dialog');
     ov.innerHTML = `<div class="big-inner" lang="${esc((LOCAL_LANG[p.cc] || [''])[0])}">
-      <p class="big-local">${esc(n.local)}</p>${n.reading ? `<p class="big-reading">${esc(n.reading)}</p>` : ''}
+      <p class="big-local${n.local.length > 9 ? ' long' : ''}">${esc(n.local)}</p>${n.reading ? `<p class="big-reading">${esc(n.reading)}</p>` : ''}
       ${n.address ? `<p class="big-address can-copy">${esc(n.address)}</p>` : ''}
-      <p class="big-fr">${esc(p.name)}</p>
+      ${p.name !== n.local ? `<p class="big-fr">${esc(p.name)}</p>` : ''}
       <button type="button" class="btn light">Fermer</button></div>`;
     ov.addEventListener('click', () => ov.remove());
     ($('#modal').open ? $('#modal') : document.body).appendChild(ov);
+  }
+  /** « Montrer au taxi » : l'hôtel écrit en grand, dans l'écriture du pays (nom et adresse locaux si on les trouve). */
+  async function showTaxi(s) {
+    const near = trip().places.filter((p) => p.cc && isFinite(p.lat)).sort((a, b) => haversine(a, s) - haversine(b, s))[0];
+    const p = { ...s, cc: s.cc || near?.cc || '' };
+    let info = null; if (isFinite(p.lat)) try { info = await infoFor(p); } catch (e) { /* hors ligne : le nom suffit */ }
+    const n = localNames(p, info);
+    showBig(p, { local: n.local || p.name, reading: n.reading, address: n.address || p.address || '' });
   }
   async function fillPlace(box, p) {
     if (!box) return;
@@ -636,6 +644,6 @@
   addEventListener('offline', netLabel);
   netLabel();
 
-  window.MVInfo = { refreshOffline: () => refreshOfflineUI(), fillPlace, checkDay, fillWeather, fillTrains, fillOffline, fillOfflineNote,
+  window.MVInfo = { refreshOffline: () => refreshOfflineUI(), fillPlace, showTaxi, checkDay, fillWeather, fillTrains, fillOffline, fillOfflineNote,
     _test: { parseOH, hoursOn, weekText, visitWarning, localNames, pickElement, tripTiles, outdoor, isWet, isDry } };
 })();
