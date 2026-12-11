@@ -176,4 +176,17 @@ html:has(body.voir) { overflow: auto; height: auto; }
 .dicta-where select { min-width: 0; border: 0; border-bottom: var(--border) dashed var(--ink-faint); border-radius: 0; background-color: transparent; padding: 0 var(--space-2) var(--space-1) 0;
   font-family: var(--font-hand); font-weight: 700; font-size: 26px; line-height: 1.15; color: var(--ink); }
 .dicta-day { margin: var(--space-2) 0 0; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+/* triangle « lecture » sur chaque cassette, deux barres « pause » pendant l'écoute */
+.tape-play::before { content: ""; flex: none; width: 0; height: 0; border-left: 9px solid var(--ink); border-block: 6px solid transparent; }
+.tape.on .tape-play::before { width: 3px; height: 11px; border: 0; border-inline: 3px solid var(--ink); }
+.dicta.playing .reel { animation: reel 1.6s linear infinite; }
+/* la boîte à cassettes : un petit dictaphone posé en haut, qui tourne pendant l'écoute */
+.tapes-mini { flex: none; width: 58px; height: 38px; border-radius: 5px 4px 6px 4px; position: relative; background: var(--dicta-grille); box-shadow: var(--shadow-sm); }
+.tapes-mini::before { content: ""; position: absolute; inset: 7px 8px 12px; border-radius: 2px; background: radial-gradient(circle at 30% 50%, var(--dicta-window) 4px, transparent 4.5px), radial-gradient(circle at 70% 50%, var(--dicta-window) 4px, transparent 4.5px), var(--paper); }
+.tapebox-title { margin: 0 0 var(--space-4); font-family: var(--font-hand); font-weight: 700; font-size: 26px; }
+.tapebox-player { width: 100px; margin: 0 auto var(--space-5); grid-template-rows: auto auto; }
+.tapebox-day { margin-top: var(--space-5); }
+.tapebox-day b { font-family: var(--font-hand); font-size: var(--hand-sm); }
+.tapebox-day small { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+@media (prefers-reduced-motion: reduce) { .dicta.playing .reel { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .dicta.on .reel, .dicta-keys [aria-pressed="true"] { animation: none; } }
