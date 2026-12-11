@@ -7,15 +7,8 @@
 /* ================= photos personnelles (IndexedDB) ================= */
 const PhotoDB = (() => {
   let dbp = null;
-  const open = () => (dbp ||= new Promise((res, rej) => {
-    const r = indexedDB.open('mv-carnet', 1);
-    r.onupgradeneeded = () => {
-      const s = r.result.createObjectStore('photos', { keyPath: 'id' });
-      s.createIndex('placeId', 'placeId');
-    };
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  }));
+  const open = () => (dbp ||= openIdb('mv-carnet', 'photos', (db) => db.createObjectStore('photos', { keyPath: 'id' }).createIndex('placeId', 'placeId'))
+    .catch((e) => { dbp = null; throw e; }));
   const tx = async (mode, fn) => {
     const db = await open();
     return new Promise((res, rej) => {
