@@ -1,2 +1,5 @@
 # La racine du site ouvre l’appli (sans changer l’adresse affichée)
 /  /index.html  200
+# Raccourcis d’Anthony vers ses autres applis
+/courses  https://mes-courses-jow-7dec.sunsetmerit32.chatgpt.site  302
+/noel  https://carnet-de-noel.sunsetmerit32.chatgpt.site  302
