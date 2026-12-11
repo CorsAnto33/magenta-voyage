@@ -129,7 +129,7 @@ html:has(body.voir) { overflow: auto; height: auto; }
 
 /* ---------- le dictaphone du journal (tokens §18) ---------- */
 .jday-say { display: flex; gap: var(--space-5); align-items: stretch; margin-top: var(--space-4); }
-.jday-say .journal-text { flex: 1; }
+.jday-say textarea { flex: 1; min-width: 0; min-height: calc(var(--notepad-step) * 5); padding: 9px var(--space-4) 9px 40px; line-height: var(--notepad-step); font-size: var(--text-md); color: var(--ink); background-attachment: local; resize: vertical; }
 .dicta { flex: none; width: 100px; padding: 10px 8px 7px; display: grid; grid-template-rows: auto 1fr auto auto; gap: 7px; transform: rotate(2deg);
   border-radius: 22px 20px 24px 20px / 18px 18px 22px 20px; background: radial-gradient(ellipse at 30% 15%, rgb(255 255 255 / .8), transparent 45%), linear-gradient(165deg, var(--dicta-body), var(--dicta-body-dark));
   box-shadow: var(--shadow-md), inset -2px -3px 6px rgb(var(--ink-rgb) / .12), inset 2px 2px 3px rgb(255 255 255 / .9); }
@@ -138,7 +138,10 @@ html:has(body.voir) { overflow: auto; height: auto; }
 .dicta-window { min-height: 34px; display: flex; justify-content: space-around; align-items: center; border-radius: 10px; background: var(--dicta-window);
   box-shadow: inset 0 0 0 2px var(--dicta-chrome), inset 1px 2px 4px rgb(var(--ink-rgb) / .5); }
 .reel { width: 19px; height: 19px; border-radius: 50%; background: conic-gradient(var(--dicta-reel) 0 20%, var(--dicta-window) 0 33%, var(--dicta-reel) 0 53%, var(--dicta-window) 0 66%, var(--dicta-reel) 0 86%, var(--dicta-window) 0); border: 3px solid rgb(var(--ink-rgb) / .55); }
-.dicta.on .reel { animation: reel 1.6s linear infinite; }
+.dicta.on .reel { animation: reel 1.6s linear infinite paused; }
+.dicta.hears .reel { animation-play-state: running; }
+.dicta-live { margin: var(--space-3) 0 0; font-family: var(--font-hand); font-size: var(--hand-xs); line-height: 1.2; color: var(--magenta); }
+.dicta-live:empty { display: none; }
 .dicta-keys { display: flex; justify-content: space-around; gap: 3px; }
 .dicta-keys button { width: 40px; height: 32px; padding: 0; border: 0; border-radius: 3px 3px 6px 6px; display: grid; place-items: center; color: var(--ink);
   background: var(--dicta-key); box-shadow: 0 3px 0 var(--dicta-key-edge), 1px 4px 4px rgb(var(--ink-rgb) / .25); }
