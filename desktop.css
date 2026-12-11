@@ -43,7 +43,7 @@
   body.resizing #map { pointer-events: none; }
 
   /* boutons de la carte : plus de volet en bas */
-  .fab-locate, .fab-fit { --fab-base: 0px; right: var(--space-8); }
+  .fab-locate, .fab-fit, .fab-dicta { --fab-base: 0px; right: var(--space-8); }
   .leaflet-top.leaflet-right { top: var(--space-6); right: var(--space-2); }
 
   /* messages et fenêtres centrés sur la carte, fenêtres plus larges */
@@ -152,8 +152,8 @@
   .desk-dock .dock-small:hover { color: var(--magenta); }
 
   body.bureau .leaflet-top.leaflet-right { top: var(--space-6); right: var(--space-2); }
-  body.bureau .fab-locate, body.bureau .fab-fit { z-index: calc(var(--z-desk) + 60); }
-  body.bureau .fab-locate, body.bureau .fab-fit { --fab-base: 0px; }
+  body.bureau .fab-locate, body.bureau .fab-fit, body.bureau .fab-dicta { z-index: calc(var(--z-desk) + 60); }
+  body.bureau .fab-locate, body.bureau .fab-fit, body.bureau .fab-dicta { --fab-base: 0px; }
   .win-head, .win-tape, .win-fold, body.bureau .trip-btn { touch-action: none; }
 
 @media (prefers-reduced-motion: reduce) { body.bureau .desk-win { transition: none; } }
@@ -167,6 +167,7 @@
   body.bureau .desk-dock .dock-small { font-size: var(--text-xs); }
   body.bureau .fab-locate { bottom: calc(70px + var(--safe-bottom)); }
   body.bureau .fab-fit { bottom: calc(118px + var(--safe-bottom)); }
+  body.bureau .fab-dicta { bottom: calc(166px + var(--safe-bottom)); }
   body.bureau .desk-win { --desk-tilt: .4deg; --desk-fold: 28px; }
   body.bureau .win-head { padding: var(--space-9) var(--space-3) var(--space-2) var(--space-8); }
   body.bureau .win-head h2 { font-size: var(--hand-lg); }

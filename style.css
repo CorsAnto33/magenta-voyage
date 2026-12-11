@@ -212,13 +212,14 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
 
 /* téléphone couché : le volet laisse une marge à droite, les boutons y descendent au lieu de monter sur la recherche */
 @media (orientation: landscape) and (max-height: 560px) and (min-width: 830px) {
-  .fab-locate, .fab-fit { --fab-base: 0px; }
+  .fab-locate, .fab-fit, .fab-dicta { --fab-base: 0px; }
 }
 
 /* petit téléphone couché : peu de hauteur au-dessus du volet, les trois boutons se rangent en ligne */
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 829px) {
   .fab-fit { bottom: calc(var(--fab-base, var(--sheet-half)) + 18px); right: calc(12px + var(--fab-size) + var(--space-4)); }
-  .leaflet-top.leaflet-right { right: calc(2 * (var(--fab-size) + var(--space-4))); }
+  .fab-dicta { bottom: calc(var(--fab-base, var(--sheet-half)) + 18px); right: calc(12px + 2 * (var(--fab-size) + var(--space-4))); }
+  .leaflet-top.leaflet-right { right: calc(3 * (var(--fab-size) + var(--space-4))); }
 }
 
 /* ordinateur (900 px et plus) : voir desktop.css */
