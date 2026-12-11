@@ -79,12 +79,12 @@ const slug = (s) => String(s || 'photo').replace(/\s*\(.*\)\s*$/, '').replace(/[
 async function upload(rec) {
   const hit = findPlace(rec.placeId);
   const d = new Date(rec.at);
-  const name = slug(hit?.p.name || rec.placeName) + ' ' + d.toISOString().slice(0, 10) + ' ' + rec.id.slice(0, 4) + (rec.audio ? '.' + (/mp4/.test(rec.big.type) ? 'm4a' : 'webm') : '.jpg');
+  const name = slug(hit?.p.name || rec.placeName) + ' ' + d.toISOString().slice(0, 10) + ' ' + rec.id.slice(0, 4) + (rec.audio ? '.' + (/mp4/.test(rec.type || rec.big.type) ? 'm4a' : 'webm') : '.jpg');
   const meta = { name, parents: [await folderId()], description: [hit?.p.name, hit?.p.city, hit?.t.name].filter(Boolean).join(', '),
     appProperties: { mv: rec.id, place: rec.placeId } };
   const body = new FormData();
   body.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
-  body.append('file', rec.big);
+  body.append('file', asBlob(rec));
   const j = await (await api(DRIVE_UP, { method: 'POST', body })).json();
   rec.driveId = j.id; rec.pending = false;
   await PhotoDB.add(rec);
@@ -105,9 +105,9 @@ async function download(placeId, ph, tripId) {
   }
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const blob = await r.blob(); const audio = 'len' in ph || blob.type.startsWith('audio');
-  const [big, thumb] = audio ? [blob] : await Promise.all([shrinkImage(blob, 2048, 0.86), shrinkImage(blob, 360, 0.75)]);
+  const [big, thumb] = audio ? [await blob.arrayBuffer()] : await Promise.all([shrinkImage(blob, 2048, 0.86), shrinkImage(blob, 360, 0.75)]);
   const hit = findPlace(placeId);
-  await PhotoDB.add({ id: ph.id, placeId, tripId: hit?.t.id || tripId, placeName: hit?.p.name || ph.place || '', placeGone: !hit, at: ph.at, name: '', big, thumb, audio, len: ph.len, driveId: ph.d, pending: false });
+  await PhotoDB.add({ id: ph.id, placeId, tripId: hit?.t.id || tripId, placeName: hit?.p.name || ph.place || '', placeGone: !hit, at: ph.at, name: '', big, thumb, audio, type: audio ? blob.type : undefined, len: ph.len, driveId: ph.d, pending: false });
   return true;
 }
 function delQueue() { try { return JSON.parse(localStorage.getItem('mv.drive.del')) || []; } catch (e) { return []; } }

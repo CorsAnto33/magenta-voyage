@@ -48,9 +48,11 @@ async function shrinkImage(file, maxSide, quality) {
   return new Promise((res) => c.toBlob(res, 'image/jpeg', quality));
 }
 const blobUrls = new Map();  // évite de recréer une URL à chaque affichage
+// les sons sont rangés en octets bruts (rec.type dit leur format), les photos en Blob
+const asBlob = (rec, which = 'big') => rec[which] instanceof Blob ? rec[which] : new Blob([rec[which]], { type: rec.type });
 function urlOf(rec, which = 'thumb') {
   const k = rec.id + which;
-  if (!blobUrls.has(k)) blobUrls.set(k, URL.createObjectURL(rec[which]));
+  if (!blobUrls.has(k)) blobUrls.set(k, URL.createObjectURL(asBlob(rec, which)));
   return blobUrls.get(k);
 }
 
@@ -514,17 +516,17 @@ async function renderCarnet() {
 
 /* Le dictaphone : on parle, le texte s'écrit (Web Speech, fr-FR). Sans elle (iPhone en app installée, micro refusé),
    le micro du clavier fait la même chose : on ouvre le clavier et on le dit. */
-async function dictate(ta, btn) {
+function dictate(ta, btn) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const keyboard = () => { ta.focus(); toast('Touchez le micro du clavier et parlez', 4000); };
   if (btn.rec) return btn.rec.stop();
   if (busy(btn)) return;
   if (!SR) return keyboard();
-  const live = liveOf(btn); let heard = Date.now(), stopped = false, stream = null, r = null;
+  const live = liveOf(btn); let heard = Date.now(), stopped = false, r = null;
   const sess = btn.rec = { stop: () => { stopped = true; r?.stop(); } };
   // arrêt tout seul 3,5 s après la dernière parole
   const quiet = setInterval(() => { if (Date.now() - heard > 3500) sess.stop(); }, 500);
-  const finish = () => { clearInterval(quiet); stream?.getTracks().forEach((x) => x.stop()); btn.rec = null; onAir(btn, false); };
+  const finish = () => { clearInterval(quiet); btn.rec = null; onAir(btn, false); };
   const listen = () => {
     r = new SR(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true;
     let done = 0, last = '';
@@ -541,20 +543,18 @@ async function dictate(ta, btn) {
       live.textContent = now.trim() || 'Je vous écoute…'; heard = Date.now(); hears(btn);
     };
     r.onerror = (e) => {
-      if (e.error === 'audio-capture' && stream) { stream.getTracks().forEach((x) => x.stop()); stream = null; }   // micro pris par le vumètre : on continue sans lui
-      else if (/not-allowed/.test(e.error)) { stopped = true; keyboard(); }
+      if (/not-allowed/.test(e.error)) { stopped = true; keyboard(); }
       else if (!/no-speech|aborted/.test(e.error)) { stopped = true; toast('Le dictaphone n\'entend rien, réessayez'); }
     };
     // le téléphone coupe parfois tout seul après un silence : on relance tant que les 3,5 s ne sont pas passées
+    r.onspeechstart = () => { heard = Date.now(); hears(btn); };
     r.onend = () => (stopped ? finish() : listen());
     try { r.start(); } catch (e) { stopped = true; finish(); keyboard(); }
   };
   listen();
   if (!btn.rec) return;
+  // pas de vumètre ici : sur Android, ouvrir le micro une 2e fois coupe la dictée sans erreur
   onAir(btn, true, 'Je vous écoute… parlez, le texte s\'écrit sur le bloc-notes');
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return; }
-  if (btn.rec !== sess) return stream.getTracks().forEach((x) => x.stop());
-  meter(btn, stream, () => btn.rec === sess && stream, null, () => (heard = Date.now()));
 }
 /* Vumètre : cinq barres entre les bobines, chacune suit une bande du vrai son du micro.
    Silence = plat, plus on parle fort, plus elles montent. Les bobines tournent tant qu'il y a du son. */
@@ -599,10 +599,12 @@ async function recordSound(d, btn, done) {
   r.onstop = async () => {
     stream.getTracks().forEach((x) => x.stop()); btn.rec = null; onAir(btn, false);
     try {
-      await PhotoDB.add({ id: uid(), placeId: d.id, placeName: dayTitle(d), tripId: trip().id, at, audio: true,
-        len: Math.round((Date.now() - at) / 1000), big: new Blob(parts, { type: r.mimeType }), pending: true });
+      // gardé en octets bruts : Chrome sur Android refuse parfois de ranger dans IndexedDB le Blob sorti du MediaRecorder
+      const type = (r.mimeType || parts[0]?.type || 'audio/webm');
+      await PhotoDB.add({ id: uid(), placeId: d.id, placeName: dayTitle(d), tripId: trip().id, at, audio: true, type,
+        len: Math.round((Date.now() - at) / 1000), big: await new Blob(parts).arrayBuffer(), pending: true });
       window.mvDrive?.kick(); done();
-    } catch (e) { toast('Le son n\'a pas pu être gardé sur ce téléphone'); }
+    } catch (e) { toast('Le son n\'a pas pu être gardé sur ce téléphone (' + e.name + ')', 5000); }
   };
   r.start(); onAir(btn, true, 'Ça enregistre… touchez encore « son » pour arrêter');
   meter(btn, stream, () => btn.rec === r, () => {
