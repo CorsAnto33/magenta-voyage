@@ -670,7 +670,8 @@ async function recordSound(d, btn, done, extra) {
 let player = null;
 async function drawTapes(box, d) {
   const l = await PhotoDB.byPlace(d.id).catch(() => []);
-  box.innerHTML = l.map((s) => `<span class="tape"><button type="button" class="tape-play" data-play="${s.id}" aria-label="Écouter le son de ${esc(clockOf(s.at))}">
+  const SHELLS = ['--dicta-grille', '--dicta-body-dark', '--dicta-window']; // rose, crème, violet de la fenêtre (Anthony)
+  box.innerHTML = l.map((s, i) => `<span class="tape"><button type="button" class="tape-play" style="--shell:var(${SHELLS[i % 3]})" data-play="${s.id}" aria-label="Écouter le son de ${esc(clockOf(s.at))}">
       <span class="tape-label"><b>${esc(clockOf(s.at))}</b><small>${Math.floor(s.len / 60)}:${String(s.len % 60).padStart(2, '0')}</small>${(s.spot ? placeById(s.spot)?.name : s.here?.name) ? '<em>' + esc(s.spot ? placeById(s.spot).name : s.here.name) + '</em>' : ''}</span>
       <span class="tape-win" aria-hidden="true"><i></i><i></i></span></button>
     <button type="button" class="icon-btn" data-erase="${s.id}" aria-label="Effacer ce son">${icon('trash')}</button></span>`).join('');
