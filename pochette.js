@@ -54,8 +54,11 @@
     if (num) i.no = (brand ? (brand.length < 4 || / /.test(brand) ? brand.toUpperCase() : brand[0].toUpperCase() + brand.slice(1).toLowerCase()) : 'Train') + ' ' + num;
     const fl = s.match(/\b(?:[Ff]light|FLIGHT|[Vv]ol|VOL)\b\s*(?:n°|nº|[Nn]o\.?|[Nn]umber)?\s*:?\s*([A-Z\d]{2}) ?(\d{1,4})\b/);
     if (fl && /[A-Z]/.test(fl[1])) i.no = fl[1] + ' ' + fl[2];
-    i.dep = hm(new RegExp('(?:departure|d[ée]part|dep\\.?|leaves?)\\D{0,25}?' + T, 'i')) || hm(new RegExp('\\b' + T));
+    i.dep = hm(new RegExp('(?:departure|d[ée]part|dep\\.?|leaves?)\\D{0,25}?' + T, 'i'));
     i.arr = hm(new RegExp('(?:arrival|arriv[ée]e|arr\\.?|arrives?)\\D{0,25}?' + T, 'i'));
+    // sans mots autour (« Paris 07:01  Londres 08:30 ») : la 1re heure est le départ, la 2e l'arrivée
+    const all = [...s.matchAll(new RegExp('\\b' + T, 'g'))].map((x) => x[1].padStart(2, '0') + ':' + x[2]);
+    if (!i.dep) { i.dep = all[0] || ''; i.arr ||= all[1] || ''; }
     i.car = hit(/\b(?:coach|voiture|carriage|car|wagen)\s*(?:n°|nº|no\.?)?\s*:?\s*(\d{1,3})\b/i);
     i.seat = hit(/\b(?:seat|place|si[eè]ge|sitz)\s*(?:n°|nº|no\.?)?\s*:?\s*(\d{1,3}[A-K]?)\b/i);
     // une référence est en capitales et contient une lettre (pas « confirmée »)
@@ -78,17 +81,49 @@
   const FIELDS = [['no', 'Train ou vol', 'Eurostar 9014'], ['dep', 'Départ', ''], ['arr', 'Arrivée', ''], ['car', 'Voiture', '12'], ['seat', 'Place', '61'], ['ref', 'Référence', 'ABC123']];
   const isFlight = (no) => /^(?=.*[A-Z])[A-Z\d]{2} ?\d{1,4}$/.test(no || '');
   const infoLine = ({ info: i = {}, label = '' }) => [label.toUpperCase() !== (i.no || '').toUpperCase() && i.no, i.dep && 'départ ' + i.dep, i.arr && 'arrivée ' + i.arr, i.car && 'voiture ' + i.car, i.seat && 'place ' + i.seat, i.ref && 'résa ' + i.ref].filter(Boolean).join(', ');
-  /** Recopie le billet sur le grand trajet de son jour (sans effacer ce qui y est déjà noté). Renvoie [départ, arrivée]. */
+  /** Recopie le billet sur le grand trajet de son jour. Une case vide est remplie tout de suite ; ce qui diffère
+      du planning n'est pas changé mais renvoyé dans diffs [{ txt, apply }], que Magenta valide ou non. */
+  const NAMES = { no: 'Train', dep: 'Départ', arr: 'Arrivée', car: 'Voiture', seat: 'Place', ref: 'Résa' };
+  const digits = (v) => (v.match(/\d+/g) || []).join('');
   function copyToLeg(t, x) {
     const i = x.info; if (!x.dayId || !i?.no) return null;
     const list = placesOfDay(x.dayId); let best = null, bd = AUTO_WALK_M;
     for (let k = 0; k + 1 < list.length; k++) { const d = haversine(list[k], list[k + 1]); if (d >= bd) { bd = d; best = [list[k], list[k + 1]]; } }
     if (!best) return null;
-    const f = ((t.flights ||= {})[legKey(...best)] ||= {});
-    if (f.no && f.no !== i.no.toUpperCase()) return null;  // ce trajet porte déjà un autre billet
-    for (const n of ['no', 'dep', 'arr', 'car', 'seat', 'ref']) if (i[n] && !f[n] && (n !== 'car' || !isFlight(i.no)) && (n !== 'arr' || isFlight(i.no))) f[n] = i[n];
-    if (isFlight(i.no)) syncArrivalSlot(...best, f);
-    return best;
+    const [a, b] = best; const plane = isFlight(i.no);
+    const f = ((t.flights ||= {})[legKey(a, b)] ||= {});
+    if (f.no && digits(f.no) !== digits(i.no)) return null;  // ce trajet porte déjà un autre billet
+    const diffs = [];
+    for (const n of ['no', 'dep', 'arr', 'car', 'seat', 'ref']) {
+      if (!i[n] || f[n] === i[n] || (n === 'car' && plane) || (n === 'arr' && !plane)) continue;
+      if (f[n]) diffs.push({ txt: `${NAMES[n]} : ${f[n]} dans le planning, ${i[n]} sur le billet`, apply: () => { f[n] = i[n]; } });
+      else f[n] = i[n];
+    }
+    if (!plane && i.dep && i.arr) {
+      // les deux heures du train (chacune en heure locale) donnent la vraie durée du trajet
+      const m = (parseHHMM(i.arr) - parseHHMM(i.dep) - tzShift(a, b, dayById(x.dayId)?.date) + 1440) % 1440;
+      const k = overrideKey(legModeOf(a, b), a, b); const old = t.legOverrides?.[k];
+      const set = () => { (t.legOverrides ||= {})[k] = m; };
+      if (old == null) set();
+      else if (old !== m) diffs.push({ txt: `Durée du trajet : ${fmtDur(old * 60)} dans le planning, ${fmtDur(m * 60)} sur le billet`, apply: set });
+    }
+    // une heure prévue au départ après celle du train ne tient plus
+    if (i.dep && a.at && parseHHMM(a.at) > parseHHMM(i.dep)) diffs.push({ txt: `Heure prévue à ${a.name} : ${a.at}, après le départ du billet (${i.dep}). L'enlever`, apply: () => { delete a.at; } });
+    if (plane) syncArrivalSlot(a, b, f);
+    return { leg: best, diffs, f, plane };
+  }
+  /** Le billet ne dit pas pareil que le planning : une ligne par différence, cochée ; Magenta décoche ce qu'elle garde. */
+  function askFixes({ leg: [a, b], diffs, f, plane }) {
+    openModal(`<h2>Le billet ne dit pas pareil</h2>
+      <p class="muted" style="margin:0">Trajet ${esc(a.name)} → ${esc(b.name)}. Cochez ce qu'il faut corriger d'après le billet.</p>
+      ${diffs.map((d, k) => `<label style="flex-direction:row;align-items:flex-start;gap:var(--space-4)"><input type="checkbox" name="d${k}" checked> ${esc(d.txt)}</label>`).join('')}
+      <div class="modal-actions"><span class="grow"></span><button class="btn light" value="cancel" formnovalidate>Garder le planning</button><button class="btn" value="ok">Corriger</button></div>`,
+    (v, fd) => {
+      if (v !== 'ok') return;
+      const n = diffs.filter((d, k) => fd['d' + k] && (d.apply(), true)).length;
+      if (plane) syncArrivalSlot(a, b, f);
+      save(); renderTab(); if (n) toast(n > 1 ? n + ' corrections faites d\'après le billet' : 'Corrigé d\'après le billet');
+    });
   }
 
   /* ---------- en cas de souci : une fiche par pays du voyage (vérifié le 11/12/2026 sur diplomatie.gouv.fr) ---------- */
@@ -160,7 +195,8 @@
       }
       if (isNew) tickets(t).push(x);
       save(); renderTab();
-      if (leg) toast('Recopié aussi sur le trajet ' + leg[0].name + ' → ' + leg[1].name, 3200); else if (isNew) toast('Billet glissé dans la pochette');
+      if (leg?.diffs.length) setTimeout(() => askFixes(leg), 50);  // la fenêtre du billet se ferme d'abord
+      else if (leg) toast('Recopié aussi sur le trajet ' + leg.leg[0].name + ' → ' + leg.leg[1].name, 3200); else if (isNew) toast('Billet glissé dans la pochette');
     });
     // on lit le billet pendant que la fenêtre est ouverte ; ce que Magenta a déjà tapé n'est jamais remplacé
     let read = false; const st = $('[data-reading]', form); const sel = $('[name="dayId"]', form), day0 = sel.value;
