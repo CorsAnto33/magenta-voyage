@@ -522,8 +522,8 @@ async function dictate(ta, btn) {
   if (!SR) return keyboard();
   const live = liveOf(btn); let heard = Date.now(), stopped = false, stream = null, r = null;
   const sess = btn.rec = { stop: () => { stopped = true; r?.stop(); } };
-  // arrêt tout seul 6 s après la dernière parole (pas avant : une petite pause ne coupe pas)
-  const quiet = setInterval(() => { if (Date.now() - heard > 6000) sess.stop(); }, 500);
+  // arrêt tout seul 3,5 s après la dernière parole
+  const quiet = setInterval(() => { if (Date.now() - heard > 3500) sess.stop(); }, 500);
   const finish = () => { clearInterval(quiet); stream?.getTracks().forEach((x) => x.stop()); btn.rec = null; onAir(btn, false); };
   const listen = () => {
     r = new SR(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true;
@@ -545,7 +545,7 @@ async function dictate(ta, btn) {
       else if (/not-allowed/.test(e.error)) { stopped = true; keyboard(); }
       else if (!/no-speech|aborted/.test(e.error)) { stopped = true; toast('Le dictaphone n\'entend rien, réessayez'); }
     };
-    // le téléphone coupe parfois tout seul après un silence : on relance tant que les 6 s ne sont pas passées
+    // le téléphone coupe parfois tout seul après un silence : on relance tant que les 3,5 s ne sont pas passées
     r.onend = () => (stopped ? finish() : listen());
     try { r.start(); } catch (e) { stopped = true; finish(); keyboard(); }
   };
