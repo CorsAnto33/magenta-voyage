@@ -514,38 +514,70 @@ async function renderCarnet() {
 
 /* Le dictaphone : on parle, le texte s'écrit (Web Speech, fr-FR). Sans elle (iPhone en app installée, micro refusé),
    le micro du clavier fait la même chose : on ouvre le clavier et on le dit. */
-function dictate(ta, btn) {
+async function dictate(ta, btn) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const keyboard = () => { ta.focus(); toast('Touchez le micro du clavier et parlez', 4000); };
   if (btn.rec) return btn.rec.stop();
   if (busy(btn)) return;
   if (!SR) return keyboard();
-  const r = btn.rec = new SR(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true;
-  const live = liveOf(btn); let done = 0, last = '';
-  // ce qu'on dit s'affiche en direct sous le dictaphone ; seules les phrases comprises vont dans le texte
-  r.onresult = (e) => {
-    let now = '';
-    for (let i = done; i < e.results.length; i++) {
-      const t = e.results[i][0].transcript.trim();
-      if (!e.results[i].isFinal) { now += ' ' + t; continue; }
-      // Android renvoie parfois la phrase entière depuis le début : on n'ajoute que la suite
-      const add = last && t.startsWith(last) ? t.slice(last.length).trim() : t; last = t; done = i + 1;
-      if (add) { ta.value = (ta.value.trimEnd() ? ta.value.trimEnd() + ' ' : '') + add; ta.dispatchEvent(new Event('input')); }
-    }
-    live.textContent = now.trim() || 'Je vous écoute…'; hears(btn);
+  const live = liveOf(btn); let heard = Date.now(), stopped = false, stream = null, r = null;
+  const sess = btn.rec = { stop: () => { stopped = true; r?.stop(); } };
+  // arrêt tout seul 6 s après la dernière parole (pas avant : une petite pause ne coupe pas)
+  const quiet = setInterval(() => { if (Date.now() - heard > 6000) sess.stop(); }, 500);
+  const finish = () => { clearInterval(quiet); stream?.getTracks().forEach((x) => x.stop()); btn.rec = null; onAir(btn, false); };
+  const listen = () => {
+    r = new SR(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true;
+    let done = 0, last = '';
+    // ce qu'on dit s'affiche en direct sous le dictaphone ; seules les phrases comprises vont dans le texte
+    r.onresult = (e) => {
+      let now = '';
+      for (let i = done; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript.trim();
+        if (!e.results[i].isFinal) { now += ' ' + t; continue; }
+        // Android renvoie parfois la phrase entière depuis le début : on n'ajoute que la suite
+        const add = last && t.startsWith(last) ? t.slice(last.length).trim() : t; last = t; done = i + 1;
+        if (add) { ta.value = (ta.value.trimEnd() ? ta.value.trimEnd() + ' ' : '') + add; ta.dispatchEvent(new Event('input')); }
+      }
+      live.textContent = now.trim() || 'Je vous écoute…'; heard = Date.now(); hears(btn);
+    };
+    r.onerror = (e) => {
+      if (e.error === 'audio-capture' && stream) { stream.getTracks().forEach((x) => x.stop()); stream = null; }   // micro pris par le vumètre : on continue sans lui
+      else if (/not-allowed/.test(e.error)) { stopped = true; keyboard(); }
+      else if (!/no-speech|aborted/.test(e.error)) { stopped = true; toast('Le dictaphone n\'entend rien, réessayez'); }
+    };
+    // le téléphone coupe parfois tout seul après un silence : on relance tant que les 6 s ne sont pas passées
+    r.onend = () => (stopped ? finish() : listen());
+    try { r.start(); } catch (e) { stopped = true; finish(); keyboard(); }
   };
-  r.onsoundstart = r.onspeechstart = () => btn.closest('.dicta').classList.add('sound');
-  r.onsoundend = () => btn.closest('.dicta').classList.remove('sound');
-  r.onerror = (e) => { if (/not-allowed/.test(e.error)) keyboard(); else if (!/no-speech|aborted/.test(e.error)) toast('Le dictaphone n\'entend rien, réessayez'); };
-  r.onend = () => { btn.rec = null; onAir(btn, false); };
-  try { r.start(); } catch (e) { btn.rec = null; return keyboard(); }
+  listen();
+  if (!btn.rec) return;
   onAir(btn, true, 'Je vous écoute… parlez, le texte s\'écrit sur le bloc-notes');
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return; }
+  if (btn.rec !== sess) return stream.getTracks().forEach((x) => x.stop());
+  meter(btn, stream, () => btn.rec === sess && stream, null, () => (heard = Date.now()));
+}
+/* Vumètre : cinq barres entre les bobines, chacune suit une bande du vrai son du micro.
+   Silence = plat, plus on parle fort, plus elles montent. Les bobines tournent tant qu'il y a du son. */
+function meter(btn, stream, alive, each, loud) {
+  try {
+    const ac = new AudioContext(), an = ac.createAnalyser(); an.fftSize = 64;
+    const f = new Uint8Array(an.frequencyBinCount), bars = [...btn.closest('.dicta').querySelectorAll('.dicta-vu i')];
+    ac.createMediaStreamSource(stream).connect(an);
+    const tick = () => {
+      if (!alive()) { bars.forEach((b) => (b.style.transform = '')); return ac.close(); }
+      an.getByteFrequencyData(f);
+      bars.forEach((b, i) => (b.style.transform = 'scaleY(' + (1 + 5 * f[1 + i] / 255).toFixed(2) + ')'));   // la voix est dans les premières bandes
+      if (Math.max(...f.slice(1, 6)) > 90) { hears(btn); loud?.(); }
+      each?.(); requestAnimationFrame(tick);
+    };
+    tick();
+  } catch (e) { /* sans vumètre : la dictée ou l'enregistrement continue */ }
 }
 const busy = (btn) => btn.closest('.dicta').classList.contains('on');   // une seule touche à la fois, comme un vrai dictaphone
 const liveOf = (btn) => btn.closest('.jday-say').nextElementSibling;
 const onAir = (btn, on, say = '') => {
   btn.closest('.dicta').classList.toggle('on', on); btn.setAttribute('aria-pressed', on);
-  if (!on) { btn.closest('.dicta').classList.remove('hears', 'sound'); btn.closest('.dicta').style.removeProperty('--lvl'); }
+  if (!on) btn.closest('.dicta').classList.remove('hears');
   liveOf(btn).textContent = say;
 };
 // les bobines ne tournent que quand une voix ou un son arrive : on voit que c'est pris
@@ -573,22 +605,10 @@ async function recordSound(d, btn, done) {
     } catch (e) { toast('Le son n\'a pas pu être gardé sur ce téléphone'); }
   };
   r.start(); onAir(btn, true, 'Ça enregistre… touchez encore « son » pour arrêter');
-  // niveau du micro : les bobines tournent quand il y a du bruit, le compteur avance
-  try {
-    const ac = new AudioContext(), an = ac.createAnalyser(), buf = new Uint8Array(an.fftSize);
-    ac.createMediaStreamSource(stream).connect(an);
-    const tick = () => {
-      if (btn.rec !== r) return ac.close();
-      an.getByteTimeDomainData(buf);
-      const lvl = Math.min(1, (Math.max(...buf) - 128) / 30);
-      btn.closest('.dicta').style.setProperty('--lvl', lvl.toFixed(2));
-      if (lvl > .2) hears(btn);
-      const s = Math.round((Date.now() - at) / 1000);
-      liveOf(btn).textContent = 'Ça enregistre ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' · touchez encore « son » pour arrêter';
-      requestAnimationFrame(tick);
-    };
-    tick();
-  } catch (e) { /* sans niveau : les bobines restent sages, l'enregistrement continue */ }
+  meter(btn, stream, () => btn.rec === r, () => {
+    const s = Math.round((Date.now() - at) / 1000);
+    liveOf(btn).textContent = 'Ça enregistre ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' · touchez encore « son » pour arrêter';
+  });
 }
 /* Les sons du jour : une mini-cassette chacun, l'heure écrite sur l'étiquette. Toucher = écouter, la poubelle = effacer (deux appuis). */
 let player = null;
