@@ -8,7 +8,8 @@ const CACHE_KEY = 'mv.routes.v1';
 // Couleurs lues dans tokens.css (charte : DESIGN.md). Ne jamais écrire de couleur en dur ici :
 // tok('ink'), tok('day-3'), tok('magenta')…
 const ROOT_STYLE = getComputedStyle(document.documentElement);
-const tok = (name) => ROOT_STYLE.getPropertyValue('--' + name).trim();
+// mémorisé : relire un style calculé après un changement de la page force le navigateur à tout recalculer (saccades du zoom)
+const TOK = {}; const tok = (name) => TOK[name] || (TOK[name] = ROOT_STYLE.getPropertyValue('--' + name).trim());
 // teintes des jours : --day-1, --day-2… autant qu'il y en a dans tokens.css
 const COLORS = [];
 for (let i = 1; tok('day-' + i); i++) COLORS.push(tok('day-' + i));
@@ -446,6 +447,8 @@ function syncPinScale(m) {
   m.getContainer().classList.toggle('pins-small', k < 0.62);
 }
 map.on('zoom zoomend', () => syncPinScale(map));
+// pendant un zoom, les effets aquarelle (bords, flous) sont coupés : les redessiner à chaque image fait saccader les téléphones
+map.on('zoomstart zoomend', (e) => map.getContainer().classList.toggle('map-zooming', e.type === 'zoomstart'));
 syncPinScale(map);
 const markersLayer = L.layerGroup().addTo(map);
 const routeLayer = L.layerGroup().addTo(map);
@@ -599,7 +602,9 @@ function drawYarn(layer, a, b, animate, fly) {
         html: `<span style="transform: rotate(${g.angle.toFixed(1)}deg) scale(${s.toFixed(2)}, ${(flip ? -s : s).toFixed(2)})">${PAPER_PLANE}</span>` }) }).addTo(layer);
   }
 }
+let yarnView = null;        // zoom et zone (en px) déjà couverts par le dernier dessin du fil
 function paintYarn() {
+  const b = map.getPixelBounds(), sz = map.getSize(); yarnView = { z: map.getZoom(), b: L.bounds(b.min.subtract(sz), b.max.add(sz)) };
   yarnLayer.clearLayers(); freeYarn.clearLayers();
   const now = Date.now();
   for (const s of yarnSegs) drawYarn(s.layer, s.a, s.b, now < s.until, s.fly);
@@ -618,7 +623,8 @@ function renderYarn(replayDayId) {
   yarnSeen = seen;
   paintYarn();
 }
-map.on('moveend viewreset', paintYarn);   // le fil est dessiné en pixels, pour la partie à l'écran : on le redessine après chaque zoom ou déplacement
+// le fil est dessiné en pixels, pour la partie à l'écran (+ un écran de marge) : on le redessine après un zoom, ou quand on sort de la marge
+map.on('moveend viewreset', () => { if (yarnView?.z !== map.getZoom() || !yarnView.b.contains(map.getPixelBounds())) paintYarn(); });
 function drawRoute(points, geom, color, straight, dayId) {
   routeLayer.clearLayers();
   yarnSegs = yarnSegs.filter((s) => s.layer !== freeYarn);
