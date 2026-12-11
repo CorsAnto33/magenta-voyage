@@ -541,3 +541,12 @@ dialog.tk-show::backdrop { background: var(--tk-show-bg); }
 .tk-show-img { flex: 1; min-height: 0; display: grid; place-items: center; }
 .tk-show-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .tk-show-nav { display: flex; justify-content: space-between; align-items: center; color: var(--ink-soft); font-size: var(--text-sm); }
+/* ---------- en cas de souci : fiche bristol sous la pochette (pochette.js) ---------- */
+.sos-card { margin: var(--space-8) var(--space-2) var(--space-6); padding: var(--space-6) var(--space-7) var(--space-5); border-radius: 2px 3px 3px 2px;
+  background: linear-gradient(90deg, var(--brick) 0 4px, transparent 4px), var(--grain), var(--bristol); box-shadow: var(--shadow-sm); }
+.sos-card h4 { margin: 0 0 var(--space-3); padding-bottom: var(--space-3); border-bottom: 1.5px solid var(--bristol-rule); font-family: var(--font-hand); font-size: var(--hand-md); color: var(--ink); }
+.sos-card p { display: flex; justify-content: space-between; gap: var(--space-4); margin: 0; padding: 3px 0; font-size: var(--text-md); color: var(--ink); }
+.sos-card p.sos-c { margin-top: var(--space-4); }
+.sos-card p span { color: var(--ink-soft); }
+.sos-card a { font-family: var(--font-receipt); font-weight: var(--weight-bold); color: var(--ink); white-space: nowrap; }
+.sos-card p.muted { display: block; margin-top: var(--space-3); font-size: var(--text-sm); color: var(--ink-soft); }

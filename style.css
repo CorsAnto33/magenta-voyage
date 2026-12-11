@@ -201,6 +201,7 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
 /* ---------- messages ---------- */
 .toast { position: fixed; left: 50%; transform: translateX(-50%) rotate(-1deg); top: calc(118px + var(--safe-top)); z-index: var(--z-toast); padding: var(--space-5) var(--space-9); max-width: 90vw; font-weight: var(--weight-bold); font-size: var(--text-md); color: var(--ink);
   border-radius: var(--radius-blob); background: var(--wash-butter); box-shadow: var(--shadow-md); }
+.toast-undo { border: 0; background: none; padding: 0 0 0 var(--space-3); font: inherit; color: var(--magenta); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 .install-card { border-radius: var(--radius-blob); padding: var(--space-7) var(--space-8); margin: var(--space-4) 0 var(--space-6); background: var(--wash-mint); }
 .install-card > b:first-child { font-family: var(--font-hand); font-size: var(--hand-md); }

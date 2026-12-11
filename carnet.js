@@ -462,7 +462,7 @@ async function renderCarnet() {
           <div class="jentry-name">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : ''}</div>
           <div class="jthumbs" data-thumbs="${p.id}"></div>
           ${p.journal ? `<div class="jtext can-copy">${esc(p.journal)}</div>` : '<div class="muted">Pas encore de souvenirs écrits.</div>'}
-        </div>`).join('')}</div>`).join('')
+        </div>`).join('')}${g.d ? `<button type="button" class="text-link jday-tell" data-tell="${g.d.id}">Raconter ma journée</button>` : ''}</div>`).join('')
       : `<div class="empty-state" style="padding:12px"><span class="hand">Le carnet attend vos souvenirs</span>
         Ouvrez la fiche d'un lieu et cochez « visité », puis ajoutez vos photos et quelques mots.</div>`}
     ${shareSection(t)}
@@ -472,6 +472,15 @@ async function renderCarnet() {
   $('#worldBtn', el).addEventListener('click', openWorldMap);
   $('#albumBtn', el).addEventListener('click', () => window.mvAlbum?.open());
   $('#passportBtn', el).addEventListener('click', () => window.mvPassport?.open());
+  // le soir : la journée (lieux visités et ce qu'on en a écrit) glissée dans l'enveloppe, envoyée par message
+  $$('[data-tell]', el).forEach((b) => b.addEventListener('click', async () => {
+    const g = byDay.find((x) => x.key === b.dataset.tell); const d = g.d;
+    const text = dayTitle(d) + (d.date ? ', ' + fmtDate(d.date) : '') + ' (' + t.name + ')\n\n' +
+      g.list.map((p) => '• ' + p.name + (p.journal ? ' : ' + p.journal : '')).join('\n');
+    playEnvelope(dayTitle(d), 'Ma journée, pour toi');
+    if (navigator.share) { try { await navigator.share({ title: dayTitle(d), text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(text); toast('Journée copiée : collez-la dans un message'); } catch (e) { toast('Impossible de copier ici'); }
+  }));
   $$('[data-jp]', el).forEach((x) => x.addEventListener('click', (e) => {
     if (e.target.closest('[data-ph]')) return;
     const p = placeById(x.dataset.jp); if (p) showPlace(p);

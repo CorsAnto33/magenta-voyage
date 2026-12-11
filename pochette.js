@@ -29,6 +29,22 @@
     return tickets().slice().sort((a, b) => di(a) - di(b) || (a.at || 0) - (b.at || 0));
   };
 
+  /* ---------- en cas de souci : une fiche par pays du voyage (vérifié le 11/12/2026 sur diplomatie.gouv.fr) ---------- */
+  const SOS = {
+    GB: { name: 'Royaume-Uni', urg: [['Police, ambulance, pompiers', '999'], ['Conseil médical (pas urgent)', '111']], amb: ['Ambassade de France à Londres', '+44 20 7073 1000'] },
+    CN: { name: 'Chine', urg: [['Police', '110'], ['Ambulance', '120'], ['Pompiers', '119']], amb: ['Ambassade de France à Pékin', '+86 10 8531 2000'] },
+    JP: { name: 'Japon', urg: [['Police', '110'], ['Police, en français possible', '+81 3 3503 8484'], ['Ambulance, pompiers', '119']], amb: ['Ambassade de France à Tokyo', '+81 3 5798 6000'] },
+    FR: { name: 'France', urg: [['Urgences', '112'], ['SAMU', '15'], ['Police', '17'], ['Pompiers', '18']] },
+  };
+  const tel = (n) => `<a href="tel:${n.replace(/\s/g, '')}">${esc(n)}</a>`;
+  function sosCard() {
+    const ccs = [...new Set(trip().places.map((p) => p.cc).filter((c) => SOS[c]))].sort((a, b) => (a === 'FR') - (b === 'FR'));
+    return `<div class="sos-card"><h4>En cas de souci</h4>
+      ${ccs.map((c) => `<p class="sos-c"><b>${SOS[c].name}</b></p>${SOS[c].urg.map(([k, n]) => `<p><span>${k}</span>${tel(n)}</p>`).join('')}${SOS[c].amb ? `<p><span>${SOS[c].amb[0]}</span>${tel(SOS[c].amb[1])}</p>` : ''}`).join('')}
+      <p class="sos-c"><b>Carte bancaire perdue ou volée</b></p><p><span>Opposition (serveur interbancaire, payant)</span>${tel('+33 892 705 705')}</p>
+      <p class="muted">Avant de partir, notez aussi le numéro d'opposition de votre banque : certaines n'utilisent pas le serveur interbancaire.</p></div>`;
+  }
+
   /* ---------- la vue dans « Préparer » ---------- */
   function render(el) {
     const list = sorted();
@@ -41,7 +57,7 @@
           <span class="poch-sub">${list.length ? list.length + (list.length > 1 ? ' billets glissés dedans' : ' billet glissé dedans') + '. Touchez-en un pour le sortir.' : 'Glissez-y la capture de chaque billet : Eurostar, musées, réservations.'}</span></div>
       </div>
       <label class="btn poch-add"><input type="file" accept="image/*" hidden id="tkFile">Glisser un billet dans la pochette</label>
-      <p class="muted note">Une capture d'écran du billet suffit (le QR code doit être bien visible). Les images restent sur ce téléphone et s'ouvrent sans réseau ; seul leur nom passe à vos autres appareils.</p>`;
+      <p class="muted note">Une capture d'écran du billet suffit (le QR code doit être bien visible). Les images restent sur ce téléphone et s'ouvrent sans réseau ; seul leur nom passe à vos autres appareils.</p>${sosCard()}`;
     $$('[data-tk]', el).forEach((b) => b.addEventListener('click', () => show(b.dataset.tk)));
     $('#tkFile', el).addEventListener('change', async (e) => {
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
@@ -63,7 +79,8 @@
       if (v === 'del') {
         setTimeout(async () => {  // la fenêtre se ferme d'abord, puis on demande
           if (!(await ask('Retirer ce billet ?', x.label || 'Billet', 'Retirer', true))) return;
-          t.tickets = tickets(t).filter((y) => y.id !== x.id); photoDB.del(KEY(x.id)).catch(() => {});
+          t.tickets = tickets(t).filter((y) => y.id !== x.id);
+          setTimeout(() => { if (!trip().tickets?.some((y) => y.id === x.id)) photoDB.del(KEY(x.id)).catch(() => {}); }, 10000);  // après « Remettre »
           if (urls[x.id]) { URL.revokeObjectURL(urls[x.id]); delete urls[x.id]; }
           save(); renderTab();
         }, 50);
