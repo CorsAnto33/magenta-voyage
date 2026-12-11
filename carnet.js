@@ -640,6 +640,47 @@ const hears = (btn, on = true) => {
   clearTimeout(dev.hearT); if (on) dev.hearT = setTimeout(() => dev.classList.remove('hears'), 900);
 };
 
+/* Les sons suivent aussi la synchro entre appareils, sans Drive (Anthony, 11/12) : chaque son va dans des documents
+   Firestore à clé tirée au hasard (k), en f morceaux de 600 000 signes (k-0, k-1…) ; sa fiche dans d.photos ({id, at, len, s, h, t, k, f})
+   voyage avec le reste. Un appareil qui voit une fiche sans le son va le chercher ; un son pas encore parti part. */
+const SOUND_CHUNK = 600000;
+// même forme que les documents de synchro : la règle Firestore n'accepte que data + updatedAt, et interdit d'effacer
+const soundDoc = (text) => JSON.stringify({ fields: { data: { stringValue: text }, updatedAt: { integerValue: String(Date.now()) } } });
+const soundHit = (placeId) => { for (const t of state.trips) { const p = [...t.days, ...t.places].find((x) => x.id === placeId); if (p) return { t, p }; } };
+const b64Of = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+let soundBusy = false;
+async function syncSounds() {
+  if (!state.syncCode || !syncReady() || !navigator.onLine || soundBusy) return;
+  soundBusy = true; let got = false;
+  try {
+    const all = await PhotoDB.all(), have = new Set(all.map((x) => x.id));
+    for (const t of state.trips) for (const p of [...t.days, ...t.places]) for (const ph of p.photos || []) {
+      if (!ph.k || have.has(ph.id)) continue;
+      let b64 = '';
+      for (let i = 0; i < ph.f; i++) { const r = await fetch(syncUrl(ph.k + '-' + i)); if (!r.ok) throw new Error(r.status); b64 += (await r.json()).fields.data.stringValue; }
+      const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      await PhotoDB.add({ id: ph.id, placeId: p.id, tripId: t.id, placeName: p.name || p.label || '', at: ph.at, name: '', audio: true, type: ph.t, len: ph.len, spot: ph.s, here: ph.h, big: u.buffer, driveId: ph.d, pending: !ph.d });
+      got = true;
+    }
+    for (const rec of all) {
+      const hit = rec.audio && rec.big && soundHit(rec.placeId);
+      if (!hit || hit.p.photos?.some((x) => x.id === rec.id && x.k)) continue;
+      const b64 = await b64Of(asBlob(rec)), k = newSyncCode(), f = Math.max(1, Math.ceil(b64.length / SOUND_CHUNK));
+      for (let i = 0; i < f; i++) {
+        const r = await fetch(syncUrl(k + '-' + i), { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: soundDoc(b64.slice(i * SOUND_CHUNK, (i + 1) * SOUND_CHUNK)) });
+        if (!r.ok) throw new Error(r.status);
+      }
+      const old = hit.p.photos?.find((x) => x.id === rec.id);
+      hit.p.photos = [...(hit.p.photos || []).filter((x) => x.id !== rec.id), { ...old, id: rec.id, at: rec.at, len: rec.len, s: rec.spot, h: rec.here, t: rec.type, k, f }];
+      if (hit.t === trip()) save(); else { hit.t.updatedAt = Date.now(); stampChanges(hit.t); store(); scheduleSync(); }
+    }
+  } catch (e) { /* réseau : on réessaie à la prochaine synchro */ } finally { soundBusy = false; }
+  if (got && currentTab === 'carnet' && !userIsTyping() && !$('.dicta.on')) renderCarnet();
+}
+document.addEventListener('mv:synced', () => setTimeout(syncSounds, 500));
+setTimeout(syncSounds, 4000);
+
 /* Enregistrer le son pour de vrai (un train, des mouettes) : gardé sur l'appareil avec les photos (PhotoDB, audio: true),
    envoyé sur le Drive comme elles ; le lien Drive est dans d.photos du jour. */
 async function recordSound(d, btn, done, extra) {
@@ -648,7 +689,7 @@ async function recordSound(d, btn, done, extra) {
   if (!window.MediaRecorder) return toast('Ce téléphone ne sait pas enregistrer ici');
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return toast('Le micro est refusé : autorisez-le dans les réglages du téléphone', 4000); }
-  const r = btn.rec = new MediaRecorder(stream), parts = [], at = Date.now();
+  const r = btn.rec = new MediaRecorder(stream, { audioBitsPerSecond: 48000 }), parts = [], at = Date.now();
   r.ondataavailable = (e) => parts.push(e.data);
   r.onstop = async () => {
     stream.getTracks().forEach((x) => x.stop()); btn.rec = null; onAir(btn, false);
@@ -657,7 +698,7 @@ async function recordSound(d, btn, done, extra) {
       const type = (r.mimeType || parts[0]?.type || 'audio/webm');
       await PhotoDB.add({ id: uid(), placeId: d.id, placeName: dayTitle(d), tripId: trip().id, at, audio: true, type, ...extra,
         len: Math.round((Date.now() - at) / 1000), big: await new Blob(parts).arrayBuffer(), pending: true });
-      window.mvDrive?.kick(); done();
+      window.mvDrive?.kick(); syncSounds(); done();
     } catch (e) { toast('Le son n\'a pas pu être gardé sur ce téléphone (' + e.name + ')', 5000); }
   };
   r.start(); onAir(btn, true, 'Ça enregistre… touchez encore « son » pour arrêter');
@@ -711,6 +752,8 @@ async function drawTapes(box, d) {
   $$('[data-erase]', box).forEach((b) => b.addEventListener('click', async () => {
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.classList.add('sure'); return toast('Touchez encore la poubelle pour effacer ce son'); }
     const rec = l.find((s) => s.id === b.dataset.erase);
+    const e = soundHit(rec.placeId)?.p.photos?.find((x) => x.id === rec.id);
+    for (let i = 0; e?.k && i < e.f; i++) fetch(syncUrl(e.k + '-' + i), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: soundDoc('') }).catch(() => {});  // shortcut: hors réseau, les morceaux restent en ligne (clé secrète)
     await PhotoDB.del(rec.id); window.mvDrive?.removed(rec); drawTapes(box, d);
   }));
 }
