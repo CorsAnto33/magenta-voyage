@@ -463,7 +463,7 @@ async function renderCarnet() {
           <div class="jthumbs" data-thumbs="${p.id}"></div>
           ${p.journal ? `<div class="jtext can-copy">${esc(p.journal)}</div>` : '<div class="muted">Pas encore de souvenirs écrits.</div>'}
         </div>`).join('')}${g.d ? `<div class="jday-say">
-          <div class="dicta"><span class="dicta-grille"></span><span class="dicta-window"><span class="reel"></span><span class="reel"></span></span>
+          <div class="dicta"><span class="dicta-grille"></span><span class="dicta-window"><span class="reel"></span><span class="dicta-vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="reel"></span></span>
             <span class="dicta-keys"><button type="button" class="dicta-rec" data-rec="${g.d.id}" aria-pressed="false" aria-label="Enregistrer le son"></button>
               <button type="button" class="dicta-pen" data-mic="${g.d.id}" aria-pressed="false" aria-label="Dicter pour écrire">${icon('pencil')}</button></span>
             <span class="dicta-legend" aria-hidden="true"><span>son</span><span>écrire</span></span></div>
@@ -534,7 +534,8 @@ function dictate(ta, btn) {
     }
     live.textContent = now.trim() || 'Je vous écoute…'; hears(btn);
   };
-  r.onspeechstart = () => hears(btn);
+  r.onsoundstart = r.onspeechstart = () => btn.closest('.dicta').classList.add('sound');
+  r.onsoundend = () => btn.closest('.dicta').classList.remove('sound');
   r.onerror = (e) => { if (/not-allowed/.test(e.error)) keyboard(); else if (!/no-speech|aborted/.test(e.error)) toast('Le dictaphone n\'entend rien, réessayez'); };
   r.onend = () => { btn.rec = null; onAir(btn, false); };
   try { r.start(); } catch (e) { btn.rec = null; return keyboard(); }
@@ -544,7 +545,7 @@ const busy = (btn) => btn.closest('.dicta').classList.contains('on');   // une s
 const liveOf = (btn) => btn.closest('.jday-say').nextElementSibling;
 const onAir = (btn, on, say = '') => {
   btn.closest('.dicta').classList.toggle('on', on); btn.setAttribute('aria-pressed', on);
-  if (!on) btn.closest('.dicta').classList.remove('hears');
+  if (!on) { btn.closest('.dicta').classList.remove('hears', 'sound'); btn.closest('.dicta').style.removeProperty('--lvl'); }
   liveOf(btn).textContent = say;
 };
 // les bobines ne tournent que quand une voix ou un son arrive : on voit que c'est pris
@@ -579,7 +580,9 @@ async function recordSound(d, btn, done) {
     const tick = () => {
       if (btn.rec !== r) return ac.close();
       an.getByteTimeDomainData(buf);
-      if (Math.max(...buf) - 128 > 10) hears(btn);
+      const lvl = Math.min(1, (Math.max(...buf) - 128) / 30);
+      btn.closest('.dicta').style.setProperty('--lvl', lvl.toFixed(2));
+      if (lvl > .2) hears(btn);
       const s = Math.round((Date.now() - at) / 1000);
       liveOf(btn).textContent = 'Ça enregistre ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' · touchez encore « son » pour arrêter';
       requestAnimationFrame(tick);
