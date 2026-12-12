@@ -1,6 +1,6 @@
 # Charte graphique de Magenta Voyage
 
-Une table de voyage : une carte punaisée, de la ficelle rouge, des billets, un agenda, un album, des post-it.
+Une table de voyage : une carte punaisée, de la ficelle de couleur, des billets, un agenda, un album, des post-it.
 Le papier est peint à l'aquarelle pastel et écrit à l'encre prune. C'est un cadeau pour Magenta : chaque écran doit avoir l'air
 fait pour elle, jamais sorti d'un modèle.
 
@@ -69,7 +69,7 @@ background: color-mix(in srgb, var(--day-3) 55%, transparent);
 Chaque jour du planning a sa couleur : tête des punaises sur la carte, goutte devant le lieu, liseré du jour, onglet de l'agenda, liseré du ticket de caisse.
 
 **Punaises** (`pinIcon` dans app.js, copie dans voir.js) : tête ronde de la couleur du jour avec reflet, longue aiguille `--pin-needle`, ombre portée floue (`#pin-soft`). Un lieu pas encore placé dans un jour a une punaise **magenta pastel** `--pin-unplaced` ; la punaise temporaire « + » est `--pin-new`. Elles rapetissent quand on dézoome (`--pin-scale` : 1 dès le zoom 12, 0,4 au zoom 4, numéro caché sous 0,62) et se plantent avec une petite animation à l'ajout. Lieu visité : tête pâlie, numéro barré.
-Les trajets sur la carte sont une **ficelle rouge** (`--yarn`) tendue de punaise en punaise, nouée sur l'aiguille, avec son ombre sur la carte (`drawYarn` dans app.js, styles dans objets.css).
+Les trajets sur la carte sont une **ficelle** tendue de punaise en punaise, **une laine par jour** : la teinte du jour (`--day-N`) en plus soutenu, saturation et clarté fixes `--yarn-day` (brins) et `--yarn-day-core` (âme), pour qu'elle se voie sur la carte pastel (`woolOf` dans app.js, copie dans voir.js et design.html). Un itinéraire libre de l'onglet Trajets, qui n'est d'aucun jour, garde la ficelle rouge `--yarn`. Elle est nouée sur l'aiguille, avec son ombre sur la carte (`drawYarn` dans app.js, styles dans objets.css).
 `--day-1` à `--day-12` (rose, bleu, vert, pêche, lavande, turquoise, corail, ocre, pervenche, anis, mauve, ciel), puis on reboucle.
 `--day-none` (gris rosé) pour un lieu pas encore placé. On peut en ajouter (`--day-13`…) : app.js les compte tout seul.
 
@@ -236,7 +236,7 @@ Chaque objet a été choisi par Anthony. Ses couleurs et tailles sont dans token
 | Objet | Où dans l'app | Comme en vrai | Tokens |
 |---|---|---|---|
 | **Punaises** | Lieux sur la carte | Tête ronde couleur du jour, longue aiguille, ombre ; magenta pastel si pas encore placée ; rapetissent au dézoom | `--pin-needle`, `--pin-unplaced`, `--pin-new`, `--day-*` |
-| **Ficelle rouge** | Trajets sur la carte | Fil de laine torsadé à deux brins, nouée sur l'aiguille, qui s'affaisse un peu entre deux punaises, avec son ombre floue sur la carte | `--yarn`, `--yarn-dark`, `--yarn-weight`, `--yarn-knot-*`, `--yarn-shadow-*` |
+| **Ficelle** | Trajets sur la carte | Une laine par jour, de la teinte du jour (rouge pour un itinéraire libre). Fil de laine torsadé à deux brins, nouée sur l'aiguille, qui s'affaisse un peu entre deux punaises, avec son ombre floue sur la carte | `--yarn-day`, `--yarn-day-core`, `--yarn`, `--yarn-dark`, `--yarn-weight`, `--yarn-knot-*`, `--yarn-shadow-*` |
 | **Billets à composter** | Trajets en train ou en avion du planning | Billet guilloché, talon perforé ; on le composte une fois le trajet fait (trou + date imprimée) | `--ticket-train`, `--ticket-avion`, `--ticket-guilloche`, `--ticket-stub`, `--ticket-notch` |
 | **Carte d'embarquement** | Trajets en avion du planning | Même billet, lavande et rose, titré « avion » ; vol, heure de décollage, porte et siège recopiés du vrai billet, imprimés à la machine (`--font-receipt`) ; talon « embarquer », puis « embarqué » + date | `--ticket-avion`, `--ticket-field`, `--font-receipt` |
 | **Avion en papier** | Ficelle d'un trajet en avion | La ficelle d'un vol est bien tendue et un avion en papier plié y est accroché au milieu, tourné dans le sens du vol, avec son ombre (lampe en haut à gauche) | `--plane-paper`, `--plane-fold`, `--plane-keel`, `--plane-crease`, `--plane-drop` |

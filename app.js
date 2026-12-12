@@ -595,7 +595,7 @@ map.createPane('yarn').style.zIndex = 590;         // juste sous les punaises : 
 const yarnLayer = L.layerGroup().addTo(map);
 const freeYarn = L.layerGroup();                   // ficelle d'un itinéraire libre (onglet Trajets)
 let yarnSeen = new Set();   // tronçons déjà tendus : seuls les nouveaux se déroulent
-let yarnSegs = [];          // [{ layer, a, b, until }] pour les redessiner à chaque zoom
+let yarnSegs = [];          // [{ layer, a, b, until, ride, day }] pour les redessiner à chaque zoom
 function yarnShape(a, b, fly) {
   const k = pinScaleFor(map.getZoom());
   const w = (parseFloat(tok('yarn-weight')) || 2.6) * Math.max(0.65, k);
@@ -648,17 +648,22 @@ const TOY_TRAIN = `<svg viewBox="0 0 40 26" aria-hidden="true"><rect class="tt-w
 <rect class="tt-wood" x="27" y="4.5" width="4.5" height="5"/><rect class="tt-paint" x="26" y="2.5" width="6.5" height="2.5" rx="1"/><rect class="tt-wood" x="37" y="15" width="2.5" height="3" rx=".8"/>
 <circle class="tt-wheel" cx="7.5" cy="22" r="4"/><circle class="tt-wheel" cx="18" cy="22" r="4"/><circle class="tt-wheel" cx="30" cy="22" r="4"/>
 <circle class="tt-hub" cx="7.5" cy="22" r="1.3"/><circle class="tt-hub" cx="18" cy="22" r="1.3"/><circle class="tt-hub" cx="30" cy="22" r="1.3"/></svg>`;
-function drawYarn(layer, a, b, animate, ride) {
+// une laine par jour : la teinte du jour (--day-N), assez soutenue pour se voir sur la carte (--yarn-day*) ; sans jour, la ficelle rouge
+const hueOf = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  return d ? (60 * (mx === r ? (g - b) / d + 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4)) % 360 : 0; };
+const woolOf = (day) => day ? [`hsl(${hueOf(day)}, ${tok('yarn-day')})`, `hsl(${hueOf(day)}, ${tok('yarn-day-core')})`] : [tok('yarn'), tok('yarn-dark')];
+function drawYarn(layer, a, b, animate, ride, day) {
   const g = yarnShape(a, b, ride === 'plane'); if (!g) return;
+  const [wool, core] = woolOf(day);
   const o = { interactive: false, lineCap: 'round', lineJoin: 'round', smoothFactor: 0 };
   const parts = [
     L.polyline(g.curve, { ...o, pane: 'yarnShadow', color: tok('ink'), weight: g.w + 1, opacity: 0.2, className: 'yarn-shadow' }),
-    L.polyline(g.curve, { ...o, pane: 'yarn', color: tok('yarn-dark'), weight: g.w, opacity: 1, className: 'yarn' }),
-    L.polyline(g.strands, { ...o, pane: 'yarn', color: tok('yarn'), weight: Math.max(0.9, g.w * 0.42), opacity: 1, className: 'yarn-strands' }),
+    L.polyline(g.curve, { ...o, pane: 'yarn', color: core, weight: g.w, opacity: 1, className: 'yarn' }),
+    L.polyline(g.strands, { ...o, pane: 'yarn', color: wool, weight: Math.max(0.9, g.w * 0.42), opacity: 1, className: 'yarn-strands' }),
     L.polyline(g.hi, { ...o, pane: 'yarn', color: tok('shine'), weight: Math.max(0.5, g.w * 0.2), opacity: 0.22, className: 'yarn-strands' }),
   ];
   // le nœud autour de chaque aiguille
-  for (const p of g.knots) parts.push(L.circleMarker(p, { ...o, pane: 'yarn', radius: g.w * 0.75, weight: Math.max(0.8, g.w * 0.35), color: tok('yarn'), fillColor: tok('yarn-dark'), fillOpacity: 1, className: 'yarn-strands' }));
+  for (const p of g.knots) parts.push(L.circleMarker(p, { ...o, pane: 'yarn', radius: g.w * 0.75, weight: Math.max(0.8, g.w * 0.35), color: wool, fillColor: core, fillOpacity: 1, className: 'yarn-strands' }));
   for (const l of parts) {
     l.addTo(layer);
     if (animate) { const el = l.getElement(); el.classList.add('yarn-new'); if (!el.classList.contains('yarn-strands')) el.setAttribute('pathLength', '1'); }
@@ -677,7 +682,7 @@ function paintYarn() {
   const b = map.getPixelBounds(), sz = map.getSize(); yarnView = { z: map.getZoom(), b: L.bounds(b.min.subtract(sz), b.max.add(sz)) };
   yarnLayer.clearLayers(); freeYarn.clearLayers();
   const now = Date.now();
-  for (const s of yarnSegs) drawYarn(s.layer, s.a, s.b, now < s.until, s.ride);
+  for (const s of yarnSegs) drawYarn(s.layer, s.a, s.b, now < s.until, s.ride, s.day);
 }
 function renderYarn(replayDayId) {
   const seen = new Set(); const now = Date.now();
@@ -687,7 +692,7 @@ function renderYarn(replayDayId) {
     for (let i = 1; i < list.length; i++) {
       const key = list[i - 1].id + '>' + list[i].id; seen.add(key);
       const anim = d.id === replayDayId || !yarnSeen.has(key);
-      yarnSegs.push({ layer: yarnLayer, a: list[i - 1], b: list[i], until: anim ? now + 1200 : 0, ride: legRide(list[i - 1], list[i]) });
+      yarnSegs.push({ layer: yarnLayer, a: list[i - 1], b: list[i], until: anim ? now + 1200 : 0, ride: legRide(list[i - 1], list[i]), day: dayColor(d.id) });
     }
   }
   yarnSeen = seen;

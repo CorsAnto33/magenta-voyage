@@ -286,6 +286,9 @@
   /* la ficelle rouge tendue de punaise en punaise (app.js drawYarn, copie dans voir.js) */
   --yarn: #c9574d;                    /* brins torsadés, rouge garance un peu passé : se voit sur la carte pastel sans crier */
   --yarn-dark: #93332f;               /* âme du fil, entre les brins */
+  /* une laine par jour : teinte de --day-N, saturation et clarté fixes pour qu'elle se voie sur la carte pastel (app.js woolOf) */
+  --yarn-day: 58%, 50%;               /* brins : « saturation, clarté » de hsl() */
+  --yarn-day-core: 58%, 34%;          /* âme du fil, plus sombre */
   --yarn-weight: 3.2;                 /* épaisseur en px (au zoom où les punaises sont à taille 1) */
   /* où la ficelle est nouée sur l'aiguille, par rapport à la pointe (px, avant --pin-scale) */
   --yarn-knot-x: -4.5px;
