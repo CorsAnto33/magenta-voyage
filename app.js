@@ -1852,12 +1852,11 @@ const isStandalone = () => matchMedia('(display-mode: standalone)').matches || n
 function renderMore() {
   const el = $('#tab-more');
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  el.innerHTML = (isStandalone() ? '' : `<div class="install-card"><b>Installer l'application</b><br>
+  el.innerHTML = '<div id="offlineBox"></div>' + (isStandalone() ? '' : `<div class="install-card"><b>Installer l'application</b><br>
       ${deferredInstall ? '<button class="btn small" id="installBtn" style="margin-top:var(--space-4)">Installer sur cet appareil</button>' : installHelp()}</div>`) + `
     <h3>Mes voyages</h3>
     <button class="btn ghost" id="tripsBtn">Gérer mes voyages (${state.trips.length})</button>
     ${syncSection()}
-    <div id="offlineBox"></div>
     <h3>Sauvegarde</h3>
     <p class="muted">${state.syncCode
       ? 'La synchro garde déjà une copie de vos voyages en ligne. Un fichier de sauvegarde reste utile pour en garder une version à vous.'
@@ -2074,7 +2073,6 @@ function syncSection() {
     : syncInfo.error ? 'La synchro réessaiera d\'elle-même dans un instant'
     : syncInfo.at ? 'Tout est à jour (dernier échange à ' + hm(syncInfo.at) + ')' : 'Premier échange en cours';
   return `<h3>Synchroniser mes appareils</h3>
-    <p class="muted">La synchro se fait toute seule : chaque changement part vers les autres appareils en quelques secondes, et leurs changements arrivent ici pendant que l'app est ouverte. Si deux appareils modifient le même voyage en même temps, les deux changements sont gardés.</p>
     <p class="muted">Code de synchro de cet appareil, à taper sur un nouvel appareil (Plus, puis « J'ai déjà un code »). Gardez-le pour vous : il donne accès à vos voyages.</p>
     <div class="sync-code">${esc(state.syncCode)}</div>
     <p class="muted" style="margin:var(--space-2) 0 var(--space-4)">${esc(when)}.</p>
