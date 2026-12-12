@@ -118,3 +118,5 @@
 .repaid-row small { color: var(--ink-quiet); white-space: nowrap; }
 .stay-dates { align-items: flex-end; gap: var(--space-2, 4px); }
 .stay-dates > span { padding-bottom: 0.65em; color: var(--ink-soft); font-size: 1.2em; }
+.stay-dates > span:empty::before { content: '→'; visibility: hidden; }  /* garde les heures alignées sous les dates */
+.stay-block { display: flex; flex-direction: column; gap: var(--space-5); }
