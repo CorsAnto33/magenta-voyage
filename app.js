@@ -865,7 +865,8 @@ async function fillPhotos(box, p) {
 
 /* ================= modal ================= */
 function openModal(html, onSubmit) {
-  const dlg = $('#modal'), form = $('#modalForm');
+  // formulaire neuf à chaque fenêtre : les écouteurs posés par la fenêtre d'avant ne la suivent pas
+  const dlg = $('#modal'), old = $('#modalForm'), form = old.cloneNode(false); old.replaceWith(form);
   form.innerHTML = html; delete dlg.dataset.dirty;
   form.onsubmit = (e) => {
     const v = e.submitter?.value || 'ok';
