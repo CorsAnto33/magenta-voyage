@@ -437,12 +437,13 @@ async function geocodeOnce(q, near) {
 }
 /** Un résultat de recherche à choisir : nom, puis rue et quartier, puis à quelle distance d'un lieu du voyage. */
 function resultHTML(r) {
-  const n = r.near && r.near.d < 200000 ? ` · à ${fmtDist(r.near.d)} de ${esc(r.near.name)}` : '';
+  const n = !r.near || r.near.d >= 200000 ? '' : r.near.d < 40 ? ` · déjà dans le voyage (${esc(r.near.name)})` : ` · à ${fmtDist(r.near.d)} de ${esc(r.near.name)}`;
   return `${esc(r.name)}<small>${r.approx ? 'Au plus près : ' : ''}${esc(r.where || r.address)}${n}</small>`;
 }
 async function geocode(q, near) {
-  // les résultats proches passent devant : autour du lieu qu'on modifie, sinon autour de la carte
-  const c = near ? { lat: near.lat, lng: near.lon } : map.getCenter();
+  // les résultats proches passent devant : autour du lieu qu'on modifie, sinon du voyage (médiane : un lieu égaré ne tire pas tout), sinon de la carte
+  const ps = trip().places, med = (k) => ps.map((p) => p[k]).sort((a, b) => a - b)[ps.length >> 1];
+  const c = near ? { lat: near.lat, lng: near.lon } : ps.length ? { lat: med('lat'), lng: med('lon') } : map.getCenter();
   const url = NOMINATIM + 'search?format=jsonv2&addressdetails=1&namedetails=1&limit=8&accept-language=fr&q=' + encodeURIComponent(q) +
     '&viewbox=' + [c.lng - 5, c.lat + 5, c.lng + 5, c.lat - 5].map((x) => x.toFixed(3)).join(',');
   return (await fetchJSON(url)).map(placeFromNominatim);
