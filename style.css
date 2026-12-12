@@ -30,6 +30,9 @@ a { color: var(--magenta); }
 /* vue de loin : petite punaise sans numéro, sinon illisible */
 .pins-small .wc-pin .num { visibility: hidden; }
 .map-zooming .wc-pin *, .map-zooming .leaflet-yarnShadow-pane path { filter: none; } /* le temps du zoom (app.js) */
+/* punaises de biais au même endroit : les boîtes se chevauchent, seule la punaise dessinée se touche */
+.leaflet-marker-icon.leaflet-interactive:has(.lean) { pointer-events: none; }
+.wc-pin.lean .pin-body, .wc-pin.lean .num { pointer-events: auto; }
 .wc-pin svg { position: absolute; inset: 0; z-index: 0; overflow: visible; }
 .wc-pin .num { position: absolute; z-index: 2; transform: translateZ(0); left: 4px; width: 26px; top: 4px; height: 22px; display: grid; place-items: center; text-shadow: 0 0 3px rgb(var(--paper-rgb) / .85); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); line-height: 1; color: var(--ink); }
 .wc-pin .pin-body, .wc-pin .pin-shadow { transform-origin: 24px 56px; }

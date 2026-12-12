@@ -68,10 +68,12 @@ function render(s) {
   map.on('zoom zoomend', syncPinScale);
   const pts = [], markers = {};
   // même punaise que dans l'app (pinIcon, app.js), sans l'animation
-  // deux lieux à la même adresse : la 2e punaise est plantée juste à côté de la 1re
-  const dup = {}, nudge = (p) => { const k = p.lat.toFixed(4) + ',' + p.lon.toFixed(4); return (dup[k] = (dup[k] ?? -1) + 1) * 24; };
-  const pin = (color, label, dx = 0) => L.divIcon({ className: '', iconSize: [40, 60], iconAnchor: [24 - dx, 56], popupAnchor: [dx - 7, -48],
-    html: `<div class="wc-pin"><svg viewBox="0 0 40 60" width="40" height="60" aria-hidden="true">
+  // lieux à la même adresse : punaises plantées de biais dans le même trou, en éventail (comme pinLean dans app.js)
+  const spot = (p) => p.lat.toFixed(4) + ',' + p.lon.toFixed(4), total = {}, seen = {};
+  for (const p of [...s.days.flatMap((d) => d.places), ...(s.other || [])]) total[spot(p)] = (total[spot(p)] || 0) + 1;
+  const nudge = (p) => { const k = spot(p), n = total[k], i = seen[k] = (seen[k] ?? -1) + 1; return n > 1 ? 9.7 + (i - (n - 1) / 2) * (n > 2 ? 28 : 40) : 0; };
+  const pin = (color, label, lean = 0) => L.divIcon({ className: '', iconSize: [40, 60], iconAnchor: [24, 56], popupAnchor: [-7, -48],
+    html: `<div class="wc-pin${lean ? ' lean' : ''}"${lean ? ` style="rotate:${lean}deg"` : ''}><svg viewBox="0 0 40 60" width="40" height="60" aria-hidden="true">
       <g class="pin-shadow" filter="url(#pin-soft)"><path d="M24 56 L36 50" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
         <ellipse cx="36" cy="49" rx="8.5" ry="4.6" transform="rotate(-18 36 49)" fill="${tok('ink')}" fill-opacity=".2"/></g>
       <g class="pin-body"><path d="M18.1 26 L24 56 L19.7 26Z" fill="${tok('pin-needle')}" stroke="${tok('pin-needle')}" stroke-width=".9" stroke-linejoin="round"/>
