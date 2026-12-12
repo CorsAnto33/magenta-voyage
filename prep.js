@@ -386,6 +386,18 @@ function editExpense(e = null, preset = {}) {
     if (on) h.textContent = priced.length
       ? 'Déjà comptés dans le budget, depuis l\'onglet Hôtels : ' + priced.map((s) => s.name || 'hébergement').join(', ') + '. Notez ici seulement ce qui s\'y ajoute (taxe de séjour, caution, nuit en plus…).'
       : 'Pour un hôtel avec ses dates, l\'onglet Hôtels le met aussi sur la carte et le répartit nuit par nuit.';
+    if (on) h.insertAdjacentHTML('beforeend', ' <button type="button" class="text-link" id="asStay">Le noter comme hôtel, sur plusieurs nuits</button>');
+    $('#asStay', h)?.addEventListener('click', () => {
+      // la dépense devient un hôtel avec arrivée et départ ; l'ancienne dépense ne part qu'à l'enregistrement de l'hôtel
+      const fd = Object.fromEntries(new FormData(form).entries());
+      const day = trip().days.find((d) => d.id === (fd.placeId ? placeById(fd.placeId)?.dayId : fd.dayId));
+      const amount = parseFloat(String(fd.amount || '').replace(/\s/g, '').replace(',', '.'));
+      const preset = { name: fd.label.trim(), amount: amount >= 0 ? amount : '', cur: fd.cur || 'EUR', paid: fd.paid === '1', note: fd.note || '',
+        ...(fd.paidBy && { paidBy: fd.paidBy }), ...(fd.forIds && { forIds: fd.forIds.split(',').filter(Boolean) }),
+        ...(day?.date && { from: day.date, to: addDays(day.date, 1) }) };
+      $('#modal').close();
+      editStay(null, preset, isNew ? null : () => { t.expenses = (t.expenses || []).filter((x) => x.id !== e.id); });
+    });
   };
   $('[name=cat]', form).addEventListener('change', hint); hint();
   $('[name=placeId]', form).addEventListener('change', (ev) => { $('#dayField', form).hidden = !!ev.target.value; });
@@ -504,7 +516,7 @@ function renderStays(el) {
     if (s?.lat != null) { focusPlace(s, false); setTimeout(() => stayMarkers[s.id]?.openPopup(), 650); } else editStay(s);
   }));
 }
-function editStay(s = null, preset = {}) {
+function editStay(s = null, preset = {}, onSaved = null) {
   const t = trip(); const isNew = !s;
   const dated = t.days.filter((d) => d.date).map((d) => d.date).sort();
   s ||= { id: uid(), name: '', address: '', lat: null, lon: null, from: dated[0] || '', to: dated.length ? addDays(dated[dated.length - 1], dated.length > 1 ? 0 : 1) : '',
@@ -544,6 +556,7 @@ function editStay(s = null, preset = {}) {
     if (fd.paidBy) s.paidBy = fd.paidBy;
     if (fd.forIds) s.forIds = fd.forIds.split(',').filter(Boolean);
     if (isNew) (t.stays ||= []).push(s);
+    onSaved?.();
     save(); renderAll();
     if (s.lat == null) toast('Hébergement enregistré, sans position sur la carte : cherchez son adresse pour l\'y placer', 4500);
   });
@@ -554,6 +567,8 @@ function editStay(s = null, preset = {}) {
     $('#perNight', form).textContent = a && n ? `${n} ${n > 1 ? 'nuits' : 'nuit'}, soit ${money(a / n, cur)} la nuit${cur !== 'EUR' ? ' (' + money(toEUR(a / n, cur), 'EUR') + ')' : ''}.` : 'Prix total du séjour, toutes les nuits comprises.';
   };
   form.addEventListener('input', upd); form.addEventListener('change', upd); upd();
+  // arrivée déplacée après le départ : le départ suit, une nuit plus tard
+  $('[name=from]', form).addEventListener('change', (ev) => { const to = $('[name=to]', form); if (ev.target.value && to.value <= ev.target.value) { to.value = addDays(ev.target.value, 1); upd(); } });
   const find = async () => {
     const q = $('[name=q]', form).value.trim(); const box = $('#stayRes', form); if (!q) return;
     box.innerHTML = '<p class="muted" style="margin:0">Recherche…</p>';
