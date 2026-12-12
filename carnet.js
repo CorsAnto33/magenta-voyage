@@ -232,32 +232,62 @@ function countryStatus() {
   for (const [id, o] of Object.entries(regionStatus())) { const s = stampOf(id); if (o.st === 'visited') st[s] = 'visited'; else st[s] ||= 'planned'; }
   return st;
 }
-/** Les tampons du passeport : un par pays visité, à la date de la première arrivée connue et dans la ville du premier lieu visité. */
+// deux dates à moins de 3 semaines (ou la même année, si on n'a que l'année) : c'est la même visite
+const near = (a, b) => a.length === 4 || b.length === 4 ? a.slice(0, 4) === b.slice(0, 4) : Math.abs(new Date(a) - new Date(b)) < 21 * 864e5;
+/** Les tampons du passeport : un par pays visité, à la date de la première arrivée connue et dans la ville du premier lieu visité,
+ *  puis un par visite suivante : les dates ajoutées à la main (hand.more) et le premier lieu coché de chaque autre voyage. */
 function countryStamps() {
   const by = {};
   for (const [id, o] of Object.entries(regionStatus())) {
     if (o.st !== 'visited') continue;
-    const s = stampOf(id); const x = by[s] ||= { cc: s, name: countryName(s), city: '', at: '', regions: [] };
+    const s = stampOf(id); const x = by[s] ||= { cc: s, key: s, name: countryName(s), city: '', at: '', regions: [], more: [] };
     x.regions.push(id);
     if (o.d && (!x.at || o.d < x.at)) x.at = o.d;
+    if (o.hand?.v) x.more.push(...(o.hand.more || []).map((at) => ({ at, hand: id })));
     const first = [...o.places].sort((a, b) => String(a.visitedAt || '9').localeCompare(String(b.visitedAt || '9')))[0];
     if (first?.city && (!x.cityAt || String(first.visitedAt || '9') < x.cityAt)) { x.city = first.city; x.cityAt = String(first.visitedAt || '9'); }
   }
-  return Object.values(by).sort((a, b) => String(a.at || '9').localeCompare(String(b.at || '9')) || a.name.localeCompare(b.name, 'fr'));
+  for (const t of state.trips) {   // le premier lieu coché de chaque voyage, par pays
+    const f = {};
+    for (const p of t.places) { if (!p.done || !p.visitedAt) continue; const s = stampOf(placeRegion(p)); if (by[s] && (!f[s] || p.visitedAt < f[s].visitedAt)) f[s] = p; }
+    for (const [s, p] of Object.entries(f)) by[s].more.push({ at: p.visitedAt.slice(0, 10), city: p.city || '' });
+  }
+  const out = [];
+  for (const x of Object.values(by)) {
+    out.push(x); const kept = x.at ? [x.at] : [];
+    for (const v of x.more) {   // les dates à la main d'abord : elles l'emportent sur celles des voyages
+      if (kept.some((k) => near(k, v.at))) continue;
+      kept.push(v.at); out.push({ ...x, key: x.cc + '@' + v.at, at: v.at, city: v.city || '', hand: v.hand, trip: !v.hand });
+    }
+  }
+  return out.sort((a, b) => String(a.at || '9').localeCompare(String(b.at || '9')) || a.name.localeCompare(b.name, 'fr'));
 }
 const countryName = (cc) => COUNTRY_NAMES[cc] || state.trips.flatMap((t) => t.places).find((p) => p.cc === cc)?.country || cc;
 const hashColor = (s) => COLORS[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
 /** Écrire une date d'arrivée à la main (d : '2024-05-03', '2024' ou '' pour aucune). */
 function setRegionDate(id, d, d2) {
-  (state.countries ||= {})[id] = { v: true, at: Date.now(), ...(d ? { d } : {}), ...(d && d2 && d2.length === 10 && d2 > d ? { d2 } : {}) };
+  const more = handChoices()[id]?.more;   // les autres visites restent
+  (state.countries ||= {})[id] = { v: true, at: Date.now(), ...(d ? { d } : {}), ...(d && d2 && d2.length === 10 && d2 > d ? { d2 } : {}), ...(more?.length ? { more } : {}) };
   store(); scheduleSync();
 }
-/** Changer la date d'un tampon depuis le passeport : on l'écrit sur le morceau qui donnait cette date (ou le principal). */
-window.mvStampDate = function (cc, d) {
-  const x = countryStamps().find((s) => s.cc === cc); if (!x) return;
+/** Changer la date d'un tampon depuis le passeport (key : 'GB' pour le premier, 'GB@2026-12-14' pour une autre visite, '' pour en ajouter une).
+ *  La première : on l'écrit sur le morceau qui donnait cette date (ou le principal). Les autres : dans hand.more du morceau principal. */
+window.mvStampDate = function (cc, d, key = cc) {
+  const all = countryStamps(); const x = all.find((s) => s.cc === cc); if (!x) return;
   const rs = regionStatus();
-  const id = x.regions.find((r) => rs[r].d && rs[r].d === x.at) || (x.regions.includes(REG?.stamps[cc]?.m) ? REG.stamps[cc].m : x.regions[0]);
-  setRegionDate(id, d, d && rs[id].d2 && rs[id].d2 > d ? rs[id].d2 : '');
+  if (key === cc) {
+    const id = x.regions.find((r) => rs[r].d && rs[r].d === x.at) || (x.regions.includes(REG?.stamps[cc]?.m) ? REG.stamps[cc].m : x.regions[0]);
+    return setRegionDate(id, d, d && rs[id].d2 && rs[id].d2 > d ? rs[id].d2 : '');
+  }
+  const old = all.find((s) => s.key === key);
+  if (!old && all.some((s) => s.cc === cc && s.at && near(s.at, d))) return false;   // cette visite a déjà son tampon
+  const id = old?.hand || (x.regions.includes(REG?.stamps[cc]?.m) ? REG.stamps[cc].m : x.regions[0]);
+  const h = handChoices()[id];
+  // shortcut: changer un tampon venu d'un voyage ajoute une date à la main ; il ne disparaît que si elle tombe à moins de 3 semaines
+  const more = (h?.v && h.more || []).filter((v) => !old?.hand || v !== old.at);
+  if (d && !more.includes(d)) more.push(d);
+  state.countries[id] = { ...(h?.v ? h : {}), v: true, at: Date.now(), more };
+  store(); scheduleSync();
 };
 /** « 3 mai 2024 », « en 2024 » ou « » */
 function fmtArrive(d) {
@@ -268,7 +298,7 @@ function fmtArrive(d) {
 
 /** La fiche « Quand y suis-je allée ? » : arrivée (ou seulement l'année), départ facultatif. Rend un élément ; onOk(d, d2) à l'enregistrement.
  *  Sert à la carte du monde et au passeport (toucher un tampon). */
-function dateSlip({ title, sub, note, d, d2, noEnd, okLabel, onOk, onErase, onCancel }) {
+function dateSlip({ title, sub, note, d, d2, noEnd, okLabel, onOk, onErase, onCancel, onMore }) {
   const el = document.createElement('div'); el.className = 'world-slip'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Dates de ' + title);
   let yearOnly = !!d && d.length === 4;
   const now = new Date().getFullYear();
@@ -286,6 +316,7 @@ function dateSlip({ title, sub, note, d, d2, noEnd, okLabel, onOk, onErase, onCa
         <label class="visit-date ws-d2" title="Facultatif"><span class="visit-date-ink">${d2 ? ink(d2) : '<i>facultatif</i>'}</span>
           <input type="date" value="${esc(d2 || '')}" ${d ? `min="${esc(d)}"` : ''} aria-label="Date de départ, facultatif"></label></div>`}
       <button type="button" class="ws-switch">${yearOnly ? 'Je connais le jour exact' : 'Je ne me souviens que de l\'année'}</button>
+      ${onMore ? '<button type="button" class="ws-switch" data-more>J\'y suis retournée une autre fois</button>' : ''}
       <div class="ws-actions">
         ${onErase ? '<button type="button" class="btn danger" data-erase>Effacer la couleur</button>' : ''}
         <span class="grow"></span>
@@ -295,6 +326,7 @@ function dateSlip({ title, sub, note, d, d2, noEnd, okLabel, onOk, onErase, onCa
     for (const f of [f1, f2]) if (f?.tagName === 'INPUT') f.addEventListener('click', () => { try { f.showPicker(); } catch (e) { /* le navigateur l'ouvre seul */ } });
     f1.addEventListener('change', () => { d = f1.value; if (d2 && d && d2 <= d) d2 = ''; draw(); });
     f2?.addEventListener('change', () => { d2 = f2.value; draw(); });
+    $('[data-more]', el)?.addEventListener('click', onMore);
     $('.ws-switch', el).onclick = () => { yearOnly = !yearOnly; d = d ? (yearOnly ? d.slice(0, 4) : '') : ''; d2 = ''; draw(); };
     $('[data-ok]', el).onclick = () => onOk(d || '', yearOnly || noEnd ? '' : d2 || '');
     $('[data-cancel]', el).onclick = onCancel;
@@ -454,7 +486,7 @@ async function renderCarnet() {
     <button class="album-card" id="tapesBtn"><span class="tapes-mini" aria-hidden="true"></span>
       <span><b>Ma boîte à cassettes</b><br><span class="muted">Réécouter les sons de ce voyage</span></span></button>
     <button class="passport-card" id="passportBtn"><span class="passport-mini" aria-hidden="true"></span>
-      <span><b>Mon passeport</b><br><span class="muted">${s.countries ? s.countries + (s.countries > 1 ? ' tampons, un par pays visité' : ' tampon pour l\'instant') : 'Un tampon pour chaque pays visité'}</span></span></button>
+      <span><b>Mon passeport</b><br><span class="muted">${s.countries ? s.countries + (s.countries > 1 ? ' pays tamponnés' : ' pays tamponné pour l\'instant') : 'Un tampon à chaque visite d\'un pays'}</span></span></button>
     <button class="world-card" id="worldBtn">
       <span><b>Ma carte du monde</b><br><span class="muted">Colorier les pays où je suis allée</span></span></button>
 

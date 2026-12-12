@@ -59,7 +59,7 @@
         <path d="M-36 9 H36" stroke-width="1"/>
         <text y="21" font-size="7.4" font-weight="800" text-anchor="middle">${esc(date)}</text>`;
     }
-    const rot = ((h >>> 19) % 25) - 12;
+    const rot = ((hash(s.key) >>> 19) % 25) - 12;   // chaque visite d'un même pays penche autrement
     return `<svg class="stamp stamp-${shape}" viewBox="-62 -54 124 108" style="--ink:${ink};--rot:${rot}deg" role="img" aria-label="Tampon ${esc(s.name)}${date ? ', ' + esc(date) : ''}">
       <g filter="url(#stamp-ink)" fill="currentColor" stroke="currentColor">${body}</g></svg>`;
   }
@@ -76,7 +76,7 @@
         <div class="pp-id-head">Passeport de voyage <span>P · MV</span></div>
         <div class="pp-id-body"><div class="pp-photo" aria-hidden="true"><span>M</span><i class="pp-holo"></i></div>
           <dl><dt>Titulaire</dt><dd class="pp-name">Magenta</dd>
-            <dt>Pays visités</dt><dd>${list.length || 'aucun pour l\'instant'}</dd>
+            <dt>Pays visités</dt><dd>${new Set(list.map((s) => s.cc)).size || 'aucun pour l\'instant'}</dd>
             <dt>Premier tampon</dt><dd>${first ? esc(longDate(first)) : '—'}</dd>
             <dt>Délivré par</dt><dd>Magenta Voyage</dd></dl></div>
         <div class="pp-mrz" aria-hidden="true">P&lt;MAGENTA&lt;&lt;VOYAGE&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>${String(list.length).padStart(2, '0')}MV${(first || '').replace(/-/g, '').slice(2) || '000000'}&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</div>
@@ -86,9 +86,9 @@
     for (let pg = 0; pg < pages; pg++) {
       const chunk = list.slice(pg * PER_PAGE, (pg + 1) * PER_PAGE);
       const html = chunk.map((s, i) => {
-        const isNew = !old.has(s.cc); if (isNew && fresh < 0) fresh = faces.length;
+        const isNew = !old.has(s.key); if (isNew && fresh < 0) fresh = faces.length;
         // toucher un tampon : changer sa date (un bouton, pour que le livre ne tourne pas la page)
-        return `<div class="pp-slot pp-slot-${i}${isNew ? ' pp-new' : ''}"><button type="button" class="pp-stamp-btn" data-stamp="${esc(s.cc)}" title="Changer la date">${stampSvg(s, pg * PER_PAGE + i)}</button></div>`;
+        return `<div class="pp-slot pp-slot-${i}${isNew ? ' pp-new' : ''}"><button type="button" class="pp-stamp-btn" data-stamp="${esc(s.key)}" title="Changer la date">${stampSvg(s, pg * PER_PAGE + i)}</button></div>`;
       }).join('');
       faces.push({ kind: 'page', html: `<div class="pp-visas"><span class="pp-visas-title">Visas</span>${html}
         ${!list.length && pg === 0 ? '<p class="pp-empty">Cochez un lieu « visité » dans sa fiche : son pays viendra se tamponner ici.</p>' : ''}
@@ -116,13 +116,14 @@
       // la date d'un tampon se corrige sur une fiche, comme sur la carte du monde
       $('.al-book', dlg).addEventListener('click', (e) => {
         const b = e.target.closest('[data-stamp]'); if (!b) return;
-        const s = stamps().find((x) => x.cc === b.dataset.stamp); if (!s) return;
-        $('.world-slip', dlg)?.remove();
-        const close = () => slip.remove();
-        const slip = dateSlip({ title: s.name, note: s.regions.length > 1 ? 'La date du tampon est la première arrivée dans le pays.' : '', d: s.at, d2: '', noEnd: true, okLabel: 'Enregistrer',
-          onOk: (d) => { window.mvStampDate(s.cc, d); close(); refresh(); toast('Tampon ' + s.name + (d ? ' : ' + stampDate(d).toLowerCase() : ' : sans date')); },
-          onCancel: close });
-        slip.classList.add('pp-slip'); dlg.append(slip);
+        const s = stamps().find((x) => x.key === b.dataset.stamp); if (!s) return;
+        const show = (o) => { $('.world-slip', dlg)?.remove(); const slip = dateSlip({ title: s.name, d2: '', noEnd: true, onCancel: () => slip.remove(), ...o }); slip.classList.add('pp-slip'); dlg.append(slip); return slip; };
+        const slip = show({ note: s.trip ? 'Date du premier lieu coché « visité » pendant ce voyage.' : s.key === s.cc && s.regions.length > 1 ? 'La date du tampon est la première arrivée dans le pays.' : '',
+          d: s.at, okLabel: 'Enregistrer',
+          onOk: (d) => { window.mvStampDate(s.cc, d, s.key); slip.remove(); refresh(); toast('Tampon ' + s.name + (d ? ' : ' + stampDate(d).toLowerCase() : s.key === s.cc ? ' : sans date' : ' retiré')); },
+          // une autre visite = un autre tampon, tamponné sous nos yeux
+          onMore: () => { const add = show({ note: 'Une autre visite : elle aura son propre tampon.', d: '', okLabel: 'Tamponner',
+            onOk: (d) => { if (!d) return toast('Choisissez la date de cette visite'); if (window.mvStampDate(s.cc, d, '') === false) return toast('Cette visite a déjà son tampon (moins de 3 semaines d\'écart)'); add.remove(); refresh(); stampFresh(dlg); } }); } });
       });
     },
     opened: (dlg) => {
@@ -131,12 +132,14 @@
         const ph = l.sort((a, b) => a.at - b.at)[0]; const box = $('.pp-photo', dlg); if (!ph || !box) return;
         box.style.backgroundImage = `url("${urlOf(ph)}")`; box.classList.add('has-photo');
       }).catch(() => {});
-      // un pays visité depuis la dernière fois : on va à sa page et on le tamponne
-      const all = stamps().map((s) => s.cc);
-      localStorage.setItem(SEEN_KEY, JSON.stringify(all));
-      if (!faces || faces.fresh < 0) return;
-      book.goTo(faces.fresh, () => $$('.pp-new', dlg).forEach((el, i) => setTimeout(() => el.classList.add('pressing'), 250 + i * 450)));
+      stampFresh(dlg);
     },
   });
+  // un pays visité depuis la dernière fois : on va à sa page et on le tamponne
+  function stampFresh(dlg) {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(stamps().map((s) => s.key)));
+    if (!faces || faces.fresh < 0) return;
+    book.goTo(faces.fresh, () => $$('.pp-new', dlg).forEach((el, i) => setTimeout(() => el.classList.add('pressing'), 250 + i * 450)));
+  }
   window.mvPassport = { open: book.open };
 })();
