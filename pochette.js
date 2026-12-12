@@ -144,12 +144,18 @@
     for (const x of s.matchAll(/\b(\d{1,2})(?:er|st|nd|rd|th)? ([a-zéû]{3,9})\.?(?: (\d{4}))?/gi)) if (mo(x[2])) ds.push(iso(x[3], mo(x[2]), x[1]));
     for (const x of s.matchAll(/\b([a-z]{3,9})\.? (\d{1,2})(?:,? (\d{4}))?\b/gi)) if (mo(x[1])) ds.push(iso(x[3], mo(x[1]), x[2]));
     // sans année : celle du jour du voyage qui tombe ce jour-là
-    const full = ds.filter(Boolean).map((d) => d.startsWith('0-') ? days.find((x) => x.slice(4) === d.slice(1)) || '' : d).filter(Boolean);
+    const full = ds.filter(Boolean).map((d) => d.startsWith('0-') ? days.find((x) => x.slice(4) === d.slice(1)) || (days[0] || String(new Date().getFullYear())).slice(0, 4) + d.slice(1) : d).filter(Boolean);
     i.date = full.find((d) => days.includes(d)) || full[0] || '';
+    // vol : les deux codes d'aéroport (CDG, LGW), dans l'ordre du billet ; pas sur la ligne du nom, ni un mois (DEC)
+    if (isFlight(i.no)) {
+      const codes = [...new Set([...s.split('\n').filter((l) => !l.includes(',')).join('\n').matchAll(/\b([A-Z]{3})\b/g)].map((x) => x[1])
+        .filter((c) => !MOIS.some((re) => re.test(c.toLowerCase())) && !/^(MME|MRS|MLE|PNR|REF|SEQ|BAG)$/.test(c) && !i.no.startsWith(c)))];
+      [i.from = '', i.to = ''] = codes;
+    }
     for (const k of Object.keys(i)) if (!i[k]) delete i[k];
     return i;
   }
-  const FIELDS = [['no', 'Train ou vol', 'Eurostar 9014'], ['dep', 'Départ', ''], ['arr', 'Arrivée', ''], ['car', 'Voiture', '12'], ['seat', 'Place', '61'], ['ref', 'Référence', 'ABC123']];
+  const FIELDS = [['no', 'Train ou vol', 'Eurostar 9014'], ['dep', 'Départ', ''], ['arr', 'Arrivée', ''], ['car', 'Voiture', '12'], ['seat', 'Place', '61'], ['ref', 'Référence', 'ABC123'], ['from', 'De (aéroport)', 'CDG'], ['to', 'À (aéroport)', 'LGW']];
   const isFlight = (no) => /^(?=.*[A-Z])[A-Z\d]{2} ?\d{1,4}$|^[A-Z]{3}\d{3,4}$/.test(no || '');
   const infoLine = ({ info: i = {}, label = '' }) => [label.toUpperCase() !== (i.no || '').toUpperCase() && i.no, i.dep && 'départ ' + i.dep, i.arr && 'arrivée ' + i.arr, i.car && 'voiture ' + i.car, i.seat && 'place ' + i.seat, i.ref && 'résa ' + i.ref].filter(Boolean).join(', ');
   /** Recopie le billet sur le grand trajet de son jour. Une case vide est remplie tout de suite ; ce qui diffère
@@ -158,7 +164,8 @@
   const digits = (v) => (v.match(/\d+/g) || []).join('');
   function copyToLeg(t, x) {
     const i = x.info; if (!x.dayId || !i?.no) return null;
-    const list = placesOfDay(x.dayId); let best = null, bd = AUTO_WALK_M;
+    // un vol fait au moins 100 km, un train 20 : jamais un petit trajet en ville
+    const list = placesOfDay(x.dayId); let best = null, bd = isFlight(i.no) ? 100000 : 20000;
     for (let k = 0; k + 1 < list.length; k++) { const d = haversine(list[k], list[k + 1]); if (d >= bd) { bd = d; best = [list[k], list[k + 1]]; } }
     if (!best) return null;
     const [a, b] = best; const plane = isFlight(i.no);
@@ -188,6 +195,27 @@
     if (plane) syncArrivalSlot(a, b, f);
     return { leg: best, diffs, f, plane };
   }
+  /** Le vol du billet n'a pas de trajet dans le planning : on pose ses deux aéroports au bon jour (créé s'il manque). */
+  async function addLeg(t, x) {
+    const i = x.info;
+    let d = dayById(x.dayId) || t.days.find((y) => y.date && y.date === i.date);
+    if (!d && !i.date) return toast('Billet glissé dans la pochette');
+    let a, b;
+    try { [a, b] = await Promise.all([i.from, i.to].map(async (c) => (await geocode(c + ' airport'))[0])); } catch (err) { return toast('Hors réseau : le vol sera à ajouter au planning plus tard', 4000); }
+    if (!a || !b) return toast('Les aéroports du billet n\'ont pas été trouvés : ajoutez-les au planning à la main', 4500);
+    if (!d) { d = { id: uid(), date: i.date, label: '', start: '09:00' }; t.days.push(d); t.days.sort((p, q) => (p.date || '9').localeCompare(q.date || '9')); }
+    x.dayId = d.id;
+    // un vol du matin ouvre la journée, un vol de l'après-midi la ferme
+    const list = placesOfDay(d.id), first = i.dep && parseHHMM(i.dep) < 720;
+    const mk = (r, k, duration) => ({ id: uid(), name: r.name, address: r.address, lat: r.lat, lon: r.lon, country: r.country, cc: r.cc, city: r.city, dayId: d.id, order: k, duration, note: '', done: false });
+    const pa = mk(a, first ? 0 : list.length, 60), pb = mk(b, first ? 1 : list.length + 1, 30);
+    if (first) list.forEach((p, k) => (p.order = k + 2));
+    t.places.push(pa, pb);
+    copyToLeg(t, x);
+    save(); renderAll();
+    toast(`Vol ajouté au ${dayTitle(d)} : ${pa.name} → ${pb.name}`, 4500);
+  }
+
   /** Le billet ne dit pas pareil que le planning : une ligne par différence, cochée ; Magenta décoche ce qu'elle garde. */
   function askFixes({ leg: [a, b], diffs, f, plane }) {
     openModal(`<h2>Le billet ne dit pas pareil</h2>
@@ -270,6 +298,7 @@
       if (v !== 'ok') return;
       x.label = (fd.label || '').trim() || 'Billet'; x.dayId = fd.dayId || null;
       const info = {}; for (const [n] of FIELDS) { const v = (fd[n] || '').trim(); if (v) info[n] = v.toUpperCase(); }  // en capitales, comme le billet du trajet
+      if (seen?.date) info.date = seen.date;  // pour poser un vol à une date qui n'a pas encore de jour
       if (Object.keys(info).length || read) x.info = info;
       const leg = copyToLeg(t, x);
       if (blob) {
@@ -277,17 +306,18 @@
       }
       if (isNew) tickets(t).push(x);
       save(); renderTab(); if (blob) syncImages();
+      if (!leg && isFlight(x.info?.no) && x.info.from && x.info.to) return addLeg(t, x);  // le vol n'est pas encore dans le planning (le retour…)
       if (leg?.diffs.length) setTimeout(() => askFixes(leg), 50);  // la fenêtre du billet se ferme d'abord
       else if (leg) toast('Recopié aussi sur le trajet ' + leg.leg[0].name + ' → ' + leg.leg[1].name, 3200); else if (isNew) toast('Billet glissé dans la pochette');
     });
     // on lit le billet pendant que la fenêtre est ouverte ; ce que Magenta a déjà tapé n'est jamais remplacé
-    let read = false; const st = $('[data-reading]', form); const sel = $('[name="dayId"]', form), day0 = sel.value;
+    let read = false, seen = x.info; const st = $('[data-reading]', form); const sel = $('[name="dayId"]', form), day0 = sel.value;
     const src = blob || (!x.info && await photoDB.get(KEY(x.id)).catch(() => null));
     if (!src) return;
     st.textContent = ': je le lis…';
     let i; try { i = parseTicket(text || await readText(src), t.days.map((d) => d.date).filter(Boolean)); } catch (err) { if (st.isConnected) st.textContent = ''; return; }
     if (!st.isConnected) return;  // fenêtre déjà fermée
-    read = true;
+    read = true; seen = i;
     const set = (n, v) => { const el = $(`[name="${n}"]`, form); if (el && v && !el.value) el.value = v; };
     for (const [n] of FIELDS) set(n, i[n]);
     set('label', i.no && (isFlight(i.no) ? 'Vol ' + i.no : i.no));
