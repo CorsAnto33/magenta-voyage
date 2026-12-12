@@ -403,6 +403,21 @@ async function geocodeFR(q) {
   });
 }
 async function geocodeAll(q, near) {
+  // « Flat 12 Fontenoy House, Kennington Lane » : les services ne connaissent ni l'appartement ni toujours l'immeuble,
+  // on retente sans « Flat 12 », puis sans le début, jusqu'à la rue ; l'adresse complète reste écrite (pour le taxi)
+  const parts = q.split(','), tries = [q, q.replace(/^\s*(flat|apartment|apt\.?|unit|suite|room|studio|appartement|appt\.?)\s+\w+\s*,?/i, ''), ...parts.slice(1).map((_, i) => parts.slice(i + 1).join(','))];
+  for (const t of new Set(tries.map((x) => x.trim()).filter(Boolean))) {
+    const out = await geocodeOnce(t, near);
+    if (!out.length) continue;
+    if (t !== q) {
+      const lost = q.trim().slice(0, -t.length).replace(/[\s,]+$/, '');
+      for (const r of out) { r.address = lost + ', ' + r.address; r.approx = true; if (parts.length > t.split(',').length) { r.where = [r.name, r.where].filter(Boolean).join(', '); r.name = q.split(',')[0].trim(); } }
+    }
+    return out;
+  }
+  return [];
+}
+async function geocodeOnce(q, near) {
   const [fr, osm] = await Promise.allSettled([geocodeFR(q), geocode(q, near)]);
   const a = fr.status === 'fulfilled' ? fr.value : [], b = osm.status === 'fulfilled' ? osm.value : [];
   if (fr.status === 'rejected' && osm.status === 'rejected') throw new Error('offline');
@@ -423,7 +438,7 @@ async function geocodeAll(q, near) {
 /** Un résultat de recherche à choisir : nom, puis rue et quartier, puis à quelle distance d'un lieu du voyage. */
 function resultHTML(r) {
   const n = r.near && r.near.d < 200000 ? ` · à ${fmtDist(r.near.d)} de ${esc(r.near.name)}` : '';
-  return `${esc(r.name)}<small>${esc(r.where || r.address)}${n}</small>`;
+  return `${esc(r.name)}<small>${r.approx ? 'Au plus près : ' : ''}${esc(r.where || r.address)}${n}</small>`;
 }
 async function geocode(q, near) {
   // les résultats proches passent devant : autour du lieu qu'on modifie, sinon autour de la carte
