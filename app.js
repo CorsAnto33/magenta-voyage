@@ -476,16 +476,16 @@ let tempMarker = null;
 // La pointe de l'aiguille (24, 56) est le point exact du lieu.
 const PIN_HEAD = { cx: 17, cy: 15, r: 12.5 };
 const plantedAt = {}; // id du lieu -> heure où on vient de le planter (animation)
-const pinNudge = {};  // id du lieu -> décalage en px : deux lieux à la même adresse sont plantés côte à côte
-function pinIcon(color, label, selected, done, plantId, dx = 0) {
+const pinLean = {};  // id du lieu -> inclinaison en degrés : deux lieux à la même adresse sont plantés de biais dans le même trou
+function pinIcon(color, label, selected, done, plantId, lean = 0) {
   const t = plantId && plantedAt[plantId];
   const since = t ? Date.now() - t : Infinity;
   const plant = plantId === true || since < 700;
-  const delay = plant && plantId !== true ? ` style="animation-delay:-${since}ms"` : '';
+  const style = (plant && plantId !== true ? `animation-delay:-${since}ms;` : '') + (lean ? `rotate:${lean}deg` : '');
   const { cx, cy, r } = PIN_HEAD;
   return L.divIcon({
-    className: '', iconSize: [40, 60], iconAnchor: [24 - dx, 56], popupAnchor: [dx - 7, -48],
-    html: `<div class="wc-pin${selected ? ' selected' : ''}${done ? ' done' : ''}${plant ? ' plant' : ''}"${delay}><svg viewBox="0 0 40 60" width="40" height="60" aria-hidden="true">
+    className: '', iconSize: [40, 60], iconAnchor: [24, 56], popupAnchor: [-7, -48],
+    html: `<div class="wc-pin${selected ? ' selected' : ''}${done ? ' done' : ''}${plant ? ' plant' : ''}${lean ? ' lean' : ''}"${style ? ` style="${style}"` : ''}><svg viewBox="0 0 40 60" width="40" height="60" aria-hidden="true">
       <g class="pin-shadow" filter="url(#pin-soft)">
         <path d="M24 56 L36 50" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
         <ellipse cx="36" cy="49" rx="8.5" ry="4.6" transform="rotate(-18 36 49)" fill="${tok('ink')}" fill-opacity=".2"/>
@@ -518,10 +518,12 @@ function renderMarkers() {
   markersLayer.clearLayers(); markerById = {};
   const spot = {};
   for (const p of trip().places) (spot[p.lat.toFixed(4) + ',' + p.lon.toFixed(4)] ||= []).push(p.id);
-  for (const ids of Object.values(spot)) ids.forEach((id, i) => { pinNudge[id] = (i - (ids.length - 1) / 2) * 24; });
+  // en éventail autour de la pente naturelle de l'aiguille (tête à gauche de la pointe) : les têtes s'écartent autant de chaque côté
+  const tilt = Math.atan2(24 - PIN_HEAD.cx, 56 - PIN_HEAD.cy) * 180 / Math.PI;
+  for (const ids of Object.values(spot)) ids.forEach((id, i) => { pinLean[id] = ids.length > 1 ? tilt + (i - (ids.length - 1) / 2) * (ids.length > 2 ? 28 : 40) : 0; });
   for (const p of trip().places) {
     const label = p.dayId ? String(placesOfDay(p.dayId).indexOf(p) + 1) : '';
-    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId) === UNPLANNED ? tok('pin-unplaced') : dayColor(p.dayId), label, p.id === selectedFrom, p.done, p.id, pinNudge[p.id]), title: p.name });
+    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId) === UNPLANNED ? tok('pin-unplaced') : dayColor(p.dayId), label, p.id === selectedFrom, p.done, p.id, pinLean[p.id]), title: p.name });
     m.bindPopup(() => popupHtml(p), { maxWidth: 260, minWidth: 220 });
     m.on('popupopen', async () => {
       const r = await photosFor(p);
@@ -560,7 +562,10 @@ let yarnSegs = [];          // [{ layer, a, b, until }] pour les redessiner à c
 function yarnShape(a, b, fly) {
   const k = pinScaleFor(map.getZoom());
   const w = (parseFloat(tok('yarn-weight')) || 2.6) * Math.max(0.65, k);
-  const A = map.latLngToLayerPoint([a.lat, a.lon]).add([pinNudge[a.id] || 0, 0]), B = map.latLngToLayerPoint([b.lat, b.lon]).add([pinNudge[b.id] || 0, 0]);
+  // punaise de biais : le nœud a tourné avec l'aiguille autour de la pointe
+  const knot = (p) => { const t = (pinLean[p.id] || 0) * Math.PI / 180, x = parseFloat(tok('yarn-knot-x')), y = parseFloat(tok('yarn-knot-y'));
+    return map.latLngToLayerPoint([p.lat, p.lon]).add([(x * Math.cos(t) - y * Math.sin(t) - x) * k, (x * Math.sin(t) + y * Math.cos(t) - y) * k]); };
+  const A = knot(a), B = knot(b);
   const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy);
   if (len < 2) return null;
   // affaissement : plus marqué pour un fil couché que pour un fil presque vertical
