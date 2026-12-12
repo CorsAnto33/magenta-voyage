@@ -772,7 +772,7 @@ async function decoratePlan() {
         line.innerHTML = `Quitter <b>${esc(morning.name)}</b> vers <b>${frHour(parseHHMM(d.start) - l.dur / 60)}</b> : ${l.approx ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how} jusqu'à la première visite${co}`;
       }).catch(() => {});
     }
-    if (night && night.lat != null) {
+    if (night && night.lat != null && haversine(list[list.length - 1], night) > 40) {  // pas de « retour » si la journée finit déjà au logement
       const total = $(`[data-total="${d.id}"]`, box);
       const html = legLine('end', `Retour à <b>${esc(night.name)}</b>${ci}…`);
       if (total) total.insertAdjacentHTML('beforebegin', html); else box.insertAdjacentHTML('beforeend', html);
@@ -782,7 +782,8 @@ async function decoratePlan() {
         line.innerHTML = `Retour à <b>${esc(night.name)}</b> : ${l.approx ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how}${ci}`;
       }).catch(() => {});
     } else if (night) {
-      box.insertAdjacentHTML('beforeend', legLine('end', `Nuit à <b>${esc(night.name)}</b>${ci}`));
+      const total = $(`[data-total="${d.id}"]`, box); const html = legLine('end', `Nuit à <b>${esc(night.name)}</b>${ci}`);
+      if (total) total.insertAdjacentHTML('beforebegin', html); else box.insertAdjacentHTML('beforeend', html);
     }
   }
 }
