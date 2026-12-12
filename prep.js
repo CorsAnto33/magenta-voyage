@@ -803,7 +803,7 @@ async function decoratePlan() {
     for (const d of trip().days) {
       const list = placesOfDay(d.id); if (!d.date || !list.length) continue;
       const m = stayMorning(d.date), n = stayForNight(d.date);
-      const seg = (a, b) => yarnSegs.push({ layer: yarnLayer, a, b, until: d.id === replayDayId ? Date.now() + 1200 : 0, ride: legRide(a, b) });
+      const seg = (a, b) => yarnSegs.push({ layer: yarnLayer, a, b, until: d.id === replayDayId ? Date.now() + 1200 : 0, ride: legRide(a, b), day: dayColor(d.id) });
       if (m?.lat != null) seg({ ...m, id: 'stay-' + m.id }, list[0]);
       if (n?.lat != null) seg(list[list.length - 1], { ...n, id: 'stay-' + n.id });
     }

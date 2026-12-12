@@ -166,13 +166,13 @@
     <div class="toast" style="position:static;transform:rotate(-1deg);display:inline-block">Lieu ajouté au jour 2</div>
   </div>
 
-  <h2>Punaises et ficelle rouge</h2>
-  <p class="muted">Les lieux sont des punaises plantées dans la carte, reliées par une ficelle rouge torsadée nouée sur l'aiguille. Pas encore placé dans un jour : magenta pastel. Visité : tête pâlie, numéro barré. De loin, elles rapetissent.</p>
+  <h2>Punaises et ficelle</h2>
+  <p class="muted">Les lieux sont des punaises plantées dans la carte, reliées par une ficelle torsadée nouée sur l'aiguille, une laine par jour : la teinte du jour (<code>--day-N</code>), plus soutenue (<code>--yarn-day</code>, <code>--yarn-day-core</code>). Un itinéraire libre (onglet Trajets) garde la ficelle rouge <code>--yarn</code>. Pas encore placé dans un jour : magenta pastel. Visité : tête pâlie, numéro barré. De loin, elles rapetissent.</p>
   <div class="mapdemo" id="mapdemo">
     <svg class="yarn-demo" viewBox="0 0 640 230" preserveAspectRatio="none" aria-hidden="true">
       <g transform="translate(9 -4)" filter="url(#pin-soft)" opacity=".28"><path d="M86 112 C150 136 200 140 258 98 C320 58 360 70 420 128" fill="none" stroke="var(--ink)" stroke-width="3.2" stroke-linecap="round"/></g>
-      <path d="M86 112 C150 136 200 140 258 98 C320 58 360 70 420 128" fill="none" stroke="var(--yarn-dark)" stroke-width="3.6" stroke-linecap="round"/>
-      <path d="M86 112 C150 136 200 140 258 98 C320 58 360 70 420 128" fill="none" stroke="var(--yarn)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 2.2"/>
+      <path d="M86 112 C150 136 200 140 258 98 C320 58 360 70 420 128" fill="none" class="wool-core" stroke="var(--yarn-dark)" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M86 112 C150 136 200 140 258 98 C320 58 360 70 420 128" fill="none" class="wool" stroke="var(--yarn)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 2.2"/>
     </svg>
   </div>
 
@@ -367,8 +367,13 @@
   document.querySelectorAll('[data-swatches]').forEach((g) => { g.innerHTML = g.dataset.swatches.split(' ').map((n) => card(`var(--${n})`, n, tok(n))).join(''); });
   document.querySelectorAll('[data-washes]').forEach((g) => { g.innerHTML = g.dataset.washes.split(' ').map((n) => card(`var(--${n})`, n, '')).join(''); });
   document.querySelectorAll('[data-radii]').forEach((g) => { g.innerHTML = g.dataset.radii.split(' ').map((n) => `<div class="shape" style="border-radius:var(--${n})">--${n}</div>`).join(''); });
+  // laine du jour : même calcul que woolOf dans app.js
+  const hueOf = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+    return d ? (60 * (mx === r ? (g - b) / d + 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4)) % 360 : 0; };
+  const wool = (i, core) => `hsl(${hueOf(tok('day-' + i))}, ${tok(core ? 'yarn-day-core' : 'yarn-day')})`;
   const days = [];
-  for (let i = 1; tok('day-' + i); i++) days.push(`<figure><div class="place"><div class="dot" style="background:var(--day-${i})">${i}</div></div>--day-${i}<br>${tok('day-' + i)}</figure>`);
+  for (let i = 1; tok('day-' + i); i++) days.push(`<figure><div class="place"><div class="dot" style="background:var(--day-${i})">${i}</div></div><svg width="56" height="8" aria-hidden="true"><path d="M2 3 Q28 7 54 3" fill="none" stroke="${wool(i, true)}" stroke-width="3.6" stroke-linecap="round"/><path d="M2 3 Q28 7 54 3" fill="none" stroke="${wool(i)}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 2.2"/></svg><br>--day-${i}<br>${tok('day-' + i)}</figure>`);
+  document.querySelector('#mapdemo .wool').setAttribute('stroke', wool(2)); document.querySelector('#mapdemo .wool-core').setAttribute('stroke', wool(2, true));
   days.push(`<figure><div class="place"><div class="dot" style="background:var(--day-none)"></div></div>--day-none<br>${tok('day-none')}</figure>`);
   document.getElementById('days').innerHTML = days.join('');
   // punaises : même dessin que pinIcon dans app.js
