@@ -376,6 +376,7 @@ dialog.nudge { animation: dlg-nudge .35s ease; }
 
 /* un pays tout juste visité : le tampon s'abat sur la page, l'encre se dépose */
 .pp-new .stamp { opacity: 0; }
+.pp-new:not(.pressing) .pp-stamp-btn { pointer-events: none; }   /* pas encore tamponné : rien à toucher là */
 .pp-new.pressing .stamp { animation: stamp-press .55s cubic-bezier(.3, .1, .3, 1) both; }
 .pp-new.pressing::before { content: ""; position: absolute; left: 50%; top: 50%; width: 46%; aspect-ratio: 1; margin: -23% 0 0 -23%; border-radius: 50%; pointer-events: none;
   /* le manche du tampon vu d'en haut : un pommeau de bois tourné */
