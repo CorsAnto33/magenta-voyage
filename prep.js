@@ -90,11 +90,12 @@ const stays = () => (trip().stays || []).slice().sort((a, b) => (a.from || '9').
 const stayForNight = (date) => stays().find((s) => s.from && s.to && s.from <= date && date < s.to);
 /** Hôtel où l'on a dormi la nuit d'avant (point de départ du matin). */
 const stayMorning = (date) => stays().find((s) => s.from && s.to && s.from < date && date <= s.to);
-// un seul logement dans le voyage : on y dort aussi les soirs que ses dates ne couvrent pas (jour sans date, dates incomplètes)
-const loneStay = (date) => { const l = trip().stays || []; const s = l.length === 1 && l[0];
-  return s && !(date && s.from && s.to && s.from <= date && date <= s.to) ? s : null; };
-const nightOf = (d) => (d.date && stayForNight(d.date)) || loneStay(d.date);
-const morningOf = (d) => (d.date && stayMorning(d.date)) || loneStay(d.date);
+// un seul logement (avec adresse) dans le voyage : on y dort chaque soir tant qu'il reste un jour après, même hors de ses dates
+// (dates trop courtes, jour sans date) ; et on en repart chaque matin s'il y a eu un jour avant
+const loneStay = (d, night) => { const l = (trip().stays || []).filter((s) => s.lat != null);
+  return l.length === 1 && (!d.date || trip().days.some((x) => x.date && (night ? x.date > d.date : x.date < d.date))) ? l[0] : null; };
+const nightOf = (d) => (d.date && stayForNight(d.date)) || loneStay(d, true);
+const morningOf = (d) => (d.date && stayMorning(d.date)) || loneStay(d, false);
 function fmtRange(s) {
   if (!s.from) return 'dates à préciser';
   const n = nightsOf(s);
