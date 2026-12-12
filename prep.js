@@ -718,18 +718,19 @@ function editCheck(x = null) {
 /* ================= carte : les hôtels ================= */
 let stayMarkers = {};
 const ptok = (name, fallback) => (typeof tok === 'function' && tok(name)) || fallback;
-const HOUSE = 'M6 20 L6 11 L3.5 11 L17 2.5 L30.5 11 L28 11 L28 20 Z';
+// le logement : une punaise comme les lieux (la ficelle peut en partir et y revenir), avec une petite maison sur la tête
+const HOUSE_MARK = '<span class="num"><svg viewBox="0 0 16 14" width="15" height="13" style="position:static" aria-hidden="true"><path d="M2.5 13V6.5H1L8 1l7 5.5h-1.5V13h-4V9h-3v4z" fill="currentColor"/></svg></span>';
 function stayIcon() {
-  return L.divIcon({ className: '', iconSize: [34, 30], iconAnchor: [17, 26], popupAnchor: [0, -24],
-    html: `<div class="wc-stay"><svg viewBox="0 0 34 30" width="34" height="30">
-      <path d="${HOUSE}" fill="${ptok('day-5', '#bda6e6')}" fill-opacity=".9" stroke="${ptok('day-5', '#bda6e6')}" stroke-width="2.5" filter="url(#wc-edge)"/>
-      <path d="${HOUSE}" fill="none" stroke="${ptok('ink', '#3e2a3f')}" stroke-opacity=".35" stroke-width="1.3" filter="url(#wc-edge)"/>
-      <path d="M14 20v-5.5h6V20" fill="none" stroke="${ptok('ink', '#3e2a3f')}" stroke-opacity=".55" stroke-width="1.4"/></svg></div>` });
+  const ic = pinIcon(ptok('day-5', '#bda6e6'), '');
+  ic.options.html = ic.options.html.replace('<span class="num"></span>', HOUSE_MARK);
+  return ic;
 }
+// une punaise de lieu déjà plantée à l'adresse du logement (moins de 40 m) le représente : pas de seconde punaise
+const stayHasPin = (s) => trip().places.some((p) => haversine(p, s) < 40);
 function drawStays() {
   stayMarkers = {};
   for (const s of trip().stays || []) {
-    if (s.lat == null) continue;
+    if (s.lat == null || stayHasPin(s)) continue;
     const m = L.marker([s.lat, s.lon], { icon: stayIcon(), title: s.name, zIndexOffset: -100 });
     m.bindPopup(() => `<b>${esc(s.name)}</b><br><span class="muted">${esc(fmtRange(s))}</span>${s.address ? `<div class="muted" style="margin-top:4px">${esc(s.address)}</div>` : ''}
       ${s.ref ? `<div style="margin-top:4px">Réservation ${esc(s.ref)}</div>` : ''}
@@ -796,6 +797,20 @@ async function decoratePlan() {
   renderPlan = function () { baseRenderPlan(); decoratePlan(); };
   const baseRenderMarkers = renderMarkers;
   renderMarkers = function () { baseRenderMarkers(); drawStays(); };
+  // la ficelle de chaque jour part du logement du matin et revient à celui du soir
+  const baseRenderYarn = renderYarn;
+  renderYarn = function (replayDayId) {
+    baseRenderYarn(replayDayId);
+    const until = replayDayId ? Date.now() + 1200 : 0;
+    for (const d of trip().days) {
+      const list = placesOfDay(d.id); if (!d.date || !list.length) continue;
+      const m = stayMorning(d.date), n = stayForNight(d.date);
+      const seg = (a, b) => yarnSegs.push({ layer: yarnLayer, a, b, until: d.id === replayDayId ? until : 0, ride: legRide(a, b) });
+      if (m?.lat != null) seg({ ...m, id: 'stay-' + m.id }, list[0]);
+      if (n?.lat != null) seg(list[list.length - 1], { ...n, id: 'stay-' + n.id });
+    }
+    paintYarn();
+  };
 }
 renderMarkers();
 if (currentTab === 'plan') renderPlan();
