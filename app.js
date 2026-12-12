@@ -388,6 +388,9 @@ function placeFromNominatim(r) {
     country: a.country || '', cc: (a.country_code || '').toUpperCase(),
     city: a.city || a.town || a.village || a.municipality || a.county || '',
     local: nd.name || r.name || '', osm: r.osm_type && r.osm_id ? r.osm_type + '/' + r.osm_id : '',
+    // ligne courte pour choisir dans une liste : rue, quartier, ville (sans le comté, le code postal ni le pays)
+    where: [...new Set([a.road && a.house_number ? a.house_number + ' ' + a.road : a.road || a.pedestrian,
+      a.neighbourhood || a.suburb || a.quarter || a.city_district, a.city || a.town || a.village])].filter((x) => x && x !== local && x !== intl).join(', '),
   };
 }
 async function geocodeFR(q) {
@@ -405,9 +408,22 @@ async function geocodeAll(q, near) {
   if (fr.status === 'rejected' && osm.status === 'rejected') throw new Error('offline');
   // un numéro dans la recherche : les adresses exactes françaises passent devant
   const first = /\d/.test(q) ? [...a.filter((x) => x.precise), ...b, ...a.filter((x) => !x.precise)] : [...b, ...a];
-  const out = [];
-  for (const r of first) if (!out.some((o) => haversine(o, r) < 40)) out.push(r);
+  const out = [], key = (r) => (r.name + '|' + (r.where || r.address)).toLowerCase();
+  // le même endroit renvoyé deux fois (bâtiment + adresse, ou les deux services) : on n'en garde qu'un
+  for (const r of first) if (!out.some((o) => haversine(o, r) < 40 || key(o) === key(r))) out.push(r);
+  // à côté de quel lieu du voyage : de quoi reconnaître la bonne boutique d'une enseigne
+  const mine = trip().places.filter((p) => p.id !== near?.id);
+  for (const r of out) for (const p of mine) { const d = haversine(p, r); if (!r.near || d < r.near.d) r.near = { d, name: p.name }; }
+  // les résultats du même nom (une enseigne à plusieurs adresses) se suivent, le plus proche d'abord
+  const nm = (r) => r.name.toLowerCase(), at = {};
+  out.forEach((r, i) => { at[nm(r)] ??= i; });
+  out.sort((a, b) => at[nm(a)] - at[nm(b)] || (a.near?.d ?? 0) - (b.near?.d ?? 0));
   return out.slice(0, 8);
+}
+/** Un résultat de recherche à choisir : nom, puis rue et quartier, puis à quelle distance d'un lieu du voyage. */
+function resultHTML(r) {
+  const n = r.near && r.near.d < 200000 ? ` · à ${fmtDist(r.near.d)} de ${esc(r.near.name)}` : '';
+  return `${esc(r.name)}<small>${esc(r.where || r.address)}${n}</small>`;
 }
 async function geocode(q, near) {
   // les résultats proches passent devant : autour du lieu qu'on modifie, sinon autour de la carte
@@ -1042,7 +1058,7 @@ function editPlace(p) {
     else if (!list.length) res.innerHTML = `<p class="addr-note">Rien trouvé. Essayez « numéro, rue, ville ».</p>` + keep;
     else {
       res.innerHTML = (fromSave ? `<p class="addr-note">Où est cette adresse ? Choisissez-la, la punaise ira s'y planter.</p>` : '') +
-        list.map((r, i) => `<button type="button" data-ri="${i}">${esc(r.name)}<small>${esc(r.address)}</small></button>`).join('') + keep;
+        list.map((r, i) => `<button type="button" data-ri="${i}">${resultHTML(r)}</button>`).join('') + keep;
       $$('[data-ri]', res).forEach((b) => b.addEventListener('click', () => {
         picked = list[+b.dataset.ri];
         addrIn.value = picked.address || picked.name;
@@ -1129,7 +1145,7 @@ $('#searchForm').addEventListener('submit', async (e) => {
   try {
     const res = await geocodeAll(q);
     if (!res.length) { box.innerHTML = '<div class="empty">Aucun résultat. Essayez « nom, ville » ou appuyez longuement sur la carte.</div>'; return; }
-    box.innerHTML = res.map((r, i) => `<button type="button" data-i="${i}">${flag(r.cc)} ${esc(r.name)}<small>${esc(r.address)}</small></button>`).join('');
+    box.innerHTML = res.map((r, i) => `<button type="button" data-i="${i}">${flag(r.cc)} ${resultHTML(r)}</button>`).join('');
     $$('button', box).forEach((b) => b.addEventListener('click', () => {
       const r = res[+b.dataset.i]; box.hidden = true; $('#searchInput').value = ''; $('#searchInput').blur();
       const p = addPlace(r); focusPlace(p);

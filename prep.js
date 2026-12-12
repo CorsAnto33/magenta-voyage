@@ -560,7 +560,7 @@ function editStay(s = null, preset = {}) {
     try {
       const res = await geocodeAll(q);
       if (!res.length) { box.innerHTML = '<p class="muted" style="margin:0">Rien trouvé. Essayez « nom de l\'hôtel, ville » ou l\'adresse.</p>'; return; }
-      box.innerHTML = res.map((r, i) => `<button type="button" data-ri="${i}">${esc(r.name)}<small>${esc(r.address)}</small></button>`).join('');
+      box.innerHTML = res.map((r, i) => `<button type="button" data-ri="${i}">${resultHTML(r)}</button>`).join('');
       $$('[data-ri]', box).forEach((b) => b.addEventListener('click', () => {
         picked = res[+b.dataset.ri];
         const nm = $('[name=name]', form); if (!nm.value.trim()) nm.value = picked.name.replace(/\s*\(.*\)\s*$/, '');
