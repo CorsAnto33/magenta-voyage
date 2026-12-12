@@ -330,7 +330,8 @@ function editExpense(e = null, preset = {}) {
     <label>Quoi<input type="text" name="label" value="${esc(e.label)}" placeholder="ex. Eurostar Paris → Londres, entrée de la Tour de Londres…" autocomplete="off"></label>
     <label>Pour quel lieu (facultatif)<select name="placeId"><option value="">Aucun lieu en particulier</option>${t.places.map((p) => `<option value="${p.id}" ${p.id === e.placeId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
     <label id="dayField" ${e.placeId ? 'hidden' : ''}>Jour<select name="dayId">${dayChoices(e.dayId)}</select></label>
-    <div class="row stay-dates" id="stayDates" hidden><label class="grow">Arrivée<input type="date" name="from"></label><span aria-hidden="true">→</span><label class="grow">Départ<input type="date" name="to"></label></div>
+    <div class="stay-block" id="stayDates" hidden><div class="row stay-dates"><label class="grow">Arrivée<input type="date" name="from"></label><span aria-hidden="true">→</span><label class="grow">Départ<input type="date" name="to"></label></div>
+      <div class="row stay-dates"><label class="grow">Check-in dès<input type="time" name="checkIn"></label><span aria-hidden="true"></span><label class="grow">Check-out avant<input type="time" name="checkOut"></label></div></div>
     ${ppl.length > 1 ? `<div class="field"><span class="field-label">Payé par</span>${chipRow('paidBy', ppl, payerOf(e))}</div>
       <div class="field"><span class="field-label">Pour</span>${chipRow('forIds', ppl, forOf(e), true)}<span class="muted" id="splitInfo"></span></div>` : ''}
     <div class="field"><span class="field-label">Où en est-on</span>${chipRow('paid', [['1', 'Déjà payé'], ['0', 'Prévu, pas encore payé']], e.paid ? '1' : '0')}</div>
@@ -355,7 +356,7 @@ function editExpense(e = null, preset = {}) {
     if (fd.cat === 'hotel' && fd.from && fd.to) {
       // logement daté : il devient un hôtel de l'onglet Hôtels, compté nuit par nuit et noté sur chaque jour du planning
       if (fd.to <= fd.from) { toast('Le départ doit être après l\'arrivée'); return false; }
-      (t.stays ||= []).push({ id: uid(), name: fd.label.trim() || 'Hébergement', address: '', lat: null, lon: null, from: fd.from, to: fd.to, amount, cur,
+      (t.stays ||= []).push({ id: uid(), name: fd.label.trim() || 'Hébergement', address: '', lat: null, lon: null, from: fd.from, to: fd.to, checkIn: fd.checkIn || '', checkOut: fd.checkOut || '', amount, cur,
         paidBy: fd.paidBy || payerOf(e), forIds: fd.forIds ? fd.forIds.split(',').filter(Boolean) : forOf(e), paid: fd.paid === '1', ref: '', note: fd.note || '', updatedAt: Date.now() });
       if (!isNew) t.expenses = (t.expenses || []).filter((x) => x.id !== e.id);
       save(); renderAll(); toast('Logement ajouté aux hôtels, nuit par nuit');
@@ -501,6 +502,7 @@ function renderStays(el) {
       <span class="stay-ic">${icon('bed')}</span>
       <div class="grow info" data-sfocus="${s.id}"><div class="name">${esc(s.name)}</div>
         <div class="sub">${esc(fmtRange(s))}</div>
+        ${s.checkIn || s.checkOut ? `<div class="sub">${[s.checkIn && 'check-in dès ' + frHour(parseHHMM(s.checkIn)), s.checkOut && 'check-out avant ' + frHour(parseHHMM(s.checkOut))].filter(Boolean).join(', ')}</div>` : ''}
         ${s.address ? `<div class="sub">${esc(s.address)}</div>` : ''}
         <button type="button" class="text-link" data-staxi="${s.id}">Montrer au taxi</button>
         ${s.amount ? `<div class="sub"><b>${money(s.amount, s.cur)}</b>${n > 1 ? ', soit ' + money(s.amount / n, s.cur) + ' la nuit' : ''}${s.paid ? ', payé' : ', à payer'}${s.ref ? ' · réservation ' + esc(s.ref) : ''}</div>` : ''}</div>
@@ -529,6 +531,7 @@ function editStay(s = null, preset = {}) {
     <div class="stay-results" id="stayRes">${picked ? `<p class="muted" style="margin:0">Sur la carte : ${esc(picked.address || picked.name)}</p>` : ''}</div>
     <label>Nom affiché<input type="text" name="name" value="${esc(s.name)}" placeholder="ex. Hôtel près de King's Cross"></label>
     <div class="row stay-dates"><label class="grow">Arrivée<input type="date" name="from" value="${esc(s.from)}"></label><span aria-hidden="true">→</span><label class="grow">Départ<input type="date" name="to" value="${esc(s.to)}"></label></div>
+    <div class="row stay-dates"><label class="grow">Check-in dès<input type="time" name="checkIn" value="${esc(s.checkIn || '')}"></label><span aria-hidden="true"></span><label class="grow">Check-out avant<input type="time" name="checkOut" value="${esc(s.checkOut || '')}"></label></div>
     <div class="amount-line"><input type="text" inputmode="decimal" name="amount" class="amount" value="${esc(s.amount === '' ? '' : String(s.amount).replace('.', ','))}" placeholder="0" autocomplete="off" aria-label="Prix total du séjour">
       ${chipRow('cur', Object.entries(CURRENCIES).map(([k, c]) => [k, c.unit]), s.cur)}</div>
     <div class="muted" id="perNight">Prix total du séjour, toutes les nuits comprises.</div>
@@ -551,7 +554,7 @@ function editStay(s = null, preset = {}) {
     if (!name) { toast('Donnez un nom à cet hébergement'); return false; }
     if (fd.from && fd.to && fd.to <= fd.from) { toast('Le départ doit être après l\'arrivée'); return false; }
     const amount = parseFloat(String(fd.amount || '').replace(/\s/g, '').replace(',', '.'));
-    Object.assign(s, { name, from: fd.from || '', to: fd.to || '', amount: amount >= 0 ? amount : 0, cur: fd.cur || 'EUR', paid: fd.paid === '1',
+    Object.assign(s, { name, from: fd.from || '', to: fd.to || '', checkIn: fd.checkIn || '', checkOut: fd.checkOut || '', amount: amount >= 0 ? amount : 0, cur: fd.cur || 'EUR', paid: fd.paid === '1',
       ref: fd.ref || '', note: fd.note || '', updatedAt: Date.now() });
     if (picked) Object.assign(s, { address: picked.address || '', lat: picked.lat, lon: picked.lon });
     if (fd.paidBy) s.paidBy = fd.paidBy;
@@ -753,29 +756,33 @@ async function decoratePlan() {
     if (!d.date) continue;
     const morning = stayMorning(d.date), night = stayForNight(d.date);
     const legLine = (cls, html) => `<div class="leg prep-hotel ${cls}">${icon('bed')}<span>${html}</span></div>`;
+    // heures de la réservation : check-out le matin du départ, check-in le soir de l'arrivée
+    const co = morning?.to === d.date && morning.checkOut ? `, check-out avant <b>${frHour(parseHHMM(morning.checkOut))}</b>` : '';
+    const ci = night?.from === d.date && night.checkIn ? `, check-in dès <b>${frHour(parseHHMM(night.checkIn))}</b>` : '';
+    if (co && (!list.length || morning.lat == null)) box.insertAdjacentHTML('afterbegin', legLine('start', `Départ de <b>${esc(morning.name)}</b>${co}`));
     if (!list.length) {
-      if (night) box.insertAdjacentHTML('afterbegin', legLine('', `Nuit à <b>${esc(night.name)}</b>`));
+      if (night) box.insertAdjacentHTML('beforeend', legLine('', `Nuit à <b>${esc(night.name)}</b>${ci}`));
       continue;
     }
     if (morning && morning.lat != null) {
-      box.insertAdjacentHTML('afterbegin', legLine('start', `Départ de <b>${esc(morning.name)}</b>…`));
+      box.insertAdjacentHTML('afterbegin', legLine('start', `Départ de <b>${esc(morning.name)}</b>${co}…`));
       const line = $('.prep-hotel.start span', box);
       legsFor([{ ...morning, id: 'stay-' + morning.id }, list[0]], state.mode).then((r) => {
         const l = r.legs[0]; if (token !== planToken || !line.isConnected || !l) return;
-        line.innerHTML = `Quitter <b>${esc(morning.name)}</b> vers <b>${frHour(parseHHMM(d.start) - l.dur / 60)}</b> : ${l.approx ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how} jusqu'à la première visite`;
+        line.innerHTML = `Quitter <b>${esc(morning.name)}</b> vers <b>${frHour(parseHHMM(d.start) - l.dur / 60)}</b> : ${l.approx ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how} jusqu'à la première visite${co}`;
       }).catch(() => {});
     }
     if (night && night.lat != null) {
       const total = $(`[data-total="${d.id}"]`, box);
-      const html = legLine('end', `Retour à <b>${esc(night.name)}</b>…`);
+      const html = legLine('end', `Retour à <b>${esc(night.name)}</b>${ci}…`);
       if (total) total.insertAdjacentHTML('beforebegin', html); else box.insertAdjacentHTML('beforeend', html);
       const line = $('.prep-hotel.end span', box);
       legsFor([list[list.length - 1], { ...night, id: 'stay-' + night.id }], state.mode).then((r) => {
         const l = r.legs[0]; if (token !== planToken || !line.isConnected || !l) return;
-        line.innerHTML = `Retour à <b>${esc(night.name)}</b> : ${l.approx ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how}`;
+        line.innerHTML = `Retour à <b>${esc(night.name)}</b> : ${l.approx ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how}${ci}`;
       }).catch(() => {});
     } else if (night) {
-      box.insertAdjacentHTML('beforeend', legLine('end', `Nuit à <b>${esc(night.name)}</b>`));
+      box.insertAdjacentHTML('beforeend', legLine('end', `Nuit à <b>${esc(night.name)}</b>${ci}`));
     }
   }
 }
