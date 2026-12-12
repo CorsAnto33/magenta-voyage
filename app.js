@@ -1333,8 +1333,8 @@ function dayCard(t) {
   const { d, when } = x; const list = placesOfDay(d.id);
   if (!list.length) return '';
   const dt = new Date(d.date + 'T12:00:00');
-  const morning = typeof stayMorning === 'function' ? stayMorning(d.date) : null;
-  const night = typeof stayForNight === 'function' ? stayForNight(d.date) : null;
+  const morning = typeof morningOf === 'function' ? morningOf(d) : null;
+  const night = typeof nightOf === 'function' ? nightOf(d) : null;
   // le prochain billet recopié (train ou avion) pas encore composté
   let tk = null;
   for (let i = 0; i < list.length - 1 && !tk; i++) {
