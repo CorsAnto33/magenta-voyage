@@ -476,14 +476,15 @@ let tempMarker = null;
 // La pointe de l'aiguille (24, 56) est le point exact du lieu.
 const PIN_HEAD = { cx: 17, cy: 15, r: 12.5 };
 const plantedAt = {}; // id du lieu -> heure où on vient de le planter (animation)
-function pinIcon(color, label, selected, done, plantId) {
+const pinNudge = {};  // id du lieu -> décalage en px : deux lieux à la même adresse sont plantés côte à côte
+function pinIcon(color, label, selected, done, plantId, dx = 0) {
   const t = plantId && plantedAt[plantId];
   const since = t ? Date.now() - t : Infinity;
   const plant = plantId === true || since < 700;
   const delay = plant && plantId !== true ? ` style="animation-delay:-${since}ms"` : '';
   const { cx, cy, r } = PIN_HEAD;
   return L.divIcon({
-    className: '', iconSize: [40, 60], iconAnchor: [24, 56], popupAnchor: [-7, -48],
+    className: '', iconSize: [40, 60], iconAnchor: [24 - dx, 56], popupAnchor: [dx - 7, -48],
     html: `<div class="wc-pin${selected ? ' selected' : ''}${done ? ' done' : ''}${plant ? ' plant' : ''}"${delay}><svg viewBox="0 0 40 60" width="40" height="60" aria-hidden="true">
       <g class="pin-shadow" filter="url(#pin-soft)">
         <path d="M24 56 L36 50" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
@@ -515,9 +516,12 @@ function popupHtml(p) {
 }
 function renderMarkers() {
   markersLayer.clearLayers(); markerById = {};
+  const spot = {};
+  for (const p of trip().places) (spot[p.lat.toFixed(4) + ',' + p.lon.toFixed(4)] ||= []).push(p.id);
+  for (const ids of Object.values(spot)) ids.forEach((id, i) => { pinNudge[id] = (i - (ids.length - 1) / 2) * 24; });
   for (const p of trip().places) {
     const label = p.dayId ? String(placesOfDay(p.dayId).indexOf(p) + 1) : '';
-    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId) === UNPLANNED ? tok('pin-unplaced') : dayColor(p.dayId), label, p.id === selectedFrom, p.done, p.id), title: p.name });
+    const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId) === UNPLANNED ? tok('pin-unplaced') : dayColor(p.dayId), label, p.id === selectedFrom, p.done, p.id, pinNudge[p.id]), title: p.name });
     m.bindPopup(() => popupHtml(p), { maxWidth: 260, minWidth: 220 });
     m.on('popupopen', async () => {
       const r = await photosFor(p);
@@ -556,7 +560,7 @@ let yarnSegs = [];          // [{ layer, a, b, until }] pour les redessiner à c
 function yarnShape(a, b, fly) {
   const k = pinScaleFor(map.getZoom());
   const w = (parseFloat(tok('yarn-weight')) || 2.6) * Math.max(0.65, k);
-  const A = map.latLngToLayerPoint([a.lat, a.lon]), B = map.latLngToLayerPoint([b.lat, b.lon]);
+  const A = map.latLngToLayerPoint([a.lat, a.lon]).add([pinNudge[a.id] || 0, 0]), B = map.latLngToLayerPoint([b.lat, b.lon]).add([pinNudge[b.id] || 0, 0]);
   const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy);
   if (len < 2) return null;
   // affaissement : plus marqué pour un fil couché que pour un fil presque vertical
@@ -592,7 +596,7 @@ function yarnShape(a, b, fly) {
     hi.push(ll(L.point(p.x + sgn * nx * w * 0.22, p.y + sgn * ny * w * 0.22)));
   }
   const mid = at(0.5), d1 = at(0.52);
-  return { w, curve, strands, hi, mid: ll(mid), angle: Math.atan2(d1.y - mid.y, d1.x - mid.x) * 180 / Math.PI, len };
+  return { w, curve, strands, hi, knots: [ll(A), ll(B)], mid: ll(mid), angle: Math.atan2(d1.y - mid.y, d1.x - mid.x) * 180 / Math.PI, len };
 }
 /* l'avion en papier plié, accroché au milieu de la ficelle d'un vol */
 const PAPER_PLANE = `<svg viewBox="0 0 34 22" aria-hidden="true"><path class="pp-top" d="M2 2.5 32 11 13 11z"/><path class="pp-under" d="M2 19.5 32 11 13 11z"/><path class="pp-keel" d="M13 11 32 11 9.5 14.5z"/></svg>`;
@@ -606,7 +610,7 @@ function drawYarn(layer, a, b, animate, fly) {
     L.polyline(g.hi, { ...o, pane: 'yarn', color: tok('shine'), weight: Math.max(0.5, g.w * 0.2), opacity: 0.22, className: 'yarn-strands' }),
   ];
   // le nœud autour de chaque aiguille
-  for (const p of [a, b]) parts.push(L.circleMarker([p.lat, p.lon], { ...o, pane: 'yarn', radius: g.w * 0.75, weight: Math.max(0.8, g.w * 0.35), color: tok('yarn'), fillColor: tok('yarn-dark'), fillOpacity: 1, className: 'yarn-strands' }));
+  for (const p of g.knots) parts.push(L.circleMarker(p, { ...o, pane: 'yarn', radius: g.w * 0.75, weight: Math.max(0.8, g.w * 0.35), color: tok('yarn'), fillColor: tok('yarn-dark'), fillOpacity: 1, className: 'yarn-strands' }));
   for (const l of parts) {
     l.addTo(layer);
     if (animate) { const el = l.getElement(); el.classList.add('yarn-new'); if (!el.classList.contains('yarn-strands')) el.setAttribute('pathLength', '1'); }

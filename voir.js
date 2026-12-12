@@ -68,7 +68,9 @@ function render(s) {
   map.on('zoom zoomend', syncPinScale);
   const pts = [], markers = {};
   // même punaise que dans l'app (pinIcon, app.js), sans l'animation
-  const pin = (color, label) => L.divIcon({ className: '', iconSize: [40, 60], iconAnchor: [24, 56], popupAnchor: [-7, -48],
+  // deux lieux à la même adresse : la 2e punaise est plantée juste à côté de la 1re
+  const dup = {}, nudge = (p) => { const k = p.lat.toFixed(4) + ',' + p.lon.toFixed(4); return (dup[k] = (dup[k] ?? -1) + 1) * 24; };
+  const pin = (color, label, dx = 0) => L.divIcon({ className: '', iconSize: [40, 60], iconAnchor: [24 - dx, 56], popupAnchor: [dx - 7, -48],
     html: `<div class="wc-pin"><svg viewBox="0 0 40 60" width="40" height="60" aria-hidden="true">
       <g class="pin-shadow" filter="url(#pin-soft)"><path d="M24 56 L36 50" stroke="${tok('ink')}" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
         <ellipse cx="36" cy="49" rx="8.5" ry="4.6" transform="rotate(-18 36 49)" fill="${tok('ink')}" fill-opacity=".2"/></g>
@@ -91,10 +93,10 @@ function render(s) {
     }
     d.places.forEach((p, i) => {
       pts.push([p.lat, p.lon]);
-      markers[di + ':' + i] = L.marker([p.lat, p.lon], { icon: pin(d.color, i + 1), title: p.name }).bindPopup(`<b>${esc(p.name)}</b><br><span class="muted">${esc(d.title)}, ${frHour(p.at)}</span>`).addTo(map);
+      markers[di + ':' + i] = L.marker([p.lat, p.lon], { icon: pin(d.color, i + 1, nudge(p)), title: p.name }).bindPopup(`<b>${esc(p.name)}</b><br><span class="muted">${esc(d.title)}, ${frHour(p.at)}</span>`).addTo(map);
     });
   });
-  (s.other || []).forEach((p) => { pts.push([p.lat, p.lon]); L.marker([p.lat, p.lon], { icon: pin(tok('pin-unplaced') || tok('day-none'), ''), title: p.name }).bindPopup(`<b>${esc(p.name)}</b>`).addTo(map); });
+  (s.other || []).forEach((p) => { pts.push([p.lat, p.lon]); L.marker([p.lat, p.lon], { icon: pin(tok('pin-unplaced') || tok('day-none'), '', nudge(p)), title: p.name }).bindPopup(`<b>${esc(p.name)}</b>`).addTo(map); });
   if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 }); else map.setView([30, 20], 2);
   syncPinScale();
   document.querySelectorAll('.place[data-d]').forEach((el) => el.addEventListener('click', () => {
