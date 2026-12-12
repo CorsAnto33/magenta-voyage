@@ -307,7 +307,9 @@ const AUTO_PLANE_M = 1000000;
 const legKey = (a, b) => a.id + '>' + b.id;
 function legModeOf(a, b, mode = state.mode) {
   const m = a?.id && b?.id && trip()?.legModes?.[legKey(a, b)];
-  return m && MODES[m] ? m : mode;
+  const r = m && MODES[m] ? m : mode;
+  // personne ne marche 20 km entre deux visites : un « à pied » choisi par erreur repasse en Pied + train
+  return r === 'foot' && a && b && haversine(a, b) > 20000 ? 'auto' : r;
 }
 const legIsPlane = (a, b, mode) => { const m = legModeOf(a, b, mode); return m === 'plane' || (MODES[m]?.auto && haversine(a, b) >= AUTO_PLANE_M); };
 // ce qui roule ou vole sur la ficelle : 'plane', 'train' (en « Pied + train », dès 1,5 km) ou rien
@@ -1616,8 +1618,8 @@ function legNote(l) {
 }
 function editLeg(a, b, l) {
   const t = trip(); t.legOverrides ||= {};
-  const lk = legKey(a, b); const chosen = t.legModes?.[lk] || '';
-  const effMode = legModeOf(a, b);
+  const lk = legKey(a, b); const effMode = legModeOf(a, b);
+  const chosen = t.legModes?.[lk] === effMode ? effMode : '';  // un choix écarté (ex. 49 km à pied) n'est plus proposé
   const cur = t.legOverrides[overrideKey(effMode, a, b)];
   const f = t.flights?.[lk] || {};
   // quel billet pour ce moyen : 'avion', 'train' ou aucun
@@ -1634,9 +1636,14 @@ function editLeg(a, b, l) {
   const gm = `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=${gmMode}`;
   const opts = `<option value="">${esc(MODES[state.mode].label)}, comme les autres trajets</option>` +
     Object.entries(MODES).filter(([k, m]) => k !== state.mode && !m.auto).map(([k, m]) => `<option value="${k}" ${chosen === k ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
+  // un lieu d'un autre jour, pas encore placé ou le logement, à glisser entre les deux (seulement dans un jour du planning)
+  const vias = a.dayId && a.dayId === b.dayId && b.order === a.order + 1 && [
+    ...t.places.filter((p) => p !== a && p !== b).map((p) => `<option value="${p.id}">${esc(p.name)}${p.dayId === a.dayId ? '' : p.dayId ? ', ' + esc(dayTitle(dayById(p.dayId))) : ', pas encore placé'}</option>`),
+    ...(t.stays || []).filter((s) => s.lat != null).map((s) => `<option value="s:${s.id}">${esc(s.name)}, logement</option>`)].join('');
   const form = openModal(`<h2>Ce trajet</h2>
     <p class="muted" style="margin:0">${esc(a.name)} → ${esc(b.name)}<br>Calculé : ${l.approx && !l.manual ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how}</p>
     <label>Comment<select name="how">${opts}</select></label>
+    ${vias ? `<label>Passer par un lieu du voyage<select name="via"><option value="">Non, aller directement</option>${vias}</select></label>` : ''}
     <fieldset class="flight" ${kind0 ? '' : 'hidden'}><legend data-t="legend">${TL[kind0 || 'train'].legend}</legend>
       <label><span data-t="no">${TL[kind0 || 'train'].no[0]}</span><input type="text" name="no" value="${esc(f.no || '')}" placeholder="${TL[kind0 || 'train'].no[1]}" autocomplete="off" autocapitalize="characters"></label>
       <label><span data-t="dep">${TL[kind0 || 'train'].dep}</span><input type="time" name="dep" value="${esc(f.dep || '')}"></label>
@@ -1669,6 +1676,15 @@ function editLeg(a, b, l) {
       if (Object.keys(nf).length) t.flights[lk] = nf; else delete t.flights[lk];
     }
     if (kind !== 'train') syncArrivalSlot(a, b, kind && t.flights[lk]);
+    if (fd.via) {
+      const s = (t.stays || []).find((x) => 's:' + x.id === fd.via);
+      const x = s ? { id: uid(), name: s.name, address: s.address, lat: s.lat, lon: s.lon, duration: 30, note: '', done: false } : placeById(fd.via);
+      if (s) { t.places.push(x); plantedAt[x.id] = Date.now(); }
+      const old = x.dayId; x.dayId = a.dayId; delete x.at;
+      const list = placesOfDay(a.dayId).filter((p) => p !== x); list.splice(list.indexOf(a) + 1, 0, x);
+      list.forEach((p, k) => (p.order = k)); if (old && old !== a.dayId) renumber(old); forgetTimes(a.dayId);
+      toast(x.name + ' ajouté entre ' + a.name + ' et ' + b.name, 2600);
+    }
     save(); renderAll();
   });
   // un billet (train, avion) : ses cases apparaissent, avec les bons mots
