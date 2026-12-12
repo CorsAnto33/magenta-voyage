@@ -9,7 +9,7 @@
   const minW = () => cssNum('--panel-min') || 380;
   const maxW = () => Math.max(minW(), Math.round(innerWidth * (cssNum('--panel-max-ratio') || 0.66)));
   const panelW = () => sheet.getBoundingClientRect().width;
-  const wideW = () => Math.min(maxW(), Math.max(760, Math.round(innerWidth * 0.58)));
+  const wideW = maxW;  // « élargir » = le plus large possible : le plus de jours côte à côte dans l'agenda
 
   let mapTimer = null;
   function refreshMap() {
@@ -59,7 +59,7 @@
     e.preventDefault();
   });
 
-  /* bouton près du titre : carnet large (planning sur deux colonnes) ou normal */
+  /* bouton près du titre : carnet large (plusieurs jours côte à côte) ou normal */
   const widen = document.createElement('button');
   widen.className = 'icon-btn widen';
   document.querySelector('.topbar').appendChild(widen);
@@ -67,7 +67,7 @@
   function syncWiden() {
     const w = isWide();
     widen.innerHTML = icon('widen') + (w ? 'réduire' : 'élargir');
-    widen.title = w ? 'Revenir à un carnet étroit' : 'Élargir le carnet : planning et lieux sur deux colonnes';
+    widen.title = w ? 'Revenir à un carnet étroit' : 'Élargir le carnet : plus de jours côte à côte dans le planning';
   }
   widen.addEventListener('click', () => {
     setWidth(isWide() ? null : wideW());

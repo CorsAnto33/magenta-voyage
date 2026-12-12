@@ -107,7 +107,7 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
 .al-hint { font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); color: var(--ink-soft); text-align: center; }
 .al-foot .text-link:disabled { visibility: hidden; }
 @media (max-width: 560px) { .al-hint { display: none; } }
-.al-stage { flex: 1; min-height: 0; display: grid; place-items: center; perspective: 2200px; overflow: hidden; touch-action: pan-y; }
+.al-stage { flex: 1; min-height: 0; display: grid; place-items: center; perspective: 2145px; overflow: hidden; touch-action: pan-y; }
 
 /* une page : largeur selon l'écran, hauteur selon --album-ratio */
 .al-book { --pw: min(86vw, calc((100dvh - 150px) / var(--album-ratio)), 430px); position: relative; width: var(--pw); height: calc(var(--pw) * var(--album-ratio));
@@ -237,8 +237,13 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
   .agenda .day-head .icon-btn { order: 1; }
   .agenda .day-head .ag-date + .title + .icon-btn, .agenda .day-head .title + .icon-btn { margin-left: auto; }
 }
-/* deux pages côte à côte quand le carnet est large (ordinateur, feuille agrandie) */
-@container panel (min-width: 680px) { .agenda > .day { flex-basis: calc(50% - 10px); } }
+/* autant de pages côte à côte que la largeur du carnet le permet (une page fait au moins ~295 px) */
+@container panel (min-width: 680px) { .agenda > .day { flex-basis: calc((100% - 16px) / 2 - 2px); } }
+@container panel (min-width: 925px) { .agenda > .day { flex-basis: calc((100% - 32px) / 3 - 2px); } }
+@container panel (min-width: 1230px) { .agenda > .day { flex-basis: calc((100% - 48px) / 4 - 2px); } }
+@container panel (min-width: 1535px) { .agenda > .day { flex-basis: calc((100% - 64px) / 5 - 2px); } }
+@container panel (min-width: 1840px) { .agenda > .day { flex-basis: calc((100% - 80px) / 6 - 2px); } }
+@container panel (min-width: 2145px) { .agenda > .day { flex-basis: calc((100% - 96px) / 7 - 2px); } }
 
 /* ---------- la corbeille : on froisse et on jette (crumple dans app.js) ----------
    0 → .45 s la feuille se froisse en boule ; .45 → 1.2 s elle vole en arc jusqu'à la corbeille ; puis la corbeille s'en va. */
