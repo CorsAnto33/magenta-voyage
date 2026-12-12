@@ -6,7 +6,7 @@
      puis ouvre la nouvelle adresse avec ce code ;
    - à la nouvelle adresse, le carton est déballé : rien n'est effacé à l'ancienne, qui continue de marcher.
    Sur iPhone, l'app posée sur l'écran d'accueil a ses propres tiroirs, séparés de Safari : on peut déballer
-   le même carton une seconde fois depuis l'app installée (Plus, « Récupérer mes affaires »). */
+   le même carton une seconde fois depuis l'app installée (Plus, lien « Récupérer mes affaires » sous la sauvegarde). */
 (() => {
   const NEW_HOST = 'maggiemonde.fr';
   const NEW_URL = 'https://' + NEW_HOST + '/';
@@ -258,10 +258,8 @@
   function fill(el) {
     if (!el) return;
     if (onNewHost) {
-      const a = readJSON(ARRIVED);
-      el.innerHTML = `<h3>Ancienne adresse</h3>
-        <p class="muted">${a ? 'Vos affaires ont été récupérées le ' + new Date(a.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + '. ' : ''}Si vous aviez l'app à son ancienne adresse sur un autre appareil, vous pouvez y faire un carton et le récupérer ici.</p>
-        <button class="btn light" id="moveGet">Récupérer mes affaires</button>`;
+      // discret : un simple lien sous la sauvegarde, le déménagement ne sert qu'une fois
+      el.innerHTML = `<button class="text-link" id="moveGet" style="color:var(--ink-soft);font-weight:normal">Récupérer mes affaires de l'ancienne adresse</button>`;
       $('#moveGet', el).addEventListener('click', () => askCode());
       return;
     }

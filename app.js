@@ -1856,12 +1856,8 @@ function renderMore() {
       ${deferredInstall ? '<button class="btn small" id="installBtn" style="margin-top:var(--space-4)">Installer sur cet appareil</button>' : installHelp()}</div>`) + `
     <h3>Mes voyages</h3>
     <button class="btn ghost" id="tripsBtn">Gérer mes voyages (${state.trips.length})</button>
-    <h3>Voyages d'exemple</h3>
-    <p class="muted">Pour essayer l'app : un voyage au Japon et un en Chine, avec des temples connus déjà répartis par jour.</p>
-    <button class="btn light" id="examplesBtn">Ajouter les exemples</button>
     ${syncSection()}
     <div id="offlineBox"></div>
-    <div id="moveBox"></div>
     <h3>Sauvegarde</h3>
     <p class="muted">${state.syncCode
       ? 'La synchro garde déjà une copie de vos voyages en ligne. Un fichier de sauvegarde reste utile pour en garder une version à vous.'
@@ -1871,11 +1867,11 @@ function renderMore() {
       <button class="btn light" id="importBtn">Importer</button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
+    <div id="moveBox"></div>
     <h3>À propos</h3>
     <p class="muted">Pour poser un point sans adresse, appuyez longuement sur la carte. Le bouton en forme de chemin, sur un jour, remet les visites dans l'ordre le plus court.<br><br>
     Gratuit, sans compte. Carte © contributeurs OpenStreetMap · recherche Nominatim · itinéraires OSRM (routing.openstreetmap.de) · horaires de train <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a> · horaires d'ouverture OpenStreetMap (Overpass) · météo <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>`;
   $('#tripsBtn', el).addEventListener('click', openTrips);
-  $('#examplesBtn', el).addEventListener('click', loadExamples);
   bindSync(el);
   window.MVInfo?.fillOffline($('#offlineBox', el));
   window.mvMove?.fill($('#moveBox', el));
@@ -1909,29 +1905,6 @@ async function importData(e) {
     }
     state.currentTripId = data.trips[0].id; save(); renderAll(); fitAll(); toast('Sauvegarde importée');
   } catch (err) { toast('Ce fichier n\'est pas une sauvegarde de l\'app'); }
-}
-
-/* ================= voyages d'exemple (temples connus du Japon et de Chine) ================= */
-const EXAMPLES = [
-{"name": "Exemple : Japon des temples", "country": "Japon", "cc": "JP", "days": [{"date": "2027-04-05", "label": "Tokyo", "start": "09:00"}, {"date": "2027-04-07", "label": "Kyoto", "start": "08:30"}, {"date": "2027-04-08", "label": "Nara", "start": "09:30"}], "places": [{"name": "Temple Sensō-ji", "lat": 35.7134, "lon": 139.79553, "city": "Tokyo", "day": 0, "duration": 75, "note": "Le plus vieux temple de Tokyo, à Asakusa. Y aller tôt le matin."}, {"name": "Sanctuaire Meiji", "lat": 35.67484, "lon": 139.69963, "city": "Tokyo", "day": 0, "duration": 60, "note": "Grand sanctuaire shinto dans une forêt, à côté de Harajuku."}, {"name": "Fushimi Inari-taisha", "lat": 34.96752, "lon": 135.77971, "city": "Kyoto", "day": 1, "duration": 120, "note": "Les milliers de portes torii orange, monter jusqu'en haut prend 2 à 3 h."}, {"name": "Temple Kiyomizu-dera", "lat": 34.9943, "lon": 135.78444, "city": "Kyoto", "day": 1, "duration": 90, "note": "Terrasse en bois au-dessus de la ville."}, {"name": "Kinkaku-ji (Pavillon d'or)", "lat": 35.03953, "lon": 135.72954, "city": "Kyoto", "day": 1, "duration": 60, "note": ""}, {"name": "Temple Tōdai-ji", "lat": 34.68824, "lon": 135.83976, "city": "Nara", "day": 2, "duration": 90, "note": "Le grand Bouddha, et les daims en liberté dans le parc."}, {"name": "Sanctuaire d'Itsukushima", "lat": 34.29653, "lon": 132.31901, "city": "Hatsukaichi", "day": null, "duration": 120, "note": "Le torii dans la mer, sur l'île de Miyajima, près d'Hiroshima."}]},
-{"name": "Exemple : Chine classique", "country": "Chine", "cc": "CN", "days": [{"date": "2027-10-10", "label": "Pékin", "start": "08:30"}, {"date": "2027-10-11", "label": "Grande Muraille", "start": "08:00"}, {"date": "2027-10-14", "label": "Shanghai", "start": "09:30"}, {"date": "2027-10-15", "label": "Hangzhou", "start": "09:00"}], "places": [{"name": "Cité interdite", "lat": 39.91728, "lon": 116.39077, "city": "Pékin", "day": 0, "duration": 180, "note": "Réserver le billet en ligne quelques jours avant, avec le passeport."}, {"name": "Temple du Ciel", "lat": 39.87991, "lon": 116.40287, "city": "Pékin", "day": 0, "duration": 90, "note": ""}, {"name": "Temple des Lamas (Yonghe)", "lat": 39.94558, "lon": 116.411, "city": "Pékin", "day": 0, "duration": 60, "note": ""}, {"name": "Grande Muraille à Mutianyu", "lat": 40.43452, "lon": 116.56058, "city": "Huairou", "day": 1, "duration": 240, "note": "Moins de monde qu'à Badaling, télécabine possible."}, {"name": "Temple du Bouddha de Jade", "lat": 31.24369, "lon": 121.43978, "city": "Shanghai", "day": 2, "duration": 60, "note": ""}, {"name": "Temple de Lingyin", "lat": 30.2428, "lon": 120.0968, "city": "Hangzhou", "day": 3, "duration": 120, "note": "Près du lac de l'Ouest."}, {"name": "Grottes de Longmen", "lat": 34.55712, "lon": 112.47071, "city": "Luoyang", "day": null, "duration": 150, "note": "Des milliers de bouddhas sculptés dans la falaise."}]},
-];
-function loadExamples() {
-  for (const ex of EXAMPLES) {
-    const t = newTrip(ex.name);
-    t.days = ex.days.map((d) => ({ id: uid(), ...d }));
-    const order = {};
-    t.places = ex.places.map((x) => {
-      const dayId = x.day == null ? null : t.days[x.day].id;
-      const o = dayId ? (order[dayId] = (order[dayId] ?? -1) + 1) : 0;
-      return { id: uid(), name: x.name, address: x.city + ', ' + ex.country, lat: x.lat, lon: x.lon, country: ex.country, cc: ex.cc, city: x.city,
-        dayId, order: o, duration: x.duration, note: x.note, done: false };
-    });
-    state.trips.push(t);
-    state.currentTripId = t.id;
-  }
-  save(); routeLayer.clearLayers(); renderAll(); setTimeout(fitAll, 100);
-  toast('Deux voyages d\'exemple ajoutés. Changez de voyage en touchant le titre en haut.', 5000);
 }
 
 /* ================= synchro entre appareils (Firebase Firestore, offre gratuite, via son API REST) ================= */
