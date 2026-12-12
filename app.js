@@ -1461,6 +1461,7 @@ function renderPlan() {
             <button class="icon-btn" data-up="${p.id}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
             <button class="icon-btn" data-down="${p.id}" aria-label="Descendre" ${i === list.length - 1 ? 'disabled' : ''}>${icon('down')}</button></div>`, false) + (notes[i + 1] || '')).join('')
           : (d.slots?.length ? '' : '<div class="muted" style="padding:var(--space-3) 0">Rien de prévu ce jour-là. Choisissez un lieu dans « À placer » plus bas.</div>')}
+          ${list.length ? `<button class="add-link add-step" data-addstep="${d.id}">+ ajouter une étape</button>` : ''}
           <div class="day-total" data-total="${d.id}"></div>
         </div></div>`;
     }).join('') + '</div>' +
@@ -1490,6 +1491,7 @@ function renderPlan() {
   $$('[data-slot]', el).forEach((b) => b.addEventListener('click', () => { const [di, si] = b.dataset.slot.split(':'); const d = dayById(di); editSlot(d, (d.slots || []).find((x) => x.id === si)); }));
   $$('[data-editday]', el).forEach((b) => b.addEventListener('click', () => editDay(dayById(b.dataset.editday))));
   $$('[data-optim]', el).forEach((b) => b.addEventListener('click', () => optimizeDay(b.dataset.optim)));
+  $$('[data-addstep]', el).forEach((b) => b.addEventListener('click', () => addStep(b.dataset.addstep)));
   $$('[data-go]', el).forEach((b) => b.addEventListener('click', () => window.mvNav?.startDay(b.dataset.go)));
   $$('[data-up]', el).forEach((b) => b.addEventListener('click', () => moveInDay(placeById(b.dataset.up), -1)));
   $$('[data-down]', el).forEach((b) => b.addEventListener('click', () => moveInDay(placeById(b.dataset.down), 1)));
@@ -1621,6 +1623,33 @@ function legNote(l) {
   if (l.via != null) return l.transfers ? ', ' + l.transfers + (l.transfers > 1 ? ' changements' : ' changement') : ', direct';
   return '';
 }
+/* ---- passer par un lieu du voyage : un lieu d'un autre jour, pas encore placé, ou le logement ---- */
+const nearStay = (p) => (trip().stays || []).some((s) => s.lat != null && haversine(p, s) < 40);
+function viaOptions(dayId, skip) {
+  const t = trip();
+  return [...t.places.filter((p) => !skip.includes(p)).map((p) => `<option value="${p.id}">${esc(p.name)}${p.dayId === dayId ? '' : p.dayId ? ', ' + esc(dayTitle(dayById(p.dayId))) : ', pas encore placé'}</option>`),
+    ...(t.stays || []).filter((s) => s.lat != null).map((s) => `<option value="s:${s.id}">${esc(s.name)}, logement</option>`)].join('');
+}
+// le glisse à la position i du jour ; le logement (ou un lieu planté à son adresse) est recopié : on y repasse chaque jour
+function insertVia(dayId, i, val) {
+  const t = trip(); const s = (t.stays || []).find((x) => 's:' + x.id === val); let x = placeById(val);
+  if (s || (x && x.dayId && x.dayId !== dayId && nearStay(x))) {
+    const o = s || x; x = { id: uid(), name: o.name, address: o.address, lat: o.lat, lon: o.lon, country: o.country, cc: o.cc, city: o.city, duration: 30, note: '', done: false };
+    t.places.push(x); plantedAt[x.id] = Date.now();
+  }
+  const old = x.dayId; x.dayId = dayId; delete x.at;
+  const list = placesOfDay(dayId).filter((p) => p !== x); list.splice(i, 0, x);
+  list.forEach((p, k) => (p.order = k)); if (old && old !== dayId) renumber(old); forgetTimes(dayId);
+  return x;
+}
+function addStep(dayId) {
+  const list = placesOfDay(dayId);
+  openModal(`<h2>Une étape de plus</h2>
+    <p class="muted" style="margin:0">Après ${esc(list[list.length - 1].name)}, en fin de journée.</p>
+    <label>Aller à<select name="via" required><option value="">Choisir un lieu du voyage…</option>${viaOptions(dayId, list)}</select></label>
+    <div class="modal-actions"><span class="grow"></span><button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Ajouter</button></div>`,
+  (v, fd) => { const x = insertVia(dayId, list.length, fd.via); save(); renderAll(); toast(x.name + ' ajouté en fin de journée', 2600); });
+}
 function editLeg(a, b, l) {
   const t = trip(); t.legOverrides ||= {};
   const lk = legKey(a, b); const effMode = legModeOf(a, b);
@@ -1642,9 +1671,7 @@ function editLeg(a, b, l) {
   const opts = `<option value="">${esc(MODES[state.mode].label)}, comme les autres trajets</option>` +
     Object.entries(MODES).filter(([k, m]) => k !== state.mode && !m.auto).map(([k, m]) => `<option value="${k}" ${chosen === k ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
   // un lieu d'un autre jour, pas encore placé ou le logement, à glisser entre les deux (seulement dans un jour du planning)
-  const vias = a.dayId && a.dayId === b.dayId && b.order === a.order + 1 && [
-    ...t.places.filter((p) => p !== a && p !== b).map((p) => `<option value="${p.id}">${esc(p.name)}${p.dayId === a.dayId ? '' : p.dayId ? ', ' + esc(dayTitle(dayById(p.dayId))) : ', pas encore placé'}</option>`),
-    ...(t.stays || []).filter((s) => s.lat != null).map((s) => `<option value="s:${s.id}">${esc(s.name)}, logement</option>`)].join('');
+  const vias = a.dayId && a.dayId === b.dayId && b.order === a.order + 1 && viaOptions(a.dayId, [a, b]);
   const form = openModal(`<h2>Ce trajet</h2>
     <p class="muted" style="margin:0">${esc(a.name)} → ${esc(b.name)}<br>Calculé : ${l.approx && !l.manual ? 'environ ' : ''}${fmtDur(l.dur)} ${l.how || MODES[state.mode].how}</p>
     <label>Comment<select name="how">${opts}</select></label>
@@ -1681,15 +1708,7 @@ function editLeg(a, b, l) {
       if (Object.keys(nf).length) t.flights[lk] = nf; else delete t.flights[lk];
     }
     if (kind !== 'train') syncArrivalSlot(a, b, kind && t.flights[lk]);
-    if (fd.via) {
-      const s = (t.stays || []).find((x) => 's:' + x.id === fd.via);
-      const x = s ? { id: uid(), name: s.name, address: s.address, lat: s.lat, lon: s.lon, duration: 30, note: '', done: false } : placeById(fd.via);
-      if (s) { t.places.push(x); plantedAt[x.id] = Date.now(); }
-      const old = x.dayId; x.dayId = a.dayId; delete x.at;
-      const list = placesOfDay(a.dayId).filter((p) => p !== x); list.splice(list.indexOf(a) + 1, 0, x);
-      list.forEach((p, k) => (p.order = k)); if (old && old !== a.dayId) renumber(old); forgetTimes(a.dayId);
-      toast(x.name + ' ajouté entre ' + a.name + ' et ' + b.name, 2600);
-    }
+    if (fd.via) { const x = insertVia(a.dayId, placesOfDay(a.dayId).indexOf(a) + 1, fd.via); toast(x.name + ' ajouté entre ' + a.name + ' et ' + b.name, 2600); }
     save(); renderAll();
   });
   // un billet (train, avion) : ses cases apparaissent, avec les bons mots
