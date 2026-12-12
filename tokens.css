@@ -309,6 +309,12 @@
   --plane-keel: #d9ccd3;              /* la quille pliée, la plus sombre */
   --plane-crease: rgb(var(--ink-rgb) / .45);
   --plane-drop: drop-shadow(2px 4px 2px rgb(var(--ink-rgb) / .22)) drop-shadow(6px 10px 8px rgb(var(--ink-rgb) / .12)); /* il flotte un peu au-dessus de la carte */
+  /* le petit train en bois laqué posé sur la ficelle d'un trajet en train (app.js drawYarn), même ombre que l'avion */
+  --train-paint: var(--magenta);      /* la laque de la locomotive */
+  --train-wood: #e2c49c;              /* bois clair : toit, châssis, cheminée, moyeux */
+  --train-wheel: #5a3f52;             /* roues en bois teinté */
+  --train-glass: #fbeef3;             /* la fenêtre de la cabine */
+  --train-edge: rgb(var(--ink-rgb) / .35);
 }
 /* l'album photo (album.js, objets.css) */
 :root {
