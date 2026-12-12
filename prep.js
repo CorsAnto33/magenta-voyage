@@ -90,6 +90,11 @@ const stays = () => (trip().stays || []).slice().sort((a, b) => (a.from || '9').
 const stayForNight = (date) => stays().find((s) => s.from && s.to && s.from <= date && date < s.to);
 /** Hôtel où l'on a dormi la nuit d'avant (point de départ du matin). */
 const stayMorning = (date) => stays().find((s) => s.from && s.to && s.from < date && date <= s.to);
+// un seul logement dans le voyage : on y dort aussi les soirs que ses dates ne couvrent pas (jour sans date, dates incomplètes)
+const loneStay = (date) => { const l = trip().stays || []; const s = l.length === 1 && l[0];
+  return s && !(date && s.from && s.to && s.from <= date && date <= s.to) ? s : null; };
+const nightOf = (d) => (d.date && stayForNight(d.date)) || loneStay(d.date);
+const morningOf = (d) => (d.date && stayMorning(d.date)) || loneStay(d.date);
 function fmtRange(s) {
   if (!s.from) return 'dates à préciser';
   const n = nightsOf(s);
@@ -753,8 +758,7 @@ async function decoratePlan() {
       box.insertAdjacentHTML('beforeend', `<button class="prep-day-money" data-money="${d.id}">Dépenses du jour : <b>${money(m.total, 'EUR')}</b>${m.hotel ? ', hôtel compris' : ''}</button>`);
     }
     $(`[data-money="${d.id}"]`, box)?.addEventListener('click', () => showPrep('budget'));
-    if (!d.date) continue;
-    const morning = stayMorning(d.date), night = stayForNight(d.date);
+    const morning = morningOf(d), night = nightOf(d);
     const legLine = (cls, html) => `<div class="leg prep-hotel ${cls}">${icon('bed')}<span>${html}</span></div>`;
     // heures de la réservation : check-out le matin du départ, check-in le soir de l'arrivée
     const co = morning?.to === d.date && morning.checkOut ? `, check-out avant <b>${frHour(parseHHMM(morning.checkOut))}</b>` : '';
@@ -802,8 +806,8 @@ async function decoratePlan() {
   renderYarn = function (replayDayId) {
     baseRenderYarn(replayDayId);
     for (const d of trip().days) {
-      const list = placesOfDay(d.id); if (!d.date || !list.length) continue;
-      const m = stayMorning(d.date), n = stayForNight(d.date);
+      const list = placesOfDay(d.id); if (!list.length) continue;
+      const m = morningOf(d), n = nightOf(d);
       const seg = (a, b) => yarnSegs.push({ layer: yarnLayer, a, b, until: d.id === replayDayId ? Date.now() + 1200 : 0, ride: legRide(a, b), day: dayColor(d.id) });
       if (m?.lat != null) seg({ ...m, id: 'stay-' + m.id }, list[0]);
       if (n?.lat != null) seg(list[list.length - 1], { ...n, id: 'stay-' + n.id });
