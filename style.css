@@ -189,6 +189,7 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
 #modalForm > * { flex-shrink: 0; }
 #modalForm h2 { margin: 0 0 var(--space-1); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xl); line-height: 1.05; }
 #modalForm label { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-semi); color: var(--ink-soft); }
+#modalForm [hidden] { display: none; }  /* les .row et label en flex ne masquaient pas un champ « hidden » */
 #modalForm label > * { color: var(--ink); font-weight: var(--weight-regular); }
 /* changer l'adresse d'un lieu (Modifier) : résultats à choisir, la punaise est replantée en enregistrant */
 .addr-results { margin-top: calc(-1 * var(--space-3)); }

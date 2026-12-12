@@ -330,6 +330,7 @@ function editExpense(e = null, preset = {}) {
     <label>Quoi<input type="text" name="label" value="${esc(e.label)}" placeholder="ex. Eurostar Paris → Londres, entrée de la Tour de Londres…" autocomplete="off"></label>
     <label>Pour quel lieu (facultatif)<select name="placeId"><option value="">Aucun lieu en particulier</option>${t.places.map((p) => `<option value="${p.id}" ${p.id === e.placeId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
     <label id="dayField" ${e.placeId ? 'hidden' : ''}>Jour<select name="dayId">${dayChoices(e.dayId)}</select></label>
+    <div class="row stay-dates" id="stayDates" hidden><label class="grow">Arrivée<input type="date" name="from"></label><span aria-hidden="true">→</span><label class="grow">Départ<input type="date" name="to"></label></div>
     ${ppl.length > 1 ? `<div class="field"><span class="field-label">Payé par</span>${chipRow('paidBy', ppl, payerOf(e))}</div>
       <div class="field"><span class="field-label">Pour</span>${chipRow('forIds', ppl, forOf(e), true)}<span class="muted" id="splitInfo"></span></div>` : ''}
     <div class="field"><span class="field-label">Où en est-on</span>${chipRow('paid', [['1', 'Déjà payé'], ['0', 'Prévu, pas encore payé']], e.paid ? '1' : '0')}</div>
@@ -351,6 +352,15 @@ function editExpense(e = null, preset = {}) {
     const amount = parseFloat(String(fd.amount).replace(/\s/g, '').replace(',', '.'));
     if (!(amount >= 0)) { toast('Le montant n\'est pas un nombre'); return false; }
     const cur = fd.cur || 'EUR';
+    if (fd.cat === 'hotel' && fd.from && fd.to) {
+      // logement daté : il devient un hôtel de l'onglet Hôtels, compté nuit par nuit et noté sur chaque jour du planning
+      if (fd.to <= fd.from) { toast('Le départ doit être après l\'arrivée'); return false; }
+      (t.stays ||= []).push({ id: uid(), name: fd.label.trim() || 'Hébergement', address: '', lat: null, lon: null, from: fd.from, to: fd.to, amount, cur,
+        paidBy: fd.paidBy || payerOf(e), forIds: fd.forIds ? fd.forIds.split(',').filter(Boolean) : forOf(e), paid: fd.paid === '1', ref: '', note: fd.note || '', updatedAt: Date.now() });
+      if (!isNew) t.expenses = (t.expenses || []).filter((x) => x.id !== e.id);
+      save(); renderAll(); toast('Logement ajouté aux hôtels, nuit par nuit');
+      return;
+    }
     // taux figé : à la création, ou si le montant ou la devise changent ; jamais avec les taux de secours approximatifs
     if (cur === 'EUR') { delete e.rate; delete e.rateDate; }
     else if (!e.rate || e.cur !== cur || +e.amount !== amount) {
@@ -384,23 +394,14 @@ function editExpense(e = null, preset = {}) {
     const on = $('[name=cat]', form).value === 'hotel'; const h = $('#catHint', form);
     h.hidden = !on;
     if (on) h.textContent = priced.length
-      ? 'Déjà comptés dans le budget, depuis l\'onglet Hôtels : ' + priced.map((s) => s.name || 'hébergement').join(', ') + '. Notez ici seulement ce qui s\'y ajoute (taxe de séjour, caution, nuit en plus…).'
-      : 'Pour un hôtel avec ses dates, l\'onglet Hôtels le met aussi sur la carte et le répartit nuit par nuit.';
-    if (on) h.insertAdjacentHTML('beforeend', ' <button type="button" class="text-link" id="asStay">Le noter comme hôtel, sur plusieurs nuits</button>');
-    $('#asStay', h)?.addEventListener('click', () => {
-      // la dépense devient un hôtel avec arrivée et départ ; l'ancienne dépense ne part qu'à l'enregistrement de l'hôtel
-      const fd = Object.fromEntries(new FormData(form).entries());
-      const day = trip().days.find((d) => d.id === (fd.placeId ? placeById(fd.placeId)?.dayId : fd.dayId));
-      const amount = parseFloat(String(fd.amount || '').replace(/\s/g, '').replace(',', '.'));
-      const preset = { name: fd.label.trim(), amount: amount >= 0 ? amount : '', cur: fd.cur || 'EUR', paid: fd.paid === '1', note: fd.note || '',
-        ...(fd.paidBy && { paidBy: fd.paidBy }), ...(fd.forIds && { forIds: fd.forIds.split(',').filter(Boolean) }),
-        ...(day?.date && { from: day.date, to: addDays(day.date, 1) }) };
-      $('#modal').close();
-      editStay(null, preset, isNew ? null : () => { t.expenses = (t.expenses || []).filter((x) => x.id !== e.id); });
-    });
+      ? 'Déjà comptés dans le budget, depuis l\'onglet Hôtels : ' + priced.map((s) => s.name || 'hébergement').join(', ') + '. Avec l\'arrivée et le départ, ce logement les rejoint ; sans dates, c\'est une dépense simple (taxe de séjour, caution…).'
+      : 'Avec l\'arrivée et le départ, ce logement va dans l\'onglet Hôtels, compté nuit par nuit et noté sur chaque jour du planning.';
+    $('#stayDates', form).hidden = !on;
+    $('#dayField', form).hidden = on || !!$('[name=placeId]', form).value;
   };
   $('[name=cat]', form).addEventListener('change', hint); hint();
-  $('[name=placeId]', form).addEventListener('change', (ev) => { $('#dayField', form).hidden = !!ev.target.value; });
+  $('[name=placeId]', form).addEventListener('change', hint);
+  $('[name=from]', form).addEventListener('change', (ev) => { const to = $('[name=to]', form); if (ev.target.value && to.value <= ev.target.value) to.value = addDays(ev.target.value, 1); });
   // photo du billet ou du ticket
   const pendingPhoto = { has: !!e.photo };
   const box = $('#receipt', form);
@@ -516,7 +517,7 @@ function renderStays(el) {
     if (s?.lat != null) { focusPlace(s, false); setTimeout(() => stayMarkers[s.id]?.openPopup(), 650); } else editStay(s);
   }));
 }
-function editStay(s = null, preset = {}, onSaved = null) {
+function editStay(s = null, preset = {}) {
   const t = trip(); const isNew = !s;
   const dated = t.days.filter((d) => d.date).map((d) => d.date).sort();
   s ||= { id: uid(), name: '', address: '', lat: null, lon: null, from: dated[0] || '', to: dated.length ? addDays(dated[dated.length - 1], dated.length > 1 ? 0 : 1) : '',
@@ -527,7 +528,7 @@ function editStay(s = null, preset = {}, onSaved = null) {
     <label>Hôtel ou adresse<span class="row"><input type="search" name="q" class="grow" value="${esc(s.name)}" placeholder="ex. Premier Inn London County Hall" autocomplete="off" enterkeyhint="search"><button type="button" class="btn small light" id="stayFind">Chercher</button></span></label>
     <div class="stay-results" id="stayRes">${picked ? `<p class="muted" style="margin:0">Sur la carte : ${esc(picked.address || picked.name)}</p>` : ''}</div>
     <label>Nom affiché<input type="text" name="name" value="${esc(s.name)}" placeholder="ex. Hôtel près de King's Cross"></label>
-    <div class="row"><label class="grow">Arrivée<input type="date" name="from" value="${esc(s.from)}"></label><label class="grow">Départ<input type="date" name="to" value="${esc(s.to)}"></label></div>
+    <div class="row stay-dates"><label class="grow">Arrivée<input type="date" name="from" value="${esc(s.from)}"></label><span aria-hidden="true">→</span><label class="grow">Départ<input type="date" name="to" value="${esc(s.to)}"></label></div>
     <div class="amount-line"><input type="text" inputmode="decimal" name="amount" class="amount" value="${esc(s.amount === '' ? '' : String(s.amount).replace('.', ','))}" placeholder="0" autocomplete="off" aria-label="Prix total du séjour">
       ${chipRow('cur', Object.entries(CURRENCIES).map(([k, c]) => [k, c.unit]), s.cur)}</div>
     <div class="muted" id="perNight">Prix total du séjour, toutes les nuits comprises.</div>
@@ -556,7 +557,6 @@ function editStay(s = null, preset = {}, onSaved = null) {
     if (fd.paidBy) s.paidBy = fd.paidBy;
     if (fd.forIds) s.forIds = fd.forIds.split(',').filter(Boolean);
     if (isNew) (t.stays ||= []).push(s);
-    onSaved?.();
     save(); renderAll();
     if (s.lat == null) toast('Hébergement enregistré, sans position sur la carte : cherchez son adresse pour l\'y placer', 4500);
   });
