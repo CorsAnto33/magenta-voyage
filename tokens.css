@@ -214,7 +214,7 @@
      Largeur réglable à la souris (poignée sur le bord droit), retenue dans localStorage « mv.panelW ». */
   --panel-w: clamp(420px, 34vw, 600px);  /* largeur de départ */
   --panel-min: 380px;
-  --panel-max-ratio: .66;                 /* au plus deux tiers de l'écran (lu par desktop.js) */
+  --panel-max-ratio: .8;                  /* au plus 80 % de l'écran (lu par desktop.js) */
   --sheet-half: 46dvh;
   --sheet-full: calc(100dvh - 130px - var(--safe-top));
   --sheet-min: 100px;

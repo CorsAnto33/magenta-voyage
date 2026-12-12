@@ -1324,7 +1324,7 @@ let agendaFor = '';  // voyage + date pour lesquels l'agenda a déjà été ouve
 const WEEKDAY = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MONTH = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 /* l'agenda : chaque jour est une page à spirale ; on les feuillette du doigt (défilement horizontal aimanté)
-   ou avec les onglets intercalaires de couleur. Deux pages côte à côte quand il y a la place (desktop.css). */
+   ou avec les onglets intercalaires de couleur. Autant de pages côte à côte que la place le permet (objets.css). */
 function agendaStep(ag) { const p = ag.firstElementChild; return p ? p.offsetWidth + parseFloat(getComputedStyle(ag).columnGap || 0) : 1; }
 function agendaSync(ag, root) {
   const i = Math.round(ag.scrollLeft / agendaStep(ag)); agendaAt = i;

@@ -5,7 +5,9 @@
    - trip.tickets = [{ id, label, dayId, at }] : synchronisé (fusion élément par élément de carnet.js).
    - L'image reste sur l'appareil (IndexedDB « mv-receipts », clé « tk:<id> »), en grande taille pour que le QR se lise.
    - 11/12 : le billet est lu (Tesseract.js, recopié dans vendor/tesseract : gratuit, sans clé, tout sur le téléphone) ;
-     x.info = { no, dep, arr, car, seat, ref } vérifiés par Magenta, puis recopiés sur le trajet du jour (trip.flights). */
+     x.info = { no, dep, arr, car, seat, ref } vérifiés par Magenta, puis recopiés sur le trajet du jour (trip.flights).
+   - 12/12 : l'image part aussi en ligne (même service gratuit que la synchro, document sync/<x.img> au code secret) :
+     les autres appareils et les autres voyageurs la récupèrent et la gardent pour la sortir sans réseau. */
 (() => {
   const KEY = (id) => 'tk:' + id;
   const tickets = (t = trip()) => (t.tickets ||= []);
@@ -25,6 +27,47 @@
     const b = await photoDB.get(KEY(id)).catch(() => null);
     return b ? (urls[id] = URL.createObjectURL(b)) : null;
   }
+  /* ---------- l'image en ligne : un document par billet, en JPEG d'au plus ~450 Ko (la règle refuse au-delà de ~800 000 signes) ---------- */
+  const FB = { apiKey: 'AIzaSyCTuGrvpq0haHW8YBFidI4kwggzJ_In6vI', projectId: 'magenta-voyage-20092' };
+  const docUrl = (id) => `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/sync/${encodeURIComponent(id)}?key=${FB.apiKey}`;
+  const b64 = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+  async function sendImage(x, blob) {
+    let side = 2000, small;
+    do { small = await shrinkImage(blob, side, 0.88); side = Math.round(side * 0.8); } while (small.size > 450000 && side > 600);
+    const code = newSyncCode() + '-tk';
+    const r = await fetch(docUrl(code), { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { data: { stringValue: await b64(small) }, updatedAt: { integerValue: String(Date.now()) } } }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    x.img = code;
+  }
+  async function fetchImage(x) {
+    const r = await fetch(docUrl(x.img), { cache: 'no-store' }); if (!r.ok) return null;
+    const s = (await r.json()).fields?.data?.stringValue; if (!s) return null;
+    const blob = await (await fetch('data:image/jpeg;base64,' + s)).blob();
+    await photoDB.put(KEY(x.id), blob);
+    return blob;
+  }
+  /** Envoie les images pas encore en ligne, récupère celles venues d'ailleurs. Rien sans réseau : on réessaie plus tard. */
+  let busy = false;
+  async function syncImages() {
+    if (busy || !navigator.onLine) return; busy = true;
+    let sent = 0, got = 0;
+    try {
+      for (const t of state.trips) for (const x of t.tickets || []) {
+        const have = await photoDB.get(KEY(x.id)).catch(() => null);
+        try {
+          if (have && !x.img) { await sendImage(x, have); sent++; if (t.id !== trip().id) t.updatedAt = Date.now(); }
+          else if (!have && x.img && await fetchImage(x)) got++;
+        } catch (e) { /* réseau : la prochaine fois */ }
+      }
+    } finally { busy = false; }
+    if (sent) save();
+    if (got && $('.pochette')) renderTab();
+  }
+  window.addEventListener('online', syncImages);
+  document.addEventListener('mv:synced', syncImages);
+  setTimeout(syncImages, 4000);
+
   const dayLabel = (id) => { const d = id && dayById(id); return d ? dayTitle(d) + (d.date ? ', ' + fmtDate(d.date) : '') : ''; };
   const sorted = () => {
     const t = trip(); const di = (x) => { const i = t.days.findIndex((d) => d.id === x.dayId); return i < 0 ? 1e6 : i; };
@@ -187,7 +230,7 @@
           <span class="poch-sub">${list.length ? list.length + (list.length > 1 ? ' billets glissés dedans' : ' billet glissé dedans') + '. Touchez-en un pour le sortir.' : 'Glissez-y la capture de chaque billet : Eurostar, musées, réservations.'}</span></div>
       </div>
       <label class="btn poch-add"><input type="file" accept="image/*,application/pdf" hidden id="tkFile">Glisser un billet dans la pochette</label>
-      <p class="muted note">Le billet en PDF ou une capture d'écran (le QR code doit être bien visible). Les images restent sur ce téléphone et s'ouvrent sans réseau ; seul leur nom passe à vos autres appareils.</p>${sosCard()}`;
+      <p class="muted note">Le billet en PDF ou une capture d'écran (le QR code doit être bien visible). Les images s'ouvrent sans réseau, et passent aussi sur vos autres appareils et chez ceux qui partagent le voyage.</p>${sosCard()}`;
     $$('[data-tk]', el).forEach((b) => b.addEventListener('click', () => show(b.dataset.tk)));
     $('#tkFile', el).addEventListener('change', async (e) => {
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
@@ -233,7 +276,7 @@
         try { await photoDB.put(KEY(x.id), blob); } catch (err) { return toast('Le téléphone n\'a plus de place pour cette image'); }
       }
       if (isNew) tickets(t).push(x);
-      save(); renderTab();
+      save(); renderTab(); if (blob) syncImages();
       if (leg?.diffs.length) setTimeout(() => askFixes(leg), 50);  // la fenêtre du billet se ferme d'abord
       else if (leg) toast('Recopié aussi sur le trajet ' + leg.leg[0].name + ' → ' + leg.leg[1].name, 3200); else if (isNew) toast('Billet glissé dans la pochette');
     });
@@ -269,9 +312,9 @@
       $('.tk-show-day', dlg).textContent = [dayLabel(x.dayId), infoLine(x)].filter(Boolean).join(', ');
       $('.tk-show-n', dlg).textContent = list.length > 1 ? (i + 1) + ' sur ' + list.length : '';
       $('[data-prev]', dlg).hidden = $('[data-next]', dlg).hidden = list.length < 2;
-      const box = $('.tk-show-img', dlg); const u = await imageURL(x.id);
+      const box = $('.tk-show-img', dlg); const u = await imageURL(x.id) || (x.img && navigator.onLine && await fetchImage(x).catch(() => null) && await imageURL(x.id));
       box.innerHTML = u ? `<img src="${u}" alt="${esc(x.label || 'Billet')}">`
-        : '<p class="muted">L\'image de ce billet est restée sur l\'autre appareil. Glissez-la aussi ici pour l\'avoir sans réseau.</p>';
+        : `<p class="muted">${x.img ? 'L\'image de ce billet arrive dès que le réseau revient.' : 'L\'image de ce billet est encore sur l\'autre appareil : elle arrive dès qu\'il aura du réseau.'}</p>`;
     };
     const close = () => dlg.close();
     $('[data-close]', dlg).onclick = close;

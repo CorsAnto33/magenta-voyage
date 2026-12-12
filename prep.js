@@ -161,14 +161,6 @@ const photoDB = (() => {
   const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('img', mode); const q = fn(t.objectStore('img')); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); }); };
   return { get: (k) => tx('readonly', (s) => s.get(k)), put: (k, v) => tx('readwrite', (s) => s.put(v, k)), del: (k) => tx('readwrite', (s) => s.delete(k)) };
 })();
-async function shrinkImage(file) {
-  const img = await createImageBitmap(file);
-  const k = Math.min(1, 1400 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.72));
-}
-
 /* ================= icônes au trait propres à cet onglet ================= */
 (() => {
   const defs = document.querySelector('svg defs'); if (!defs) return;
@@ -407,7 +399,7 @@ function editExpense(e = null, preset = {}) {
     $('#rmPhoto', box)?.addEventListener('click', () => { pendingPhoto.has = false; pendingPhoto.removed = true; pendingPhoto.blob = null; drawReceipt(null); });
     $('input[type=file]', box)?.addEventListener('change', async (ev) => {
       const f = ev.target.files[0]; if (!f) return;
-      try { pendingPhoto.blob = await shrinkImage(f); } catch (err) { pendingPhoto.blob = f; }
+      try { pendingPhoto.blob = await shrinkImage(f, 1400, 0.72); } catch (err) { pendingPhoto.blob = f; }
       pendingPhoto.has = true; pendingPhoto.removed = false; drawReceipt(URL.createObjectURL(pendingPhoto.blob));
     });
   };
