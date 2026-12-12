@@ -50,7 +50,21 @@ path.yarn-strands.yarn-new { stroke-dasharray: none; stroke-dashoffset: 0; opaci
 .paper-plane .pp-keel { fill: var(--plane-keel); }
 .paper-plane.pp-new svg { animation: pp-land .7s var(--ease-paper) .5s both; }
 @keyframes pp-land { from { opacity: 0; transform: translate(-14px, -10px) scale(.8); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .paper-plane.pp-new svg { animation: none; } }
+/* le petit train en bois laqué posé sur la ficelle d'un trajet en train, roues sur le fil (tourne autour du fil) */
+.toy-train { pointer-events: none; }
+.toy-train span { display: block; width: 40px; height: 26px; filter: var(--plane-drop); transform-origin: 50% 96%; }
+.toy-train svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.toy-train rect, .toy-train circle { stroke: var(--train-edge); stroke-width: .5; }
+.toy-train .tt-paint { fill: var(--train-paint); }
+.toy-train .tt-wood { fill: var(--train-wood); }
+.toy-train .tt-glass { fill: var(--train-glass); }
+.toy-train .tt-band { fill: var(--train-wood); stroke: none; }
+.toy-train .tt-shine { fill: rgb(255 255 255 / .38); stroke: none; }
+.toy-train .tt-wheel { fill: var(--train-wheel); }
+.toy-train .tt-hub { fill: var(--train-wood); stroke: none; }
+.toy-train.pp-new svg { animation: tt-roll .7s var(--ease-paper) .5s both; }
+@keyframes tt-roll { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .paper-plane.pp-new svg, .toy-train.pp-new svg { animation: none; } }
 /* le moyen de chaque trajet : le mot lui-même se touche (« à pied ▾ », « TRAIN ▾ ») et ouvre la liste du téléphone */
 .how-pick { position: relative; display: inline-flex; align-items: center; gap: 2px; cursor: pointer; color: var(--ink);
   text-decoration: underline dotted rgb(var(--ink-rgb) / .45); text-underline-offset: 3px; text-decoration-thickness: 1px; }

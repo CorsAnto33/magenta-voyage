@@ -310,6 +310,9 @@ function legModeOf(a, b, mode = state.mode) {
   return m && MODES[m] ? m : mode;
 }
 const legIsPlane = (a, b, mode) => { const m = legModeOf(a, b, mode); return m === 'plane' || (MODES[m]?.auto && haversine(a, b) >= AUTO_PLANE_M); };
+// ce qui roule ou vole sur la ficelle : 'plane', 'train' (en « Pied + train », dès 1,5 km) ou rien
+const legRide = (a, b) => { const m = legModeOf(a, b); if (legIsPlane(a, b)) return 'plane';
+  return m === 'train' || (MODES[m]?.auto && haversine(a, b) >= AUTO_WALK_M) ? 'train' : ''; };
 async function legsForMode(points, mode, withGeom) {
   let r;
   if (MODES[mode].transit || MODES[mode].auto) {
@@ -635,10 +638,16 @@ function yarnShape(a, b, fly) {
   const mid = at(0.5), d1 = at(0.52);
   return { w, curve, strands, hi, knots: [ll(A), ll(B)], mid: ll(mid), angle: Math.atan2(d1.y - mid.y, d1.x - mid.x) * 180 / Math.PI, len };
 }
-/* l'avion en papier plié, accroché au milieu de la ficelle d'un vol */
+/* l'avion en papier plié, accroché au milieu de la ficelle d'un vol ; le petit train en bois, posé sur celle d'un trajet en train */
 const PAPER_PLANE = `<svg viewBox="0 0 34 22" aria-hidden="true"><path class="pp-top" d="M2 2.5 32 11 13 11z"/><path class="pp-under" d="M2 19.5 32 11 13 11z"/><path class="pp-keel" d="M13 11 32 11 9.5 14.5z"/></svg>`;
-function drawYarn(layer, a, b, animate, fly) {
-  const g = yarnShape(a, b, fly); if (!g) return;
+const TOY_TRAIN = `<svg viewBox="0 0 40 26" aria-hidden="true"><rect class="tt-wood" x="1" y="17" width="37" height="3.5" rx="1"/>
+<rect class="tt-paint" x="2.5" y="4.5" width="12" height="13" rx="1.5"/><rect class="tt-glass" x="5" y="7" width="7" height="5" rx="1"/><rect class="tt-wood" x="1" y="2.5" width="15" height="3" rx="1"/>
+<rect class="tt-paint" x="14" y="9" width="21" height="8.5" rx="3"/><rect class="tt-shine" x="16" y="10.2" width="17" height="1.6" rx=".8"/><rect class="tt-band" x="21" y="9" width="2" height="8.5"/>
+<rect class="tt-wood" x="27" y="4.5" width="4.5" height="5"/><rect class="tt-paint" x="26" y="2.5" width="6.5" height="2.5" rx="1"/><rect class="tt-wood" x="37" y="15" width="2.5" height="3" rx=".8"/>
+<circle class="tt-wheel" cx="7.5" cy="22" r="4"/><circle class="tt-wheel" cx="18" cy="22" r="4"/><circle class="tt-wheel" cx="30" cy="22" r="4"/>
+<circle class="tt-hub" cx="7.5" cy="22" r="1.3"/><circle class="tt-hub" cx="18" cy="22" r="1.3"/><circle class="tt-hub" cx="30" cy="22" r="1.3"/></svg>`;
+function drawYarn(layer, a, b, animate, ride) {
+  const g = yarnShape(a, b, ride === 'plane'); if (!g) return;
   const o = { interactive: false, lineCap: 'round', lineJoin: 'round', smoothFactor: 0 };
   const parts = [
     L.polyline(g.curve, { ...o, pane: 'yarnShadow', color: tok('ink'), weight: g.w + 1, opacity: 0.2, className: 'yarn-shadow' }),
@@ -652,12 +661,13 @@ function drawYarn(layer, a, b, animate, fly) {
     l.addTo(layer);
     if (animate) { const el = l.getElement(); el.classList.add('yarn-new'); if (!el.classList.contains('yarn-strands')) el.setAttribute('pathLength', '1'); }
   }
-  if (fly && g.len > 60) {
-    // l'avion suit le sens du vol ; s'il irait la tête en bas, on le retourne comme on l'aurait posé
+  if (ride === 'plane' ? g.len > 60 : ride && g.len > 90) {
+    // l'avion suit le sens du vol, le train roule vers où il va ; s'il irait la tête en bas, on le retourne comme on l'aurait posé
     const flip = Math.abs(g.angle) > 90; const s = Math.max(1.1, Math.min(1.6, 1.6 * pinScaleFor(map.getZoom())));
+    const [cls, w, h, svg] = ride === 'plane' ? ['paper-plane', 34, 22, PAPER_PLANE] : ['toy-train', 40, 26, TOY_TRAIN];
     L.marker(g.mid, { pane: 'yarn', interactive: false, keyboard: false,
-      icon: L.divIcon({ className: 'paper-plane' + (animate ? ' pp-new' : ''), iconSize: [34, 22], iconAnchor: [17, 11],
-        html: `<span style="transform: rotate(${g.angle.toFixed(1)}deg) scale(${s.toFixed(2)}, ${(flip ? -s : s).toFixed(2)})">${PAPER_PLANE}</span>` }) }).addTo(layer);
+      icon: L.divIcon({ className: cls + (animate ? ' pp-new' : ''), iconSize: [w, h], iconAnchor: ride === 'plane' ? [17, 11] : [20, 25],
+        html: `<span style="transform: rotate(${g.angle.toFixed(1)}deg) scale(${s.toFixed(2)}, ${(flip ? -s : s).toFixed(2)})">${svg}</span>` }) }).addTo(layer);
   }
 }
 let yarnView = null;        // zoom et zone (en px) déjà couverts par le dernier dessin du fil
@@ -665,7 +675,7 @@ function paintYarn() {
   const b = map.getPixelBounds(), sz = map.getSize(); yarnView = { z: map.getZoom(), b: L.bounds(b.min.subtract(sz), b.max.add(sz)) };
   yarnLayer.clearLayers(); freeYarn.clearLayers();
   const now = Date.now();
-  for (const s of yarnSegs) drawYarn(s.layer, s.a, s.b, now < s.until, s.fly);
+  for (const s of yarnSegs) drawYarn(s.layer, s.a, s.b, now < s.until, s.ride);
 }
 function renderYarn(replayDayId) {
   const seen = new Set(); const now = Date.now();
@@ -675,7 +685,7 @@ function renderYarn(replayDayId) {
     for (let i = 1; i < list.length; i++) {
       const key = list[i - 1].id + '>' + list[i].id; seen.add(key);
       const anim = d.id === replayDayId || !yarnSeen.has(key);
-      yarnSegs.push({ layer: yarnLayer, a: list[i - 1], b: list[i], until: anim ? now + 1200 : 0, fly: legIsPlane(list[i - 1], list[i]) });
+      yarnSegs.push({ layer: yarnLayer, a: list[i - 1], b: list[i], until: anim ? now + 1200 : 0, ride: legRide(list[i - 1], list[i]) });
     }
   }
   yarnSeen = seen;
@@ -690,7 +700,7 @@ function drawRoute(points, geom, color, straight, dayId) {
   // un jour du planning : sa ficelle est déjà là, on la retend ; un itinéraire libre : une ficelle à part
   if (!dayId) {
     freeYarn.addTo(routeLayer);
-    for (let i = 1; i < points.length; i++) yarnSegs.push({ layer: freeYarn, a: points[i - 1], b: points[i], until: Date.now() + 1200, fly: legIsPlane(points[i - 1], points[i]) });
+    for (let i = 1; i < points.length; i++) yarnSegs.push({ layer: freeYarn, a: points[i - 1], b: points[i], until: Date.now() + 1200, ride: legRide(points[i - 1], points[i]) });
   }
   map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), { padding: [40, 40], paddingBottomRight: [0, sheetPx()], maxZoom: 16, animate: false });
   if (dayId) renderYarn(dayId); else paintYarn();
