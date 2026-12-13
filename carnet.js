@@ -905,26 +905,48 @@ async function sendLink(url, title, text) {
 // Chaque voyage partagé a son propre code (différent du code de synchro personnel).
 // Le document en ligne contient le voyage entier ; chaque appareil le fusionne avec sa copie élément par élément :
 // deux personnes qui ajoutent chacune un lieu en même temps gardent les deux.
-// Pour cela, chaque élément modifié reçoit une date (u) et chaque élément supprimé est noté dans trip.deletedIds.
-const snaps = {};  // tripId -> {itemId: json} : état connu pour repérer ce qui a changé
+// Pour cela, chaque champ modifié reçoit une date (trip.fu, « id.champ » ou « table.clé » ou « champ »), chaque
+// élément modifié aussi (u), et chaque élément supprimé est noté dans trip.deletedIds. Deux téléphones qui changent
+// chacun un champ différent du même lieu (ou une clé différente de punched, legModes, flights…) gardent les deux.
+const snaps = {};  // tripId -> {leaves, ids} : état connu pour repérer ce qui a changé
 const idArrays = (t) => Object.keys(t).filter((k) => Array.isArray(t[k]) && t[k].length && t[k].every((x) => x && typeof x === 'object' && x.id));
-function snapshotTrip(t) {
-  const m = {};
-  for (const k of idArrays(t)) for (const x of t[k]) { const { u, ...rest } = x; m[x.id] = JSON.stringify(rest); }
-  snaps[t.id] = m;
+const isMap = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const SKIP = new Set(['updatedAt', 'deletedIds', 'fu']);
+function leaves(t) {
+  const out = {}, arrs = idArrays(t);
+  for (const k of arrs) for (const x of t[k]) for (const [f, v] of Object.entries(x)) if (f !== 'u') out[x.id + '.' + f] = JSON.stringify(v);
+  for (const [k, v] of Object.entries(t)) {
+    if (SKIP.has(k) || arrs.includes(k)) continue;
+    if (isMap(v)) for (const [s, w] of Object.entries(v)) out[k + '.' + s] = JSON.stringify(w);
+    else out[k] = JSON.stringify(v);
+  }
+  return out;
 }
+function snapshotTrip(t) { snaps[t.id] = { leaves: leaves(t), ids: new Set(idArrays(t).flatMap((k) => t[k].map((x) => x.id))) }; }
 function stampChanges(t) {
   const old = snaps[t.id]; if (!old) return snapshotTrip(t);
-  const now = Date.now(), seen = new Set();
-  for (const k of idArrays(t)) for (const x of t[k]) {
-    seen.add(x.id);
-    const { u, ...rest } = x;
-    if (old[x.id] !== JSON.stringify(rest)) x.u = now;
+  const now = Date.now(), cur = leaves(t), items = new Map();
+  for (const k of idArrays(t)) for (const x of t[k]) items.set(x.id, x);
+  for (const p of new Set([...Object.keys(old.leaves), ...Object.keys(cur)])) {
+    if (old.leaves[p] === cur[p]) continue;
+    const id = p.slice(0, p.lastIndexOf('.'));
+    if (old.ids.has(id) && !items.has(id)) continue;  // élément supprimé : noté plus bas
+    (t.fu ||= {})[p] = now;
+    if (items.has(id)) items.get(id).u = now;
   }
-  for (const id of Object.keys(old)) if (!seen.has(id)) (t.deletedIds ||= {})[id] = now;
+  for (const id of old.ids) if (!items.has(id)) (t.deletedIds ||= {})[id] = now;
   // on oublie les suppressions de plus de 60 jours
   for (const [id, at] of Object.entries(t.deletedIds || {})) if (now - at > 60 * 86400000) delete t.deletedIds[id];
   snapshotTrip(t);
+}
+// champ par champ, le changement daté le plus récent gagne ; à égalité (jamais daté), x gagne
+function mix(x, y, tx, ty, pre) {
+  const r = { ...x };
+  for (const f of new Set([...Object.keys(x), ...Object.keys(y)])) {
+    if (f === 'u' || !((ty.fu?.[pre + f] || 0) > (tx.fu?.[pre + f] || 0))) continue;
+    if (f in y) r[f] = y[f]; else delete r[f];
+  }
+  return r;
 }
 function mergeTrip(a, b) {
   if (!b) return a; if (!a) return b;
@@ -934,13 +956,28 @@ function mergeTrip(a, b) {
   for (const [k, v] of Object.entries(newer.deletedIds || {})) del[k] = Math.max(v, del[k] || 0);
   out.deletedIds = del;
   const keys = new Set([...idArrays(a), ...idArrays(b)]);
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (SKIP.has(k) || keys.has(k)) continue;
+    if (isMap(newer[k]) || isMap(older[k])) {
+      const m = mix(isMap(newer[k]) ? newer[k] : {}, isMap(older[k]) ? older[k] : {}, newer, older, k + '.');
+      if (k in newer || Object.keys(m).length) out[k] = m;
+    } else if ((older.fu?.[k] || 0) > (newer.fu?.[k] || 0)) { if (k in older) out[k] = older[k]; else delete out[k]; }
+  }
+  const alive = new Set();
   for (const k of keys) {
     const A = Array.isArray(newer[k]) ? newer[k] : [], B = Array.isArray(older[k]) ? older[k] : [];
     const pick = {};
-    for (const x of [...B, ...A]) { const c = pick[x.id]; if (!c || (x.u || 0) >= (c.u || 0)) pick[x.id] = x; }
+    for (const x of B) pick[x.id] = [x, older];
+    for (const x of A) { const c = pick[x.id]; pick[x.id] = !c ? [x, newer] : (x.u || 0) >= (c[0].u || 0)
+      ? [mix(x, c[0], newer, older, x.id + '.'), newer] : [mix(c[0], x, older, newer, x.id + '.'), older]; }
     const order = [...A.map((x) => x.id), ...B.map((x) => x.id).filter((id) => !A.some((y) => y.id === id))];
-    out[k] = order.map((id) => pick[id]).filter((x) => !(del[x.id] && del[x.id] >= (x.u || 0)));
+    out[k] = order.map((id) => pick[id][0]).filter((x) => !(del[x.id] && del[x.id] >= (x.u || 0)));
+    for (const x of out[k]) alive.add(x.id);
   }
+  const fu = { ...(older.fu || {}) };
+  for (const [p, v] of Object.entries(newer.fu || {})) fu[p] = Math.max(v, fu[p] || 0);
+  for (const p of Object.keys(fu)) { const id = p.slice(0, p.lastIndexOf('.')); if (del[id] && !alive.has(id)) delete fu[p]; }
+  if (Object.keys(fu).length) out.fu = fu; else delete out.fu;
   out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
   // un lieu dont le jour a disparu redevient « à placer »
   if (Array.isArray(out.places) && Array.isArray(out.days)) {
