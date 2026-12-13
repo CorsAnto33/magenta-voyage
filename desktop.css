@@ -55,7 +55,6 @@
   .place:hover { background: rgb(var(--rose-rgb) / .22); }
   .place .info:hover .name { color: var(--magenta); }
   .icon-btn:hover:not(:disabled) { background: rgb(var(--ink-rgb) / .06); }
-  .wc-pin.hover .pin-body { filter: drop-shadow(0 0 4px var(--shine)) drop-shadow(0 0 2px var(--magenta)); }
   .wc-pin.hover .pin-body, .wc-pin.hover .num { transform: translateY(-3px); }
   .wc-pin.hover .pin-shadow { transform: translate(2px, 1px) scale(1.1); }
 }
