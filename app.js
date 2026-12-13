@@ -1466,7 +1466,8 @@ function renderPlan() {
         </div></div>`;
     }).join('') + '</div>' +
     `<div class="row wrap add-row"><button class="add-link" id="addDayBtn">+ ajouter un jour</button>
-      <button class="add-link" id="pasteBtn" title="Une liste écrite ailleurs (notes, message…) : les jours, les heures et les lieux sont lus tout seuls">+ coller un programme</button></div>
+      <button class="add-link" id="pasteBtn" title="Une liste écrite ailleurs (notes, message…) : les jours, les heures et les lieux sont lus tout seuls">+ coller un programme</button>
+      <button class="add-link" id="icsBtn" title="Chaque visite, train et vol à venir arrive dans l'agenda du téléphone, avec une alarme avant">+ mettre dans l'agenda du téléphone</button></div>
     <h3>À placer${unplanned.length ? ' (' + unplanned.length + ')' : ''}</h3>` +
     (unplanned.length ? unplanned.map((p) => `<div class="place" data-pid="${p.id}">
         <div class="dot none"></div>
@@ -1488,6 +1489,7 @@ function renderPlan() {
   }
   $('#addDayBtn').addEventListener('click', () => { agendaAt = trip().days.length; addDay(); toast('Jour ajouté'); });
   $('#pasteBtn').addEventListener('click', () => window.mvImport?.open());
+  $('#icsBtn').addEventListener('click', exportICS);
   $$('[data-slot]', el).forEach((b) => b.addEventListener('click', () => { const [di, si] = b.dataset.slot.split(':'); const d = dayById(di); editSlot(d, (d.slots || []).find((x) => x.id === si)); }));
   $$('[data-editday]', el).forEach((b) => b.addEventListener('click', () => editDay(dayById(b.dataset.editday))));
   $$('[data-optim]', el).forEach((b) => b.addEventListener('click', () => optimizeDay(b.dataset.optim)));
@@ -1888,6 +1890,52 @@ async function exportData() {
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+/* ---- l'agenda du téléphone : un fichier .ics avec chaque visite, note à heure fixe et trajet en train ou en avion à venir,
+   chacun avec une alarme avant. Heures en UTC (Google Agenda convertit l'heure « flottante » depuis le fuseau du compte). ---- */
+function icsStamp(p, iso, min) {
+  const off = tzOffset(p, iso) ?? -new Date(iso + 'T12:00:00').getTimezoneOffset();   // lieu sans pays : l'heure du téléphone
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 0, min - off)).toISOString().replace(/[-:]|\.\d+/g, '');
+}
+const icsText = (s) => String(s || '').replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+async function exportICS() {
+  const t = trip(); const ev = []; const now = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+  const add = (uid, start, end, title, where, note, alarm) => ev.push(['BEGIN:VEVENT', 'UID:' + uid + '@maggiemonde.fr', 'DTSTAMP:' + now, 'DTSTART:' + start, 'DTEND:' + end,
+    'SUMMARY:' + icsText(title), where && 'LOCATION:' + icsText(where), note && 'DESCRIPTION:' + icsText(note),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(title), 'TRIGGER:-PT' + alarm + 'M', 'END:VALARM', 'END:VEVENT'].filter(Boolean).join('\r\n'));
+  const days = t.days.filter((d) => d.date >= localISO());
+  if (!days.length) return toast('Aucun jour daté à venir dans ce voyage');
+  toast('Préparation de l\'agenda…', 1500);
+  for (const d of days) {
+    const list = placesOfDay(d.id);
+    const { legs } = await legsFor(list, state.mode);
+    const r = arrivalsOf(d, list, legs);
+    list.forEach((p, i) => {
+      const t0 = r.arrivals[i];
+      add(p.id, icsStamp(p, d.date, t0), icsStamp(p, d.date, t0 + (p.duration || 30)), p.name, p.address || p.city, '', 30);
+      // un trajet a son rendez-vous s'il a un billet (le métro du mode Auto passe aussi « en train ») ou si c'est un vol
+      const l = legs[i], b = list[i + 1]; const plane = l?.how === 'en avion'; const f = b && t.flights?.[punchKey(p, b)] || {};
+      if (!b || !(plane || (l.how === 'en train' && (f.dep || f.no)))) return;
+      const dep = f.dep ? parseHHMM(f.dep) : t0 + (p.duration || 0);
+      const note = [[plane ? 'Vol' : 'Train', f.no], [plane ? 'Porte' : 'Voie', f.gate], ['Voiture', !plane && f.car], ['Place', f.seat], ['Résa', f.ref]]
+        .filter(([, v]) => v).map(([k, v]) => k + ' ' + v).join(', ');
+      // l'alarme laisse le temps d'aller à la gare, ou à l'aéroport et de passer la sécurité
+      add(punchKey(p, b), icsStamp(p, d.date, dep), icsStamp(b, d.date, r.arrivals[i + 1]), (plane ? 'Vol ' : 'Train ') + p.name + ' → ' + b.name, p.name, note, plane ? 180 : 60);
+    });
+    slotsOf(d).filter((x) => x.at && !x.flight).forEach((x) => {
+      const t0 = parseHHMM(x.at); const p = list.filter((_, i) => r.arrivals[i] <= t0).pop() || list[0];   // le fuseau du lieu où l'on est
+      add(x.id, icsStamp(p, d.date, t0), icsStamp(p, d.date, x.end ? parseHHMM(x.end) : t0 + 30), x.text, '', x.note, 30);
+    });
+  }
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Maggie Monde//FR', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n')
+    .replace(/(.{74})(?=.)/gu, '$1\r\n ');   // lignes pliées (shortcut: compte en caractères, pas en octets ; les agendas l'acceptent)
+  const name = (t.name || 'voyage').replace(/[^\p{L}\d]+/gu, '-') + '.ics';
+  // iPhone : le fichier ouvert dans Safari propose « Tout ajouter » ; ailleurs, le fichier téléchargé s'ouvre avec l'agenda
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) return window.open('data:text/calendar;charset=utf-8,' + encodeURIComponent(ics));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new File([ics], name, { type: 'text/calendar' })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(ev.length + ' rendez-vous prêts : ouvrez le fichier pour les ajouter à l\'agenda', 5000);
 }
 async function importData(e) {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
