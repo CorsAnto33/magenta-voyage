@@ -154,6 +154,8 @@ Disponibles : `pencil` (modifier), `trash` (supprimer), `map` (voir sur la carte
 - Changer un picto : remplacer le `<path>` de son `<symbol>` dans index.html. Tous les écrans suivent.
 - Ajouter un picto : nouveau `<symbol id="i-nom" viewBox="0 0 24 24">` dans le même style (trait seul, 1 ou 2 chemins).
 - Un bouton-picto fait au moins `--tap-size` (36 px) et a toujours un `aria-label` en français.
+- Zone touchable d'au moins `--tap-min` (44 px) : les petits boutons gardent leur dessin, un `::before` invisible agrandit la zone (style.css). Une punaise choisie se soulève du papier (ombre plus loin), jamais de halo lumineux.
+- Petit texte (≤ 16 px) en `--ink-soft` au plus clair ; `--ink-quiet` seulement pour les grands titres à la main, `--ink-faint` jamais pour du texte à lire.
 
 ## 8. Composants
 

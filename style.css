@@ -37,7 +37,10 @@ a { color: var(--magenta); }
 .wc-pin .num { position: absolute; z-index: 2; transform: translateZ(0); left: 4px; width: 26px; top: 4px; height: 22px; display: grid; place-items: center; text-shadow: 0 0 3px rgb(var(--paper-rgb) / .85); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); line-height: 1; color: var(--ink); }
 .wc-pin .pin-body, .wc-pin .pin-shadow { transform-origin: 24px 56px; }
 .wc-pin .num { transform-origin: 20px 52px; } /* même pivot : la pointe de l'aiguille */
-.wc-pin.selected .pin-body { filter: drop-shadow(0 0 4px var(--shine)) drop-shadow(0 0 2px var(--magenta)); }
+/* punaise choisie : à moitié retirée du papier, comme sous les doigts (pas de halo) */
+.wc-pin .pin-body, .wc-pin .num, .wc-pin .pin-shadow { transition: transform var(--dur-fast); }
+.wc-pin.selected .pin-body, .wc-pin.selected .num { transform: translateY(-5px); }
+.wc-pin.selected .pin-shadow { transform: translate(3px, 1px) scale(1.15); }
 /* lieu visité : la tête pâlit, le numéro est barré, un petit trait d'encre comme coché à la main */
 .wc-pin.done .pin-head { fill-opacity: .5; }
 .wc-pin.done .num { text-decoration: line-through; text-decoration-thickness: 2px; opacity: .7; }
@@ -122,13 +125,16 @@ h3:first-child { margin-top: var(--space-3); }
 .ic { width: var(--icon-size); height: var(--icon-size); fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 .icon-btn { border: 0; background: transparent; width: var(--tap-size); height: var(--tap-size); display: inline-grid; place-items: center; color: var(--ink-soft); flex: none; border-radius: var(--radius-icon-btn); }
 .icon-btn:hover { color: var(--ink); }
+/* zone touchable d'au moins --tap-min autour des petits boutons, le dessin ne bouge pas */
+:where(.icon-btn, .tabs button, .mode, .nav-modes button, .text-link, .btn, .add-link, .ag-tabs button, .dc-go, .country-head) { position: relative; }
+:where(.icon-btn, .tabs button, .mode, .nav-modes button, .text-link, .btn, .add-link, .ag-tabs button, .dc-go, .country-head)::before { content: ''; position: absolute; inset: min(0px, (100% - var(--tap-min)) / 2) min(0px, (100% - var(--tap-min)) / 2); }
 .icon-btn:disabled { opacity: .25; }
 select, input[type=text], input[type=date], input[type=number], input[type=time], #modalForm input[type=search], textarea { border: var(--border) solid var(--c-field-border); border-radius: var(--radius-field); padding: var(--space-4) var(--space-5); background: var(--c-field-bg); font-size: var(--text-lg); max-width: 100%; }
 #modalForm .row > input.grow { min-width: 0; }
 textarea { width: 100%; min-height: 76px; }
 .modes { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-6); margin: var(--space-5) 0 var(--space-3); }
 .modes-label { font-family: var(--font-hand); font-weight: var(--weight-semi); font-size: var(--hand-sm); color: var(--ink-soft); margin-right: var(--space-1); }
-.mode { border: 0; background: transparent; padding: var(--space-2) var(--space-1) var(--space-3); font-weight: var(--weight-bold); font-size: var(--text-md); color: var(--ink-quiet); }
+.mode { border: 0; background: transparent; padding: var(--space-2) var(--space-1) var(--space-3); font-weight: var(--weight-bold); font-size: var(--text-md); color: var(--ink-soft); }
 .mode.active { color: var(--ink); background: var(--brush) center bottom / 100% 8px no-repeat; }
 .add-link { display: block; border: 0; background: none; padding: var(--space-2) 0 var(--space-1); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-md); color: var(--magenta); }
 select.assign { border: 0; border-bottom: var(--border) dashed var(--ink-faint); border-radius: 0; background: transparent; padding: var(--space-1) var(--space-2); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); color: var(--magenta); max-width: 42%; }
@@ -241,7 +247,7 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
 .photos .strip { display: flex; gap: var(--space-3); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: var(--space-2); }
 .photos .strip a { flex: none; scroll-snap-align: start; }
 .photos .strip img { height: 96px; width: auto; max-width: 160px; object-fit: cover; border-radius: var(--radius-thumb); display: block; background: var(--paper-2); }
-.photos .credit { font-size: var(--text-2xs); color: var(--ink-faint); }
+.photos .credit { font-size: var(--text-2xs); color: var(--ink-soft); }
 .photos .text-link { align-self: flex-start; padding-left: 0; }
 .pop-photo:empty { display: none; }
 .pop-photo img { display: block; width: 100%; height: 120px; object-fit: cover; border-radius: var(--radius-photo-sm); margin-bottom: var(--space-4); }

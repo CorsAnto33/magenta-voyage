@@ -197,7 +197,8 @@
   --icon-size: 20px;
   --icon-size-sm: 15px;
   --icon-stroke: 1.6;
-  --tap-size: 36px;       /* zone de toucher minimale d'un bouton-picto */
+  --tap-size: 36px;       /* taille dessinée d'un bouton-picto */
+  --tap-min: 44px;        /* zone touchable minimale (agrandie sans changer le dessin, style.css) */
   --fab-size: 46px;
 
   /* =========== 10. MOUVEMENT =========== */

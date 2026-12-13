@@ -48,7 +48,7 @@
 .journal-text { min-height: 70px; background: rgb(255 255 255 / .75); font-size: 15px; }
 .my-photos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: stretch; }
 .my-photo { border: 0; padding: 0; background: none; flex: none; }
-.my-photo img { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-thumb); box-shadow: 0 1px 3px rgb(var(--ink-rgb) / .18); }
+.my-photo img { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-thumb); box-shadow: 1px 1px 3px rgb(var(--ink-rgb) / .18); }
 #modalForm .add-photo, .add-photo { flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 72px; height: 72px; flex: none; cursor: pointer;
   border: 1.5px dashed var(--ink-faint); border-radius: var(--radius-thumb); color: var(--magenta); font-family: var(--font-hand); font-weight: 700; font-size: 17px; line-height: 1; }
 .add-photo .ic { width: 24px; height: 24px; color: var(--magenta); }
@@ -115,7 +115,7 @@ html:has(body.voir) { overflow: auto; height: auto; }
 .voir-kicker { font-family: var(--font-hand); font-weight: 600; font-size: 22px; color: var(--ink-soft); }
 .voir-head h1 { display: inline-block; margin: 2px 0 6px; padding: 2px 22px 4px; transform: rotate(-1.2deg); font-family: var(--font-hand); font-weight: 700; font-size: var(--hand-display); line-height: 1.1;
   background: var(--wash-tape); }
-.voir-map { height: 46vh; min-height: 260px; margin: 12px 0 18px; border-radius: 18px 12px 20px 10px / 12px 20px 10px 18px; overflow: hidden; box-shadow: 0 4px 16px rgb(var(--ink-rgb) / .14); }
+.voir-map { height: 46vh; min-height: 260px; margin: 12px 0 18px; border-radius: 18px 12px 20px 10px / 12px 20px 10px 18px; overflow: hidden; box-shadow: 2px 4px 16px rgb(var(--ink-rgb) / .14); }
 .voir .place .info { cursor: pointer; }
 .voir .place .name { white-space: normal; }
 .voir-note { font-size: var(--text-sm); color: var(--ink); white-space: pre-wrap; margin-top: 2px; }

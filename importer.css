@@ -48,7 +48,7 @@ dialog:has(.paste-form) { width: min(96vw, 560px); }
 button.pv-where { cursor: pointer; }
 .pv-where .ic { flex: none; width: 15px; height: 15px; stroke: var(--pencil); margin-top: 1px; }
 .pv-where em { font-style: normal; color: var(--magenta); }
-.pv-wait { color: var(--ink-faint); font-style: italic; }
+.pv-wait { color: var(--ink-soft); font-style: italic; }
 .pv-note, .pv-none { color: var(--pencil); font-family: var(--font-hand); font-weight: var(--weight-semi); font-size: var(--hand-xs); line-height: 1.1; }
 .pv-none u { color: var(--magenta); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 /* la punaise trouvée : la même que sur la carte, en tout petit, à la couleur du jour */

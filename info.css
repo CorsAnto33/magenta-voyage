@@ -43,7 +43,7 @@
 .wx-postit p { margin: 0; font-family: var(--font-hand); font-weight: var(--weight-semi); font-size: var(--hand-sm); line-height: 1.15; color: var(--ink); }
 .wx-postit .text-link { padding-left: 0; font-family: var(--font-text); }
 /* ---------- horaires sous chaque visite ---------- */
-.oh-line { font-size: var(--text-xs); color: var(--ink-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oh-line { font-size: var(--text-xs); color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oh-warn .oh-move { display: inline-block; padding: 0; font-size: var(--text-xs); white-space: nowrap; }
 /* ---------- note scotchée « hors ligne » en haut du planning ---------- */
 .off-note { position: relative; margin: var(--space-6, 12px) var(--space-2, 4px) var(--space-7, 14px); padding: var(--space-7, 14px) var(--space-7, 14px) var(--space-4, 8px);
@@ -52,7 +52,7 @@
 .off-note p { margin: 0 0 var(--space-4, 8px); font-size: var(--text-md); }
 .off-note b { font-family: var(--font-hand); font-size: var(--hand-sm); }
 .off-note .off-status:empty { display: none; }
-.off-ok { margin: var(--space-4, 8px) var(--space-2, 4px); font-size: var(--text-xs); color: var(--ink-quiet); }
+.off-ok { margin: var(--space-4, 8px) var(--space-2, 4px); font-size: var(--text-xs); color: var(--ink-soft); }
 /* ---------- étiquette « sans réseau » ---------- */
 .net-label { position: fixed; z-index: 1500; top: calc(var(--topbar-bottom, 64px) + 6px); left: 50%; translate: -50% 0; rotate: -1deg; width: max-content; max-width: calc(100vw - 100px);
   padding: var(--space-2, 4px) var(--space-6, 12px); background: var(--wash-label); filter: var(--shadow-tape); pointer-events: none;

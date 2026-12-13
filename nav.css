@@ -54,7 +54,7 @@ body.navigating .toast { top: auto; bottom: calc(190px + var(--safe-bottom)); }
 .nav-row { display: flex; align-items: center; gap: var(--space-3); border-top: 1px dashed rgb(var(--ink-rgb) / .16); padding-top: var(--space-2); }
 .nav-row .grow { flex: 1; }
 .nav-modes { display: flex; gap: var(--space-5); }
-.nav-modes button { border: 0; background: transparent; padding: var(--space-3) var(--space-1) var(--space-4); font-weight: var(--weight-bold); font-size: var(--text-md); color: var(--ink-quiet); }
+.nav-modes button { border: 0; background: transparent; padding: var(--space-3) var(--space-1) var(--space-4); font-weight: var(--weight-bold); font-size: var(--text-md); color: var(--ink-soft); }
 .nav-modes button.active { color: var(--ink); background: var(--brush) center bottom / 100% 8px no-repeat; }
 .nav-gmaps-now { display: none; }
 /* à vol d'oiseau (pas de réseau, ou trop loin) : « À pied / Transports » n'a pas de sens, Google Maps prend leur place */
@@ -69,7 +69,7 @@ body.navigating .toast { top: auto; bottom: calc(190px + var(--safe-bottom)); }
 .nav-list li { display: grid; grid-template-columns: 26px 1fr auto; gap: var(--space-5); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid rgb(var(--ink-rgb) / .07); font-size: var(--text-sm); }
 .nav-list li svg { width: 24px; height: 24px; color: var(--ink-soft); }
 .nav-list li small { display: block; color: var(--ink-soft); font-size: var(--text-xs); }
-.nav-list li em { font-style: normal; color: var(--ink-quiet); font-size: var(--text-xs); }
+.nav-list li em { font-style: normal; color: var(--ink-soft); font-size: var(--text-xs); }
 .nav-list li.past { opacity: .4; }
 .nav-list li.now { font-weight: var(--weight-bold); }
 .nav-list li.now svg { color: var(--magenta); }

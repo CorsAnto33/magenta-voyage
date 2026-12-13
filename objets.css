@@ -22,7 +22,7 @@ path.yarn-strands.yarn-new { stroke-dasharray: none; stroke-dashoffset: 0; opaci
    Chaque trajet en train ou en avion du planning est un billet : trajet à gauche, talon perforé à droite.
    On touche le talon une fois le trajet fait : le composteur le poinçonne et imprime la date. */
 .leg:has(.ticket) { padding-top: 5px; padding-bottom: 5px; }
-.ticket { flex: 1; min-width: 0; max-width: 360px; filter: drop-shadow(0 1px 1px rgb(var(--ink-rgb) / .14)) drop-shadow(0 3px 6px rgb(var(--ink-rgb) / .1));
+.ticket { flex: 1; min-width: 0; max-width: 360px; filter: drop-shadow(1px 1px 1px rgb(var(--ink-rgb) / .14)) drop-shadow(2px 3px 6px rgb(var(--ink-rgb) / .1));
   transform: rotate(-.6deg); }
 .leg:nth-child(4n) .ticket { transform: rotate(.5deg); }
 .ticket-paper { display: flex; align-items: stretch; min-height: 48px; border-radius: 3px; color: var(--ink);
@@ -132,9 +132,9 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
 .al-leaf.turning { transition: transform var(--album-turn) cubic-bezier(.45, .05, .3, 1); }
 .al-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden;
   background: var(--grain), var(--album-page); border-radius: 1px 4px 4px 1px;
-  box-shadow: inset 10px 0 14px -8px rgb(var(--ink-rgb) / .22), 0 2px 6px rgb(var(--ink-rgb) / .18);
+  box-shadow: inset 10px 0 14px -8px rgb(var(--ink-rgb) / .22), 1px 2px 6px rgb(var(--ink-rgb) / .18);
   display: flex; flex-direction: column; padding: 7% 8% 6% 10%; }
-.al-backside { transform: rotateY(180deg); border-radius: 4px 1px 1px 4px; box-shadow: inset -10px 0 14px -8px rgb(var(--ink-rgb) / .22), 0 2px 6px rgb(var(--ink-rgb) / .18); }
+.al-backside { transform: rotateY(180deg); border-radius: 4px 1px 1px 4px; box-shadow: inset -10px 0 14px -8px rgb(var(--ink-rgb) / .22), 1px 2px 6px rgb(var(--ink-rgb) / .18); }
 /* la lumière sur la page qui se soulève */
 .al-face::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--shade, 0);
   background: linear-gradient(90deg, rgb(var(--ink-rgb) / .45), rgb(var(--ink-rgb) / .05) 60%, rgb(255 255 255 / .25)); }
@@ -142,7 +142,7 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
 
 /* couverture en toile, étiquette collée */
 .al-cover, .al-back, .al-cover-in { background: var(--album-cloth-weave), var(--album-cloth); padding: 0; }
-.al-cover { box-shadow: inset 14px 0 0 rgb(var(--ink-rgb) / .12), inset 16px 0 6px -2px rgb(var(--ink-rgb) / .15), 0 4px 14px rgb(var(--ink-rgb) / .3); justify-content: center; align-items: center; }
+.al-cover { box-shadow: inset 14px 0 0 rgb(var(--ink-rgb) / .12), inset 16px 0 6px -2px rgb(var(--ink-rgb) / .15), 2px 4px 14px rgb(var(--ink-rgb) / .3); justify-content: center; align-items: center; }
 .al-cover-in { background: var(--grain), var(--album-page); filter: brightness(.97); }
 .al-cover-label { width: 72%; padding: 16px 14px 18px; text-align: center; background: var(--grain), var(--album-page); transform: rotate(-1.5deg);
   font-family: var(--font-hand); font-weight: 700; font-size: clamp(28px, 7.5vw, 40px); line-height: 1.05; color: var(--ink);
@@ -157,7 +157,7 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
 .al-photos { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; align-items: center; gap: 6%; }
 .al-photo { margin: 0; min-height: 0; max-height: 48%; display: flex; justify-content: center; transform: rotate(var(--r, 0deg)); }
 .al-n1 .al-photo { max-height: 82%; }
-.al-frame { position: relative; display: block; max-height: 100%; padding: 4px; background: var(--album-mat); box-shadow: 0 1px 2px rgb(var(--ink-rgb) / .25), 0 3px 8px rgb(var(--ink-rgb) / .12); }
+.al-frame { position: relative; display: block; max-height: 100%; padding: 4px; background: var(--album-mat); box-shadow: 1px 1px 2px rgb(var(--ink-rgb) / .25), 2px 3px 8px rgb(var(--ink-rgb) / .12); }
 .al-frame img { display: block; max-width: 100%; max-height: calc(var(--pw) * var(--album-ratio) * .28); object-fit: contain; pointer-events: none; }
 .al-n1 .al-frame img { max-height: calc(var(--pw) * var(--album-ratio) * .56); }
 .al-photo { max-width: 100%; }
@@ -176,10 +176,10 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
 .env-overlay { position: fixed; inset: 0; z-index: calc(var(--z-toast) + 10); display: grid; place-items: center; pointer-events: none;
   background: rgb(var(--ink-rgb) / .18); animation: env-fade 2.2s ease both; }
 .env { position: relative; width: var(--env-w); height: calc(var(--env-w) * .62); perspective: 900px;
-  animation: env-fly 2.2s cubic-bezier(.5, 0, .3, 1) both; filter: drop-shadow(0 8px 18px rgb(var(--ink-rgb) / .3)); }
+  animation: env-fly 2.2s cubic-bezier(.5, 0, .3, 1) both; filter: drop-shadow(4px 8px 18px rgb(var(--ink-rgb) / .3)); }
 .env-back { position: absolute; inset: 0; background: var(--grain), var(--env-inside); border-radius: 3px; }
 .env-card { position: absolute; left: 7%; right: 7%; top: 8%; height: 84%; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px;
-  padding: 10px 16px; background: var(--grain), var(--paper); border-radius: 2px; box-shadow: 0 1px 3px rgb(var(--ink-rgb) / .2);
+  padding: 10px 16px; background: var(--grain), var(--paper); border-radius: 2px; box-shadow: 1px 1px 3px rgb(var(--ink-rgb) / .2);
   background-image: var(--wash-sheet), var(--grain); animation: env-card 2.2s var(--ease-paper) both; }
 .env-card b { font-family: var(--font-hand); font-size: var(--hand-lg); line-height: 1.05; color: var(--ink); padding-right: 46px; }
 .env-card span:last-child { font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); color: var(--ink-soft); }
@@ -195,7 +195,7 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
   clip-path: polygon(0 0, 100% 0, 50% 100%); transform: rotateX(180deg); animation: env-flap 2.2s ease-in-out both; }
 .env-seal { position: absolute; left: 50%; top: 60%; z-index: 4; width: 40px; height: 38px; margin: -19px 0 0 -20px; display: grid; place-items: center;
   border-radius: var(--radius-drop); background: radial-gradient(circle at 38% 34%, rgb(255 255 255 / .35), transparent 45%), var(--env-seal);
-  box-shadow: inset 0 0 0 4px rgb(var(--ink-rgb) / .15), 0 2px 3px rgb(var(--ink-rgb) / .35);
+  box-shadow: inset 0 0 0 4px rgb(var(--ink-rgb) / .15), 1px 2px 3px rgb(var(--ink-rgb) / .35);
   font-family: var(--font-hand); font-weight: 700; font-size: 24px; color: rgb(255 255 255 / .55); text-shadow: 0 -1px 0 rgb(var(--ink-rgb) / .4);
   animation: env-seal 2.2s ease-out both; }
 @keyframes env-fade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
@@ -233,7 +233,7 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
     var(--grain), var(--agenda-paper);
   border-radius: 2px 3px 5px 3px;
   /* deux ou trois pages en dessous, décalées comme un vrai agenda */
-  box-shadow: 0 1px 2px rgb(var(--ink-rgb) / .14), 2px 3px 0 -1px var(--agenda-paper), 2px 3px 1px -.5px rgb(var(--ink-rgb) / .12),
+  box-shadow: 1px 1px 2px rgb(var(--ink-rgb) / .14), 2px 3px 0 -1px var(--agenda-paper), 2px 3px 1px -.5px rgb(var(--ink-rgb) / .12),
     4px 6px 0 -2px var(--agenda-paper), 4px 6px 2px -1.5px rgb(var(--ink-rgb) / .1), 0 8px 16px rgb(var(--ink-rgb) / .08); }
 .agenda > .day::before { display: none; }
 .agenda .day-head { align-items: flex-start; padding-bottom: 6px; border-bottom: 1.5px solid color-mix(in srgb, var(--day) 60%, transparent); margin-bottom: 4px; }
@@ -262,7 +262,7 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
 /* ---------- la corbeille : on froisse et on jette (crumple dans app.js) ----------
    0 → .45 s la feuille se froisse en boule ; .45 → 1.2 s elle vole en arc jusqu'à la corbeille ; puis la corbeille s'en va. */
 .trash-scene { position: fixed; inset: 0; z-index: calc(var(--z-toast) + 20); pointer-events: none; }
-.trash-fly { position: fixed; animation: trash-fly 1.6s both; filter: drop-shadow(0 3px 3px rgb(var(--ink-rgb) / .3)) drop-shadow(0 10px 14px rgb(var(--ink-rgb) / .18)); }
+.trash-fly { position: fixed; animation: trash-fly 1.6s both; filter: drop-shadow(1px 3px 3px rgb(var(--ink-rgb) / .3)) drop-shadow(5px 10px 14px rgb(var(--ink-rgb) / .18)); }
 .trash-paper { width: 100%; height: 100%; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--ink);
   background: var(--wash-dialog), var(--grain), var(--paper);
   font-family: var(--font-hand); font-weight: 700; font-size: var(--hand-lg); line-height: 1.05;
@@ -311,7 +311,7 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
 }
 /* ranger une photo de l'album : un petit mot sous la photo, la photo glisse hors de la page */
 .al-photo { flex-direction: column; align-items: center; }
-.al-store { border: 0; background: none; padding: 2px 6px; margin-top: 3px; font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); line-height: 1; color: var(--ink-quiet); }
+.al-store { border: 0; background: none; padding: 2px 6px; margin-top: 3px; font-family: var(--font-hand); font-weight: 600; font-size: var(--hand-xs); line-height: 1; color: var(--ink-soft); }
 .al-store:hover { color: var(--magenta); }
 .al-photo.stored { transition: transform .4s var(--ease-paper), opacity .4s; transform: translate(30px, 40px) rotate(12deg) scale(.8); opacity: 0; }
 
@@ -423,7 +423,7 @@ dialog.nudge { animation: dlg-nudge .35s ease; }
   /* bord du bas déchiré en dents de scie, comme à la sortie de la caisse */
   -webkit-mask: linear-gradient(#000, #000) top / 100% calc(100% - 7px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 7px repeat-x;
   mask: linear-gradient(#000, #000) top / 100% calc(100% - 7px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 7px repeat-x; }
-.receipts { filter: drop-shadow(0 1px 1px rgb(var(--ink-rgb) / .16)) drop-shadow(0 4px 8px rgb(var(--ink-rgb) / .1)); }
+.receipts { filter: drop-shadow(1px 1px 1px rgb(var(--ink-rgb) / .16)) drop-shadow(2px 4px 8px rgb(var(--ink-rgb) / .1)); }
 .receipt-slip.budget-day::before { display: none; }
 /* les tickets d'en dessous dépassent un peu de la liasse */
 .rc-under { position: absolute; inset: 6px -5px -7px 7px; background: var(--receipt-paper); filter: brightness(.97); transform: rotate(2.2deg); transform-origin: 10% 0;
@@ -432,7 +432,7 @@ dialog.nudge { animation: dlg-nudge .35s ease; }
 .rc-under-2 { inset: 10px 6px -12px -4px; transform: rotate(-1.8deg); filter: brightness(.94); }
 /* l'agrafe, en haut à gauche, qui traverse toute la liasse */
 .staple { position: absolute; z-index: 3; left: 14px; top: 9px; width: 30px; height: 4px; border-radius: 2px; background: var(--staple); transform: rotate(-32deg);
-  box-shadow: 0 1px 1px rgb(var(--ink-rgb) / .35), 0 0 0 .5px rgb(var(--ink-rgb) / .2); }
+  box-shadow: 1px 1px 1px rgb(var(--ink-rgb) / .35), 0 0 0 .5px rgb(var(--ink-rgb) / .2); }
 .staple::before, .staple::after { content: ""; position: absolute; top: 1px; width: 3px; height: 3px; border-radius: 50%; background: rgb(var(--ink-rgb) / .25); }
 .staple::before { left: -1px; } .staple::after { right: -1px; }
 .rc-head { flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 0 0 var(--space-4); margin-bottom: var(--space-3); border-bottom: 1.5px dashed rgb(var(--ink-rgb) / .35);
@@ -537,7 +537,7 @@ button.slot:hover .slot-text { text-decoration: underline; text-decoration-color
 .poch-ticket { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 56px; margin-bottom: -16px; padding: var(--space-4) var(--space-6) 22px;
   border: 0; text-align: left; cursor: pointer; rotate: calc((var(--i) - 1) * .7deg); translate: calc(var(--i) * 3px) 0;
   background: linear-gradient(90deg, var(--day) 0 5px, transparent 5px), var(--grain), var(--agenda-paper);
-  border-radius: 3px; box-shadow: 0 1px 2px rgb(var(--ink-rgb) / .16), 1px 3px 6px rgb(var(--ink-rgb) / .1); transition: translate .18s ease; }
+  border-radius: 3px; box-shadow: 1px 1px 2px rgb(var(--ink-rgb) / .16), 1px 3px 6px rgb(var(--ink-rgb) / .1); transition: translate .18s ease; }
 .poch-ticket:hover, .poch-ticket:focus-visible { translate: calc(var(--i) * 3px) -4px; }
 .poch-label { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-sm); color: var(--ink); }
 .poch-ticket small { font-size: var(--text-xs); color: var(--ink-soft); }
