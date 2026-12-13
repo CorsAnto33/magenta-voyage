@@ -1,9 +1,11 @@
 {
-  // Hébergement Cloudflare (gratuit) de maggiemonde.fr : simple dossier de fichiers, sans programme côté serveur.
+  // Hébergement Cloudflare (gratuit) de maggiemonde.fr : un dossier de fichiers + worker.js (renouvelle l'accès au Drive).
   "name": "maggiemonde",
   "compatibility_date": "2026-12-01",
+  "main": "worker.js",
   "assets": {
     "directory": "./",
+    "binding": "ASSETS",
     // garder les adresses telles quelles (index.html, voir.html) : le service worker les met en cache sous ces noms
     "html_handling": "none"
   }

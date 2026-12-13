@@ -7,3 +7,4 @@ wrangler.jsonc
 README.md
 DESIGN.md
 icons/source
+worker.js
