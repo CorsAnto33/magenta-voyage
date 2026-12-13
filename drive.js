@@ -28,20 +28,27 @@ function loadGis() {
   }));
 }
 const tokenOk = () => drive.token && drive.exp > Date.now() + 60000;
-/** Demande un jeton d'accès (une fenêtre Google s'ouvre : à appeler depuis un appui sur un bouton). */
+const TOKEN_URL = '/google-token';  // worker.js : garde le secret Google, donne un accès renouvelable sans fenêtre
+const setToken = (j) => { drive.on = true; drive.token = j.access_token; drive.exp = Date.now() + (j.expires_in || 3600) * 1000; if (j.refresh_token) drive.refresh = j.refresh_token; driveStore(); };
+async function askToken(body) {
+  const j = await (await fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  if (j.error === 'invalid_grant') { delete drive.refresh; driveStore(); }  // accès retiré par Google : il faudra appuyer une fois
+  if (!j.access_token) throw new Error(j.error || 'refus');
+  setToken(j);
+}
+/** Accès expiré : renouvelé en silence quand cet appareil a déjà dit oui une fois (sinon il faudra un appui). */
+const renew = () => drive.refresh && navigator.onLine ? askToken({ refresh: drive.refresh }).catch(() => {}) : null;
+/** Demande l'accès (une fenêtre Google s'ouvre : à appeler depuis un appui sur un bouton). */
 async function connectDrive(first = false) {
   await loadGis();
+  const server = await fetch(TOKEN_URL).then((r) => r.ok, () => false);  // ancienne adresse ou secret absent : accès d'une heure
   return new Promise((res, rej) => {
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: GOOGLE_CLIENT_ID, scope: DRIVE_SCOPE, hint: drive.email || undefined,
-      callback: (r) => {
-        if (r.error || !r.access_token) return rej(new Error(r.error || 'refus'));
-        drive.on = true; drive.token = r.access_token; drive.exp = Date.now() + (r.expires_in || 3600) * 1000; driveStore();
-        res();
-      },
-      error_callback: (e) => rej(new Error(e?.type || 'fenêtre fermée')),
-    });
-    client.requestAccessToken({ prompt: first ? 'consent' : '' });
+    const cfg = { client_id: GOOGLE_CLIENT_ID, scope: DRIVE_SCOPE, hint: drive.email || undefined,
+      error_callback: (e) => rej(new Error(e?.type || 'fenêtre fermée')) };
+    if (server) return google.accounts.oauth2.initCodeClient({ ...cfg, ux_mode: 'popup',
+      callback: (r) => r.code ? askToken({ code: r.code }).then(res, rej) : rej(new Error(r.error || 'refus')) }).requestCode();
+    google.accounts.oauth2.initTokenClient({ ...cfg,
+      callback: (r) => r.access_token ? (setToken(r), res()) : rej(new Error(r.error || 'refus')) }).requestAccessToken({ prompt: first ? 'consent' : '' });
   });
 }
 async function api(url, opt = {}) {
@@ -125,7 +132,9 @@ async function runDrive() {
   for (const t of state.trips) for (const ph of t.loosePhotos || []) if (!have.has(ph.id) && !skipped.has(ph.id)) missing.push([null, ph, t.id]);
   driveInfo.pending = pending.length; driveInfo.missing = missing.length;
   const dels = delQueue();
-  if ((!pending.length && !missing.length && !dels.length) || !navigator.onLine || !tokenOk()) return refreshUi();
+  if (!pending.length && !missing.length && !dels.length) return refreshUi();
+  if (!tokenOk()) await renew();
+  if (!navigator.onLine || !tokenOk()) return refreshUi();
   driveInfo.busy = true; driveInfo.error = ''; refreshUi();
   try {
     for (const id of dels) { await api(DRIVE_API + 'files/' + encodeURIComponent(id), { method: 'DELETE' }); setDelQueue(delQueue().filter((x) => x !== id)); }
@@ -156,14 +165,15 @@ function section() {
     <p class="muted">Vos photos du carnet partent dans un dossier « Magenta Voyage » de votre Google Drive (15 Go gratuits), en bonne qualité. Vous les retrouvez sur vos autres appareils. Sans réseau, ou en Chine, elles attendent sur le téléphone et partent au retour. L'app ne voit que les photos qu'elle a mises sur le Drive.</p>
     <button class="btn" id="driveOn">Relier mon Google Drive</button></div>`;
   const waiting = driveInfo.pending + driveInfo.missing;
+  const ask1 = !tokenOk() && !drive.refresh && waiting;  // seul cas où il faut un appui
   const state1 = driveInfo.busy ? 'Envoi en cours…'
-    : !tokenOk() && waiting ? (driveInfo.pending ? driveInfo.pending + ' photo' + (driveInfo.pending > 1 ? 's attendent' : ' attend') + ' l\'envoi.' : 'Des photos de vos autres appareils attendent.')
+    : ask1 ? (driveInfo.pending ? driveInfo.pending + ' photo' + (driveInfo.pending > 1 ? 's attendent' : ' attend') + ' l\'envoi.' : 'Des photos de vos autres appareils attendent.')
     : waiting ? waiting + ' photo' + (waiting > 1 ? 's' : '') + ' en attente du réseau.'
     : 'Toutes les photos sont sauvegardées' + (drive.at ? ' (dernier envoi le ' + new Date(drive.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + new Date(drive.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ')' : '') + '.';
   return `<div id="driveBox"><h3>Photos sur Google Drive</h3>
     <p class="muted">${esc(state1)}${driveInfo.error ? ' Dernier essai : ' + esc(driveInfo.error) + '.' : ''}</p>
     <div class="row wrap">
-      ${!tokenOk() && waiting ? '<button class="btn" id="driveGo">Envoyer maintenant</button>' : ''}
+      ${ask1 ? '<button class="btn" id="driveGo">Envoyer maintenant</button>' : ''}
       ${drive.folder ? `<a class="text-link" href="https://drive.google.com/drive/folders/${esc(drive.folder)}" target="_blank" rel="noopener">Ouvrir le dossier</a>` : ''}
       <button class="btn danger" id="driveOff">Ne plus sauvegarder sur cet appareil</button>
     </div></div>`;
