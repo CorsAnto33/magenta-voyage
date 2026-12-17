@@ -23,6 +23,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="maggiemonde.fr" />
+                <!-- seulement ces pages : maggiemonde.fr/android doit rester un téléchargement dans Chrome -->
+                <data android:path="/" />
+                <data android:path="/index.html" />
+                <data android:path="/voir.html" />
             </intent-filter>
             <!-- « Partager » depuis Google Maps, un site… : le texte part dans la recherche de lieux -->
             <intent-filter>
