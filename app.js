@@ -1538,7 +1538,7 @@ function renderPlan() {
     };
     if (list.length < 2) {
       const end = setArrivals([]);
-      if (totalEl) totalEl.innerHTML = list.length ? `<b>${fmtDur(visit)}</b> de visite. Fin vers <b>${frHour(end)}</b>.` : '';
+      if (totalEl) totalEl.innerHTML = (list.length ? `<b>${fmtDur(visit)}</b> de visite. Fin vers <b>${frHour(end)}</b>.` : '') + stepsHtml(d, 0);
       return;
     }
     const r = await legsFor(list, state.mode, false);
@@ -1556,9 +1556,17 @@ function renderPlan() {
     });
     const end = setArrivals(r.legs);
     if (totalEl) totalEl.innerHTML = `${approx ? 'Environ ' : ''}<b>${fmtDur(travel)}</b> de trajet et <b>${fmtDur(visit)}</b> de visites. Fin de journée vers <b>${frHour(end)}</b>.` +
-      // shortcut: une app web ne lit pas le podomètre du téléphone ; on compte ~1 400 pas par km marché entre les visites (sans la marche dans les musées ni vers les gares)
-      (walk ? `<span class="day-steps">Environ <b>${(Math.round(walk * 1.4 / 100) * 100).toLocaleString('fr-FR')} pas</b> à pied entre les visites (${fmtDist(walk)}).</span>` : '');
+      stepsHtml(d, walk);
   });
+}
+
+// shortcut: sans l'app Android (ou pour un jour pas encore vécu), on compte ~1 400 pas par km marché entre les visites, sans la marche dans les musées ni vers les gares
+function stepsHtml(d, walk) {
+  let real; try { real = JSON.parse(localStorage.mvSteps || '{}')[d.date]; } catch (e) {}
+  const txt = real ? `<b>${(+real).toLocaleString('fr-FR')} pas</b> faits ce jour-là, d'après le téléphone.`
+    : walk ? `Environ <b>${(Math.round(walk * 1.4 / 100) * 100).toLocaleString('fr-FR')} pas</b> à pied entre les visites (${fmtDist(walk)}).` : '';
+  const upd = localStorage.mvAndroid === '1' && d.date && d.date <= localISO() ? ' <a class="text-link" href="intent://pas#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end">Mettre à jour mes pas</a>' : '';
+  return txt || upd ? `<span class="day-steps">${txt}${upd}</span>` : '';
 }
 
 /* ---- le billet : chaque trajet en train (ou en avion) du planning a son billet, qu'on composte une fois fait ----
@@ -2157,7 +2165,18 @@ $('#installHint').addEventListener('click', async (e) => {
 
 /* ================= start ================= */
 setSheet('half');
+// l'app Android passe les pas du jour dans l'adresse : #pas=2026-12-14.12345,... (au lancement ou app déjà ouverte)
+function stepsFromHash() {
+  const m = location.hash.match(/^#pas=([\d.,-]+)$/); if (!m) return;
+  let all = {}; try { all = JSON.parse(localStorage.mvSteps || '{}'); } catch (e) {}
+  m[1].split(',').forEach((x) => { const [k, n] = x.split('.'); if (/^\d{4}-\d\d-\d\d$/.test(k) && n) all[k] = +n; });
+  localStorage.mvSteps = JSON.stringify(all); localStorage.mvAndroid = '1';
+  history.replaceState(null, '', location.pathname + location.search);
+  renderAll();
+}
+window.addEventListener('hashchange', stepsFromHash);
 renderAll();
+stepsFromHash();
 setTimeout(() => syncNow(), 1500);
 setTimeout(syncPoll, 15000);
 setTimeout(() => fitAll(), 200);

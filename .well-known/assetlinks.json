@@ -1,0 +1,5 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": { "namespace": "android_app", "package_name": "fr.maggiemonde.app",
+    "sha256_cert_fingerprints": ["00:DD:FA:6D:40:62:06:58:FE:9B:35:37:C3:DD:E1:E9:52:7C:AC:D8:51:FF:ED:7E:D7:95:0C:8F:59:1C:37:CE"] }
+}]

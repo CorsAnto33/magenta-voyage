@@ -1,0 +1,69 @@
+package fr.maggiemonde.app
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.browser.trusted.TrustedWebActivityIntentBuilder
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.lifecycle.lifecycleScope
+import com.google.androidbrowserhelper.trusted.TwaLauncher
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.Period
+
+/* L'app = le site maggiemonde.fr ouvert dans Chrome en plein écran (mis à jour avec le site, sans nouvel APK),
+   plus les vrais pas du téléphone lus dans Santé Connect et passés à la page : #pas=2026-12-14.12345,… */
+class MainActivity : ComponentActivity() {
+    private val site = "https://maggiemonde.fr/"
+    private val perm = HealthPermission.getReadPermission(StepsRecord::class)
+    private var twa: TwaLauncher? = null
+    private val ask = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { open() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (intent.action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" || intent.action == Intent.ACTION_VIEW_PERMISSION_USAGE) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site + "confidentialite.html"))); finish(); return
+        }
+        val asked = intent.scheme == "maggiemonde"   // elle a touché « Mettre à jour mes pas »
+        when (HealthConnectClient.getSdkStatus(this)) {
+            HealthConnectClient.SDK_AVAILABLE -> lifecycleScope.launch {
+                val prefs = getPreferences(MODE_PRIVATE)
+                val granted = perm in HealthConnectClient.getOrCreate(this@MainActivity).permissionController.getGrantedPermissions()
+                // on ne redemande tout seul qu'une fois : un refus est respecté jusqu'au prochain « Mettre à jour mes pas »
+                if (!granted && (asked || !prefs.getBoolean("demande", false))) {
+                    prefs.edit().putBoolean("demande", true).apply(); ask.launch(setOf(perm))
+                } else open()
+            }
+            // Android 13 et avant sans l'app Santé Connect : on propose de l'installer
+            HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> if (asked) {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata"))); finish()
+            } else open()
+            else -> open()
+        }
+    }
+
+    private fun open() = lifecycleScope.launch {
+        val steps = try { readSteps() } catch (e: Exception) { "" }   // pas d'accès ou pas de Santé Connect : le site garde son estimation
+        twa = TwaLauncher(this@MainActivity).also {
+            it.launch(TrustedWebActivityIntentBuilder(Uri.parse(site + if (steps.isEmpty()) "" else "#pas=$steps")), null, null) { finish() }
+        }
+    }
+
+    /** Les pas de chaque jour des 60 derniers jours, à l'heure du téléphone : « 2026-12-14.12345,… » */
+    private suspend fun readSteps(): String {
+        val today = LocalDate.now()
+        return HealthConnectClient.getOrCreate(this).aggregateGroupByPeriod(AggregateGroupByPeriodRequest(
+            setOf(StepsRecord.COUNT_TOTAL),
+            TimeRangeFilter.between(today.minusDays(59).atStartOfDay(), today.plusDays(1).atStartOfDay()),
+            Period.ofDays(1),
+        )).mapNotNull { r -> r.result[StepsRecord.COUNT_TOTAL]?.let { "${r.startTime.toLocalDate()}.$it" } }.joinToString(",")
+    }
+
+    override fun onDestroy() { twa?.destroy(); super.onDestroy() }
+}

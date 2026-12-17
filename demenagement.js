@@ -259,7 +259,9 @@
     if (!el) return;
     if (onNewHost) {
       // discret : un simple lien sous la sauvegarde, le déménagement ne sert qu'une fois
-      el.innerHTML = `<button class="text-link" id="moveGet" style="color:var(--ink-soft);font-weight:normal">Récupérer mes affaires de l'ancienne adresse</button>`;
+      el.innerHTML = `<button class="text-link" id="moveGet" style="color:var(--ink-soft);font-weight:normal">Récupérer mes affaires de l'ancienne adresse</button>` +
+        // l'app Android = ce site + les vrais pas ; un nouvel APK ne sert que si sa partie Android change
+        (/Android/.test(navigator.userAgent) ? `<a class="text-link" href="/android" style="color:var(--ink-soft);font-weight:normal;display:block">${localStorage.mvAndroid === '1' ? 'Mettre à jour l\'app Android' : 'Installer l\'app Android (pour compter les vrais pas)'}</a>` : '');
       $('#moveGet', el).addEventListener('click', () => askCode());
       return;
     }
