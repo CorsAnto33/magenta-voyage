@@ -11,3 +11,5 @@ worker.js
 CLAUDE.md
 android
 .github
+.claude
+.wrangler
