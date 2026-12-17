@@ -33,6 +33,17 @@
 .c-achats { background: var(--day-3, #93d0ad); }
 .c-autre { background: var(--day-8, #d8c07f); }
 
+/* ---------- métro et bus à Londres (plafond TfL) ---------- */
+.tfl-card { border-radius: var(--radius-blob); padding: var(--space-6) var(--space-7); margin: var(--space-5) 0; background: var(--wash-sky); }
+.tfl-card p { margin: var(--space-3) 0; }
+.tfl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-5); }
+.tfl-title { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-lg); }
+.tfl-head .pick .mode { font-size: var(--text-xs); }
+.tfl-btns { display: flex; flex-wrap: wrap; gap: 0 var(--space-9); }
+.tfl-btns small { font-family: var(--font-text); font-size: var(--text-xs); color: var(--ink-soft); }
+.tfl-how summary { cursor: pointer; font-weight: var(--weight-semi); color: var(--ink-soft); font-size: var(--text-sm); }
+.tfl-how p { font-size: var(--text-sm); }
+
 /* ---------- dépenses jour par jour ---------- */
 .budget-day { position: relative; margin: 4px 0 14px; padding: 2px 0 2px 14px; }
 .budget-day::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 6px; border-radius: var(--radius-stroke, 6px 3px 7px 2px); background: var(--day, var(--ink-faint)); opacity: .75; }

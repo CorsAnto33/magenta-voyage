@@ -177,6 +177,66 @@ const photoDB = (() => {
 })();
 
 /* ================= onglet ================= */
+/* ================= métro et bus à Londres : prix estimé et plafond TfL ================= */
+// Tarifs TfL de décembre 2026, en sans contact ou Oyster (une même carte toute la semaine).
+// shortcut: prix en dur, à revoir à chaque hausse TfL (mars, novembre) ; métro = prix zones 1-2 ; jours fériés comptés comme jours de semaine
+const TFL = { bus: 1.85, busDay: 5.55, busWeek: 26.10, tubePeak: 3.60, tubeOff: 3.10,
+  caps: { '1-2': [8.90, 44.70], '1-3': [10.50, 52.50], '1-4': [12.80, 64.20], '1-6': [16.30, 81.60] } };
+const tflZones = () => (TFL.caps[localStorage.getItem('mv.tflZones')] ? localStorage.getItem('mv.tflZones') : '1-2');
+const tflPeak = (d = new Date()) => { const m = d.getHours() * 60 + d.getMinutes(), w = d.getDay();
+  return w > 0 && w < 6 && ((m >= 390 && m < 570) || (m >= 960 && m < 1140)); };
+const tflMonday = (iso) => addDays(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
+const tflTrips = (from, to) => (trip().expenses || []).filter((e) => e.tfl && e.date >= from && e.date <= to);
+/** Ce que TfL prend pour les trajets d'une même semaine : plafond bus seul, plafond du jour, plafond de la semaine. */
+function tflCharged(list) {
+  const [capDay, capWeek] = TFL.caps[tflZones()]; const days = {};
+  list.forEach((e) => { const d = (days[e.date] ||= { bus: 0, tube: 0 }); d[e.tfl] += +e.fare || 0; });
+  let bus = 0, rest = 0;
+  Object.values(days).forEach((d) => { const b = Math.min(d.bus, TFL.busDay); bus += b; rest += Math.min(b + d.tube, capDay) - b; });
+  return Math.min(Math.min(bus, TFL.busWeek) + rest, capWeek);
+}
+function addTflTrip(kind) {
+  const t = trip(); const now = new Date(); const today = localISO(now);
+  const lastBus = tflTrips(today, today).filter((e) => e.tfl === 'bus' && e.fare > 0).pop();
+  // Hopper : un 2e bus dans l'heure qui suit le bus payé est gratuit
+  const fare = kind === 'tube' ? (tflPeak(now) ? TFL.tubePeak : TFL.tubeOff) : lastBus && now - lastBus.at < 3600000 ? 0 : TFL.bus;
+  const week = tflTrips(tflMonday(today), today); const before = week.reduce((s, e) => s + (+e.amount || 0), 0);
+  const e = { id: uid(), tfl: kind, fare, at: +now, date: today, label: (kind === 'tube' ? 'Métro ' : 'Bus ') + hhmm(now.getHours() * 60 + now.getMinutes()),
+    amount: Math.max(0, Math.round((tflCharged(week.concat({ tfl: kind, fare, date: today })) - before) * 100) / 100), cur: 'GBP',
+    cat: 'transport', dayId: t.days.find((d) => d.date === today)?.id || null, placeId: null,
+    paidBy: people()[0].id, forIds: [people()[0].id], paid: true, note: '', updatedAt: Date.now() };
+  if (!rates.approx && rates.rates.GBP) { e.rate = rates.rates.GBP; e.rateDate = rates.date; }
+  (t.expenses ||= []).push(e); save(); renderAll();
+  toast(e.amount ? money(e.amount, 'GBP') + ' noté' : fare ? 'Plafond atteint : ce trajet est gratuit' : 'Bus gratuit : moins d\'une heure après le premier', 4000, () => {
+    trip().expenses = trip().expenses.filter((x) => x.id !== e.id); save(); renderAll(); });
+}
+function tflCard() {
+  const today = localISO(); const [capDay, capWeek] = TFL.caps[tflZones()];
+  const day = tflTrips(today, today), week = tflTrips(tflMonday(today), today);
+  const sum = (l) => l.reduce((s, e) => s + (+e.amount || 0), 0);
+  const paidDay = sum(day), paidWeek = sum(week), left = Math.max(0, Math.min(capDay - paidDay, capWeek - paidWeek));
+  return `<div class="tfl-card">
+    <div class="tfl-head"><span class="tfl-title">Métro et bus</span>${chipRow('tflZones', Object.keys(TFL.caps).map((z) => [z, 'zones ' + z]), tflZones())}</div>
+    <p>${day.length ? `Aujourd'hui : ${day.length} trajet${day.length > 1 ? 's' : ''}, ${money(paidDay, 'GBP')} payé${paidDay >= 2 ? 's' : ''}. ` : 'Aujourd\'hui : aucun trajet noté. '}${
+      left < 0.01 ? '<b>Plafond atteint\u00a0: les autres trajets du jour sont gratuits.</b>' : `Encore <b>${money(left, 'GBP')}</b> et le reste de la journée est gratuit.`}</p>
+    <div class="cat-bar" role="img" aria-label="Payé ${money(paidDay, 'GBP')} sur ${money(capDay, 'GBP')} maximum"><i class="c-transport" style="width:${Math.min(100, Math.max(2, paidDay / capDay * 100))}%"></i></div>
+    <p class="muted">Cette semaine, depuis lundi : ${money(paidWeek, 'GBP')} sur ${money(capWeek, 'GBP')} maximum.</p>
+    <div class="tfl-btns"><button class="add-link" data-tfl="tube">+ un métro <small>${money(tflPeak() ? TFL.tubePeak : TFL.tubeOff, 'GBP')}</small></button>
+      <button class="add-link" data-tfl="bus">+ un bus <small>${money(TFL.bus, 'GBP')}</small></button></div>
+    <details class="tfl-how"><summary>Comment marche le plafond ?</summary>
+      <p>À Londres, on paie chaque trajet en posant sa carte bancaire (ou son téléphone) sur le lecteur. Mais il y a un maximum par jour : en zones ${tflZones()}, on ne paie jamais plus de ${money(capDay, 'GBP')} dans la journée, quel que soit le nombre de trajets. Une fois ce montant atteint, le reste de la journée est gratuit.</p>
+      <p>Pareil sur la semaine, du lundi au dimanche : jamais plus de ${money(capWeek, 'GBP')}. Avec le bus seul, c'est ${money(TFL.busDay, 'GBP')} maximum par jour, et un 2e bus dans l'heure est gratuit.</p>
+      <p>Il faut toujours payer avec la même carte ou le même téléphone : chacun a son propre plafond. Les trains express vers Heathrow ou Gatwick ne comptent pas.</p>
+      <p>Le métro coûte un peu plus cher en semaine, de 6\u00a0h\u00a030 à 9\u00a0h\u00a030 et de 16\u00a0h à 19\u00a0h. Les prix notés ici sont estimés : on corrige un trajet en le touchant dans le ticket du jour.</p></details>
+  </div>`;
+}
+function bindTfl(el) {
+  const c = $('.tfl-card', el); if (!c) return;
+  bindChips(c);
+  $('[name=tflZones]', c).addEventListener('change', (ev) => { localStorage.setItem('mv.tflZones', ev.target.value); renderPrep(); });
+  $$('[data-tfl]', c).forEach((b) => b.addEventListener('click', () => addTflTrip(b.dataset.tfl)));
+}
+
 let prepView = localStorage.getItem('mv.prepView') || 'budget';
 if (!['budget', 'stays', 'tickets', 'check'].includes(prepView)) prepView = 'budget';  // valeur abîmée ou d'une ancienne version : on n'affiche pas une page blanche
 function renderPrep() {
@@ -198,6 +258,7 @@ function renderBudget(el) {
   const ppl = people();
   let html = `<div class="prep-people">${icon('people')}<span class="grow">${ppl.length > 1 ? esc(ppl.map((p) => p.name).join(', ')) : 'Budget pour une personne'}</span>
       <button class="text-link" id="peopleBtn">${ppl.length > 1 ? 'Modifier les voyageurs' : 'Voyager à plusieurs'}</button></div>`;
+  if (local === 'GBP') html += tflCard();
   if (!cs.length) {
     html += `<div class="empty-state"><span class="hand">Combien ça coûte ?</span>
       Notez chaque billet de train, chaque entrée, chaque repas : le total du voyage et de chaque jour se fait tout seul, en euros et en ${esc(CURRENCIES[local]?.label || 'monnaie locale')}.</div>
@@ -240,7 +301,7 @@ function renderBudget(el) {
       const p = e.placeId && placeById(e.placeId);
       const who = group() ? [personName(payerOf(e)) + ' a payé', forOf(e).length < people().length ? 'pour ' + forOf(e).map(personName).join(', ') : ''].filter(Boolean).join(' ') : '';
       return line(`data-exp="${e.id}"`, e.label || CATS[e.cat] || 'Dépense',
-        [CAT_SHORT[e.cat] || '', p && p.name !== e.label ? p.name : '', who, e.paid ? 'payé' : 'prévu', e.photo ? 'photo' : ''].filter(Boolean).join(' · '),
+        [CAT_SHORT[e.cat] || '', e.tfl && !+e.amount ? (e.fare ? 'gratuit, plafond atteint' : 'gratuit, bus dans l\'heure') : '', p && p.name !== e.label ? p.name : '', who, e.paid ? 'payé' : 'prévu', e.photo ? 'photo' : ''].filter(Boolean).join(' · '),
         money(e.amount, e.cur), e.cur !== 'EUR' ? money(expEUR(e), 'EUR') : '');
     };
     const receipt = (title, date, lines, total, n, color) => `<div class="receipts ${n > 1 ? 'stapled' : ''}" style="--day:${color}">
@@ -279,6 +340,7 @@ function renderBudget(el) {
     <div class="conv-out" id="convOut"></div>
     <p class="muted note">${rates.approx ? 'Taux approximatifs : ils seront mis à jour dès que le téléphone aura du réseau.' : 'Taux de change du ' + esc(fmtDate(rates.date)) + ' (Banque centrale européenne). '}<button class="text-link" id="ratesBtn">Mettre à jour</button></p>`;
   el.innerHTML = html;
+  bindTfl(el);
   $('#peopleBtn', el).addEventListener('click', editPeople);
   $('#addExp', el)?.addEventListener('click', () => editExpense());
   $$('[data-repay]', el).forEach((b) => b.addEventListener('click', () => { const [from, to, eur] = b.dataset.repay.split('|'); editRepay(null, { from, to, eur: +eur }); }));

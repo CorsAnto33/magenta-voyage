@@ -346,3 +346,9 @@ Demandé par Anthony le 9/12 : pouvoir modifier une adresse après coup.
 - Deux touches : la rouge « son » enregistre le bruit pour de vrai (train, mouettes) ; le stylo « écrire » dicte et le texte s'écrit (Web Speech fr-FR). Pendant l'un ou l'autre, les bobines tournent et la touche luit.
 - Sans dictée possible (iPhone en app installée, micro refusé) : le champ s'ouvre et un mot propose le micro du clavier.
 - Chaque son = une mini-cassette, l'heure écrite à la main sur l'étiquette, la durée à côté ; toucher = écouter, poubelle = effacer en deux appuis. Les sons vivent avec les photos (PhotoDB, audio: true) et partent sur le Drive ; ils suivent aussi la synchro entre appareils sans Drive (morceaux Firestore à clé secrète, fiche k/f dans d.photos) ; jamais dans l'album ni le compte des photos.
+
+## 23. Métro et bus à Londres (prep.js tflCard, prep.css « métro et bus »)
+
+- Visible dans Budget seulement si le voyage est en livres. Lavis ciel (`--wash-sky`), titre à la main, zones en onglets soulignés (pas de pastilles).
+- « + un métro » / « + un bus » = liens magenta avec le prix estimé en petit. Chaque trajet devient une dépense Transport (champ `tfl`, prix plein `fare`, prix payé `amount` après plafond).
+- Jauge = barre de lavis des catégories (`.cat-bar`). Mots : « Encore X £ et le reste de la journée est gratuit », « Plafond atteint ».
