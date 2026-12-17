@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
@@ -75,7 +76,9 @@ class MainActivity : ComponentActivity() {
             .setNavigationBarColor(0xFFFDFBF9.toInt()).setNavigationBarDividerColor(0xFFFDFBF9.toInt()).build()
         twa = TwaLauncher(this@MainActivity).also {
             it.launch(TrustedWebActivityIntentBuilder(Uri.parse(target + if (steps.isEmpty()) "" else "#pas=$steps"))
-                .setDefaultColorSchemeParams(colors), null, null) { finish() }
+                // l'app est claire : même si le téléphone est en mode sombre, Chrome garde ces couleurs (sinon barre du haut noire)
+                .setColorScheme(CustomTabsIntent.COLOR_SCHEME_LIGHT)
+                .setDefaultColorSchemeParams(colors).setColorSchemeParams(CustomTabsIntent.COLOR_SCHEME_DARK, colors), null, null) { finish() }
         }
     }
 
