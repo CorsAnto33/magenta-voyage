@@ -6,7 +6,8 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
+import android.view.Gravity
+import android.widget.TextView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.browser.customtabs.CustomTabColorSchemeParams
@@ -121,7 +122,8 @@ class MainActivity : ComponentActivity() {
         val base = "https://maggiemonde.fr/apk/"
         val latest = (URL(base + "version.txt").openConnection().apply { connectTimeout = 3000; readTimeout = 3000 }).getInputStream().use { it.reader().readText() }.trim().toLong()
         if (latest <= packageManager.getPackageInfo(packageName, 0).longVersionCode) false else {
-            runOnUiThread { Toast.makeText(this, "Mise à jour de Maggie Monde…", Toast.LENGTH_LONG).show() }
+            // écran écrit plutôt qu'une page blanche : à la fin, Android ferme l'app (on ne peut pas la rouvrir pour l'utilisateur)
+            runOnUiThread { setContentView(TextView(this).apply { text = "Mise à jour de Maggie Monde…\n\nL'app va se fermer toute seule.\nRouvre-la ensuite."; gravity = Gravity.CENTER; textSize = 18f; setTextColor(0xFF3E2A3F.toInt()) }) }
             val installer = packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             // Android 12+ : sans question si l'app s'est déjà mise à jour elle-même
