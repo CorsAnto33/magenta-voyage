@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
     /** Nouvel APK publié (maggiemonde.fr/android) ? On le télécharge et Android l'installe par-dessus (l'app se ferme, on la rouvre).
         Rend true si l'installation est lancée. */
     private fun update(silent: Boolean): Boolean = try {
-        val base = "https://github.com/corsanto33/magenta-voyage/releases/download/android/"
+        val base = "https://maggiemonde.fr/apk/"
         val latest = (URL(base + "version.txt").openConnection().apply { connectTimeout = 3000; readTimeout = 3000 }).getInputStream().use { it.reader().readText() }.trim().toLong()
         if (latest <= packageManager.getPackageInfo(packageName, 0).longVersionCode) false else {
             runOnUiThread { Toast.makeText(this, "Mise à jour de Maggie Monde…", Toast.LENGTH_LONG).show() }
