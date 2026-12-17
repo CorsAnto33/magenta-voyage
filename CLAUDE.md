@@ -12,5 +12,6 @@ En cas de doute, prendre le modèle au-dessus.
 - Code : skill `ponytail:ponytail` niveau ULTRA (`/ponytail ultra`). Le plus petit changement qui règle tout le problème.
 - Réponses : mode caveman (skill `caveman:caveman`), en français. Phrases courtes, petits mots.
 - Charte graphique obligatoire : `tokens.css` et `DESIGN.md`.
+- Tout travail d'interface : skill `anti-ui-slop` (`.claude/skills/anti-ui-slop/`). La charte du projet passe avant.
 - Corriger aussi les bugs vus autour de la zone touchée, et le dire.
 - Travail fini et vérifié : mettre en ligne sans demander, puis prévenir. Captures d'écran à chaque nouveauté.
