@@ -1201,8 +1201,14 @@ map.on('click', () => { $('#searchResults').hidden = true; });
 let currentTab = 'places';
 // hauteurs du volet calculées sur la partie vraiment visible de l'écran (la barre d'adresse du navigateur
 // mange une partie de 100vh sur Android) : en plein écran, le volet s'arrête juste sous la recherche.
+// app Android plein écran : les barres du téléphone passent par-dessus, le volet ne doit pas sauter
+let fullVh = 0, fullW = 0;
 function sizeSheet() {
-  const vh = window.visualViewport?.height || window.innerHeight;
+  let vh = window.visualViewport?.height || window.innerHeight;
+  if (matchMedia('(display-mode: fullscreen)').matches) {
+    if (innerWidth !== fullW) { fullW = innerWidth; fullVh = 0; }
+    vh = fullVh = Math.max(fullVh, vh);
+  }
   const topBottom = $('.search').getBoundingClientRect().bottom + 10;
   const root = document.documentElement.style;
   root.setProperty('--sheet-full', Math.max(240, vh - topBottom) + 'px');
