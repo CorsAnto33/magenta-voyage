@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
         val steps = if ('#' in target) "" else try { readSteps() } catch (e: Exception) { "" }   // pas d'accès ou pas de Santé Connect : le site garde son estimation
         // barres du téléphone aux couleurs de l'app (sinon Chrome les laisse noires)
         val colors = CustomTabColorSchemeParams.Builder().setToolbarColor(0xFFF7D6E3.toInt())
-            .setNavigationBarColor(0xFFFDFBF9.toInt()).setNavigationBarDividerColor(0xFFFDFBF9.toInt()).build()
+            .setNavigationBarColor(0xFFF9F5F4.toInt()).setNavigationBarDividerColor(0xFFF9F5F4.toInt()).build()   // bas = couleur du bas du volet (papier + lavis)
         twa = TwaLauncher(this@MainActivity).also {
             it.launch(TrustedWebActivityIntentBuilder(Uri.parse(target + if (steps.isEmpty()) "" else "#pas=$steps"))
                 // l'app est claire : même si le téléphone est en mode sombre, Chrome garde ces couleurs (sinon barre du haut noire)
