@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7d6e3">
+  <title>Google Drive · Maggie Monde</title>
+  <link rel="icon" href="icons/favicon.png">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <style>main { max-width: 480px; margin: 0 auto; padding: var(--space-9) var(--space-6); text-align: center; }</style>
+</head>
+<body>
+<!-- Retour de la connexion Google faite dans le navigateur pour l'app Android : renvoie le code à l'app -->
+<main>
+  <h1 id="t">Google Drive est relié</h1>
+  <p class="muted" id="p">Retournez dans Maggie Monde pour finir.</p>
+  <p><a class="btn" id="back" href="#">Revenir dans Maggie Monde</a></p>
+</main>
+<script>
+  const q = new URLSearchParams(location.search), code = q.get('code');
+  const back = 'intent://drive?code=' + encodeURIComponent(code || '') + '#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end';
+  if (code) { document.getElementById('back').href = back; location.href = back; }
+  else {
+    document.getElementById('t').textContent = 'Google Drive n\'est pas relié';
+    document.getElementById('p').textContent = 'La connexion a été annulée. Revenez dans l\'app pour réessayer.';
+    document.getElementById('back').href = 'intent://drive#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end';
+  }
+</script>
+</body>
+</html>

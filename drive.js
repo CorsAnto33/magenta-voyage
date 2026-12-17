@@ -40,6 +40,13 @@ async function askToken(body) {
 const renew = () => drive.refresh && navigator.onLine ? askToken({ refresh: drive.refresh }).catch(() => {}) : null;
 /** Demande l'accès (une fenêtre Google s'ouvre : à appeler depuis un appui sur un bouton). */
 async function connectDrive(first = false) {
+  // app Android : Google refuse sa connexion dans un moteur intégré, elle se fait dans le navigateur
+  // (google-retour.html renvoie le code à l'app, qui le passe ici)
+  if (window.MaggieApp) return new Promise((res, rej) => {
+    window.mvDriveCode = (code) => askToken({ code, app: 1 }).then(res, rej);
+    MaggieApp.open('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, scope: DRIVE_SCOPE,
+      redirect_uri: location.origin + '/google-retour.html', response_type: 'code', access_type: 'offline', prompt: 'consent', ...(drive.email ? { login_hint: drive.email } : {}) }));
+  });
   await loadGis();
   const server = await fetch(TOKEN_URL).then((r) => r.ok, () => false);  // ancienne adresse ou secret absent : accès d'une heure
   return new Promise((res, rej) => {

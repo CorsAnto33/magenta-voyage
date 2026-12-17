@@ -20,7 +20,9 @@
   const docUrl = (id, pre = '') => `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/sync/${encodeURIComponent(id)}?key=${FB.apiKey}${pre}`;
   const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+  const standalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone || !!window.MaggieApp;
+  // app Android : ses affaires d'avant sont dans le navigateur du téléphone ; celui-ci fait le carton (#emballer) et le renvoie à l'app
+  const fromBrowser = () => MaggieApp.open(NEW_URL + '#emballer');
 
   function newCode() {
     const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -182,7 +184,7 @@
     return { set: (p) => { const el = $('#moveProg'); if (el) el.innerHTML = bar(p); }, text: (t) => { const el = $('#moveText'); if (el) el.textContent = t; },
       done: () => { delete dlg.dataset.dirty; dlg.close(); } };
   }
-  async function startMove() {
+  async function startMove(back) {
     if (!navigator.onLine) { toast('Il faut du réseau pour déménager'); return; }
     const ui = busy('Déménagement', 'Je range vos voyages et vos photos dans un carton…');
     try {
@@ -192,7 +194,7 @@
       const code = await upload(box, ui.set);
       localStorage.setItem(MOVED, JSON.stringify({ at: Date.now(), code, sum: s }));
       ui.done();
-      showMoved(true);
+      if (back === true) showBack(code, s); else showMoved(true);
     } catch (e) {
       ui.done();
       openModal(`<h2>Le carton n'est pas parti</h2><p class="muted">Le réseau a coupé en route, ou il manque de place en ligne. Rien n'a été effacé ici : vous pouvez réessayer.</p>
@@ -213,6 +215,10 @@
       if (v === 'copy') { copy(m.code); return false; }
       if (v === 'go') { copy(m.code, true); window.open(link, '_blank', 'noopener'); }
     });
+  }
+  function showBack(code, s) {
+    openModal(`<h2>Le carton est prêt</h2><p class="muted">${esc(sumText(s))} attendent l'app. Rien n'a été effacé ici.</p>
+      <div class="modal-actions"><a class="btn" style="text-decoration:none" href="intent://demenager/${esc(code)}#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end">Revenir dans l'app</a></div>`, () => {});
   }
   async function copy(text, quiet) {
     try { await navigator.clipboard.writeText(text); if (!quiet) toast('Code copié'); } catch (e) { if (!quiet) toast(text, 8000); }
@@ -259,10 +265,10 @@
     if (!el) return;
     if (onNewHost) {
       // discret : un simple lien sous la sauvegarde, le déménagement ne sert qu'une fois
-      el.innerHTML = `<button class="text-link" id="moveGet" style="color:var(--ink-soft);font-weight:normal">Récupérer mes affaires de l'ancienne adresse</button>` +
+      el.innerHTML = `<button class="text-link" id="moveGet" style="color:var(--ink-soft);font-weight:normal">Récupérer mes affaires ${window.MaggieApp ? 'du navigateur' : 'de l\'ancienne adresse'}</button>` +
         // l'app Android = ce site + les vrais pas ; dans l'app, le lien la relance : elle cherche sa nouvelle version et s'installe seule
         (/Android/.test(navigator.userAgent) ? `<a class="text-link" href="${localStorage.mvAndroid === '1' ? 'intent://maj#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;S.browser_fallback_url=https%3A%2F%2Fmaggiemonde.fr%2Fandroid;end' : '/android'}" style="color:var(--ink-soft);font-weight:normal;display:block">${localStorage.mvAndroid === '1' ? 'Mettre à jour l\'app Android' + (localStorage.mvApk ? ' (version ' + localStorage.mvApk + ')' : '') : 'Installer l\'app Android (pour compter les vrais pas)'}</a>` : '');
-      $('#moveGet', el).addEventListener('click', () => askCode());
+      $('#moveGet', el).addEventListener('click', () => window.MaggieApp ? fromBrowser() : askCode());
       return;
     }
     const m = readJSON(MOVED);
@@ -280,14 +286,15 @@
     if (onNewHost) {
       const m = location.hash.match(/demenager=([a-z0-9-]{24,})/i);
       if (m) { setTimeout(() => startArrive(m[1], true), 400); return; }
+      if (location.hash === '#emballer' && !window.MaggieApp) { history.replaceState(null, '', location.pathname); setTimeout(() => startMove(true), 400); return; }
       // premier lancement à la nouvelle adresse, encore vide : on propose de récupérer ses affaires
       if (!hasOwnData() && !readJSON(ARRIVED) && !localStorage.getItem('mv.moveAsked')) {
         localStorage.setItem('mv.moveAsked', '1');
         setTimeout(() => {
           openModal(`<h2>Bienvenue chez Maggie Monde</h2>
-            <p class="muted">Vous aviez déjà l'app à son ancienne adresse ? Vos voyages et vos photos peuvent vous suivre ici.</p>
+            <p class="muted">${window.MaggieApp ? 'Vos voyages et vos photos sont restés dans le navigateur du téléphone. Ils peuvent vous suivre ici, en un geste.' : 'Vous aviez déjà l\'app à son ancienne adresse ? Vos voyages et vos photos peuvent vous suivre ici.'}</p>
             <div class="modal-actions"><button class="btn light" value="cancel">Non, je commence</button><button class="btn" value="ok">Récupérer mes affaires</button></div>`,
-          (v) => { if (v === 'ok') setTimeout(askCode, 50); });
+          (v) => { if (v === 'ok') setTimeout(window.MaggieApp ? fromBrowser : askCode, 50); });
         }, 900);
       }
       return;
