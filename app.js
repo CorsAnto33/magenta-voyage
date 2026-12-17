@@ -2203,8 +2203,8 @@ function stepsFromHash() {
   localStorage.mvSteps = JSON.stringify(all); localStorage.mvAndroid = '1';
   history.replaceState(null, '', location.pathname + location.search);
   renderAll();
-  if (localStorage['mv.me']) return shareSteps();
-  // une seule fois : le prénom sous lequel les autres téléphones verront ces km
+  // le prénom ne sert qu'à un voyage partagé avec d'autres téléphones : demandé une seule fois, et seulement là
+  if (localStorage['mv.me'] || !trip()?.group?.code) return shareSteps();
   const ppl = (trip()?.people || []).map((p) => p.name);
   openModal(`<h2>Ce téléphone est à qui ?</h2><p class="muted">Les km et les pas d'aujourd'hui et des jours passés seront montrés sous ce prénom aux autres téléphones du voyage.</p>
     <label>Prénom<input name="me" required maxlength="30" list="meList" autocomplete="given-name"></label><datalist id="meList">${ppl.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>

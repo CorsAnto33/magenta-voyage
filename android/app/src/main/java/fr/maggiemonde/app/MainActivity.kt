@@ -1,6 +1,9 @@
 package fr.maggiemonde.app
 
+import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,11 +19,14 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.lifecycle.lifecycleScope
 import com.google.androidbrowserhelper.trusted.TwaLauncher
 import kotlinx.coroutines.launch
+import java.net.URL
 import java.time.LocalDate
 import java.time.Period
 
 /* L'app = le site maggiemonde.fr ouvert dans Chrome en plein écran (mis à jour avec le site, sans nouvel APK),
    plus les vrais pas du téléphone lus dans Santé Connect et passés à la page : #pas=2026-12-14.12345,… */
+private const val INSTALL = "fr.maggiemonde.app.INSTALL"
+
 class MainActivity : ComponentActivity() {
     private val site = "https://maggiemonde.fr/"
     private val perms = setOf(HealthPermission.getReadPermission(StepsRecord::class), HealthPermission.getReadPermission(DistanceRecord::class))
@@ -32,6 +38,12 @@ class MainActivity : ComponentActivity() {
         if (intent.action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" || intent.action == Intent.ACTION_VIEW_PERMISSION_USAGE) {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site + "confidentialite.html"))); finish(); return
         }
+        if (intent.action == INSTALL) {   // réponse d'Android à la mise à jour : s'il veut un « Installer ? », on le montre
+            if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, 1) == PackageInstaller.STATUS_PENDING_USER_ACTION)
+                @Suppress("DEPRECATION") intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            finish(); return
+        }
+        checkUpdate()
         val asked = intent.scheme == "maggiemonde"   // elle a touché « Mettre à jour mes pas »
         when (HealthConnectClient.getSdkStatus(this)) {
             HealthConnectClient.SDK_AVAILABLE -> lifecycleScope.launch {
@@ -76,6 +88,23 @@ class MainActivity : ComponentActivity() {
             Period.ofDays(1),
         )).mapNotNull { r -> r.result[StepsRecord.COUNT_TOTAL]?.let { "${r.startTime.toLocalDate()}.$it.${r.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters?.toLong() ?: 0}" } }.joinToString(",")
     }
+
+    /** Nouvel APK publié (maggiemonde.fr/android) ? On le télécharge et Android l'installe par-dessus.
+        Android 12 et après : sans question dès que l'app s'est mise à jour elle-même une fois ; l'app se ferme alors, on la rouvre. */
+    private fun checkUpdate() = Thread {
+        try {
+            val base = "https://github.com/corsanto33/magenta-voyage/releases/download/android/"
+            if (URL(base + "version.txt").readText().trim().toLong() <= packageManager.getPackageInfo(packageName, 0).longVersionCode) return@Thread
+            val installer = packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            installer.openSession(installer.createSession(params)).use { s ->
+                URL(base + "maggie-monde.apk").openStream().use { i -> s.openWrite("apk", 0, -1).use { o -> i.copyTo(o); s.fsync(o) } }
+                s.commit(PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).setAction(INSTALL),
+                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT).intentSender)
+            }
+        } catch (e: Exception) { }   // pas de réseau, GitHub injoignable… : on réessaiera au prochain lancement
+    }.start()
 
     override fun onDestroy() { twa?.destroy(); super.onDestroy() }
 }
