@@ -759,11 +759,12 @@ function addTempPlace() {
 }
 // placeById('__temp') n'existe pas : le gestionnaire générique l'ignore, celui-ci s'en charge.
 
-function startMove(p) {
-  const m = markerById[p.id]; if (!m) return;
+function startMove(p, m = markerById[p.id]) {  // p : lieu ou logement (trip.stays)
+  if (!m) return;
   m.dragging.enable();
   m.getElement()?.classList.add('moving');
   toast('Faites glisser le point à la bonne place', 4000);
+  if (map.latLngToContainerPoint(m.getLatLng()).y < 260) map.panBy([0, -90]);  // sinon le message cache le point
   m.once('dragend', async () => {
     m.dragging.disable(); m.getElement()?.classList.remove('moving');
     const ll = m.getLatLng(); p.lat = ll.lat; p.lon = ll.lng;
