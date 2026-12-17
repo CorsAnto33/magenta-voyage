@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.widget.TextView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.core.content.FileProvider
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.trusted.TrustedWebActivityDisplayMode
@@ -51,11 +52,13 @@ class MainActivity : ComponentActivity() {
                 PackageInstaller.STATUS_PENDING_USER_ACTION ->
                     @Suppress("DEPRECATION") intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 PackageInstaller.STATUS_SUCCESS -> {}
-                // refusée en silence (Xiaomi…) : on redemande, avec la question cette fois ; annulée : on ouvre l'app quand même
-                else -> {
-                    if (intent.getBooleanExtra("silencieux", false)) { launched = true; Thread { update(false) }.start(); return }
-                    startActivity(Intent(this, MainActivity::class.java).putExtra("sansMaj", true))
-                }
+                // refusée en silence (Xiaomi…) : on passe par l'installeur du téléphone, comme un APK téléchargé à la main
+                else -> if (intent.getBooleanExtra("silencieux", false)) {
+                    launched = true
+                    screen("Mise à jour de Maggie Monde…\n\nTouche « Mettre à jour » puis rouvre l'app.\n\n" + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""))
+                    Thread { try { viewInstall() } catch (e: Exception) { runOnUiThread { startActivity(Intent(this, MainActivity::class.java).putExtra("sansMaj", true)); finish() } } }.start()
+                    return
+                } else startActivity(Intent(this, MainActivity::class.java).putExtra("sansMaj", true))
             }
             finish(); return
         }
@@ -123,7 +126,7 @@ class MainActivity : ComponentActivity() {
         val latest = (URL(base + "version.txt").openConnection().apply { connectTimeout = 3000; readTimeout = 3000 }).getInputStream().use { it.reader().readText() }.trim().toLong()
         if (latest <= packageManager.getPackageInfo(packageName, 0).longVersionCode) false else {
             // écran écrit plutôt qu'une page blanche : à la fin, Android ferme l'app (on ne peut pas la rouvrir pour l'utilisateur)
-            runOnUiThread { setContentView(TextView(this).apply { text = "Mise à jour de Maggie Monde…\n\nL'app va se fermer toute seule.\nRouvre-la ensuite."; gravity = Gravity.CENTER; textSize = 18f; setTextColor(0xFF3E2A3F.toInt()) }) }
+            runOnUiThread { screen("Mise à jour de Maggie Monde…\n\nL'app va se fermer toute seule.\nRouvre-la ensuite.") }
             val installer = packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             // Android 12+ : sans question si l'app s'est déjà mise à jour elle-même
@@ -135,7 +138,17 @@ class MainActivity : ComponentActivity() {
             }
             true
         }
-    } catch (e: Exception) { false }   // pas de réseau, GitHub injoignable… : on ouvre l'app, on réessaiera au prochain lancement
+    } catch (e: Exception) { false }   // pas de réseau… : on ouvre l'app, on réessaiera au prochain lancement
+
+    private fun screen(msg: String) = setContentView(TextView(this).apply { text = msg; gravity = Gravity.CENTER; textSize = 18f; setPadding(48, 0, 48, 0); setTextColor(0xFF3E2A3F.toInt()) })
+
+    /** Installeur du téléphone (celui d'un APK téléchargé à la main) : marche aussi là où l'install silencieuse est bloquée. */
+    private fun viewInstall() {
+        val f = java.io.File(cacheDir, "maj.apk")
+        URL("https://maggiemonde.fr/apk/maggie-monde.apk").openStream().use { i -> f.outputStream().use { i.copyTo(it) } }
+        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(this, "$packageName.apk", f), "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
 
     // retour depuis l'app (ou depuis la mise à jour) = on ferme, comme LauncherActivity
     private var launched = false
