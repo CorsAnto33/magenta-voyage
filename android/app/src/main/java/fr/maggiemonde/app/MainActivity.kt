@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
@@ -49,9 +50,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open() = lifecycleScope.launch {
-        val steps = try { readSteps() } catch (e: Exception) { "" }   // pas d'accès ou pas de Santé Connect : le site garde son estimation
+        val target = when {
+            intent.action == Intent.ACTION_SEND -> site + "#chercher=" + Uri.encode(intent.getStringExtra(Intent.EXTRA_TEXT) ?: "")
+            intent.data?.host == "maggiemonde.fr" -> intent.data.toString()   // raccourci ou lien partagé
+            else -> site
+        }
+        // shortcut: les pas ne partent qu'avec une adresse sans # (la page ne lit qu'un # à la fois) ; lancement normal et « Mettre à jour mes pas » les envoient
+        val steps = if ('#' in target) "" else try { readSteps() } catch (e: Exception) { "" }   // pas d'accès ou pas de Santé Connect : le site garde son estimation
+        // barres du téléphone aux couleurs de l'app (sinon Chrome les laisse noires)
+        val colors = CustomTabColorSchemeParams.Builder().setToolbarColor(0xFFF7D6E3.toInt())
+            .setNavigationBarColor(0xFFFDFBF9.toInt()).setNavigationBarDividerColor(0xFFFDFBF9.toInt()).build()
         twa = TwaLauncher(this@MainActivity).also {
-            it.launch(TrustedWebActivityIntentBuilder(Uri.parse(site + if (steps.isEmpty()) "" else "#pas=$steps")), null, null) { finish() }
+            it.launch(TrustedWebActivityIntentBuilder(Uri.parse(target + if (steps.isEmpty()) "" else "#pas=$steps"))
+                .setDefaultColorSchemeParams(colors), null, null) { finish() }
         }
     }
 

@@ -2174,9 +2174,19 @@ function stepsFromHash() {
   history.replaceState(null, '', location.pathname + location.search);
   renderAll();
 }
-window.addEventListener('hashchange', stepsFromHash);
+// l'app Android ouvre un onglet (#onglet=plan) ou passe un texte partagé (#chercher=...)
+function appHash() {
+  const m = location.hash.match(/^#(onglet|chercher)=(.*)$/); if (!m) return;
+  let v = ''; try { v = decodeURIComponent(m[2]); } catch (e) {}
+  history.replaceState(null, '', location.pathname + location.search);
+  if (m[1] === 'onglet') { if ($('.tabs [data-tab="' + v.replace(/[^\w-]/g, '') + '"]')) showTab(v); return; }
+  const q = v.split('\n').map((l) => l.replace(/https?:\/\/\S+/g, '').trim()).find(Boolean); if (!q) return;
+  $('#searchInput').value = q; $('#searchForm').requestSubmit();
+}
+window.addEventListener('hashchange', () => { stepsFromHash(); appHash(); });
 renderAll();
 stepsFromHash();
+appHash();
 setTimeout(() => syncNow(), 1500);
 setTimeout(syncPoll, 15000);
 setTimeout(() => fitAll(), 200);
