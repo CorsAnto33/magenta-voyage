@@ -6,9 +6,11 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.browser.trusted.TrustedWebActivityDisplayMode
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
@@ -78,6 +80,8 @@ class MainActivity : ComponentActivity() {
             it.launch(TrustedWebActivityIntentBuilder(Uri.parse(target + if (steps.isEmpty()) "" else "#pas=$steps"))
                 // l'app est claire : même si le téléphone est en mode sombre, Chrome garde ces couleurs (sinon barre du haut noire)
                 .setColorScheme(CustomTabsIntent.COLOR_SCHEME_LIGHT)
+                // plein écran : la carte monte jusqu'en haut (choix d'Anthony) ; l'heure revient en glissant depuis le haut
+                .setDisplayMode(TrustedWebActivityDisplayMode.ImmersiveMode(false, WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES))
                 .setDefaultColorSchemeParams(colors).setColorSchemeParams(CustomTabsIntent.COLOR_SCHEME_DARK, colors), null, null) { launched = true }
         }
     }
