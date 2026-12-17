@@ -2069,7 +2069,8 @@ function mergeStates(local, remote) {
   // pays coloriés à la main sur la carte du carnet : le choix le plus récent gagne, pays par pays
   const countries = { ...(remote.countries || {}) };
   for (const [k, v] of Object.entries(local.countries || {})) if (!countries[k] || (v.at || 0) > (countries[k].at || 0)) countries[k] = v;
-  return { trips: used.length ? used : alive, deleted, countries };
+  const me = (local.me?.at || 0) >= (remote.me?.at || 0) ? local.me : remote.me;   // la photo du passeport : la plus récente gagne
+  return { trips: used.length ? used : alive, deleted, countries, me };
 }
 async function fsRead(code, onlyDate = false) {
   const r = await fetch(syncUrl(code) + (onlyDate ? '&mask.fieldPaths=updatedAt' : ''), { cache: 'no-store' });
@@ -2109,14 +2110,14 @@ async function syncNow(manual = false) {
       const merged = mergeStates(state, remote);
       state.trips = merged.trips.length ? merged.trips : state.trips;
       state.deleted = merged.deleted;
-      state.countries = merged.countries;
+      state.countries = merged.countries; state.me = merged.me;
       if (!state.trips.find((t) => t.id === state.currentTripId)) state.currentTripId = state.trips[0]?.id;
       window.mvSnapAll?.();
       store();
       const changedHere = JSON.stringify(state.trips) !== before;
       if (changedHere) { pollQuiet = 0; renderAll(); }
-      const payload = { trips: state.trips, deleted: state.deleted, countries: state.countries };
-      if (data && same(payload, { trips: remote.trips, deleted: remote.deleted || {}, countries: remote.countries || {} })) { remoteTime = time; break; }
+      const payload = { trips: state.trips, deleted: state.deleted, countries: state.countries, me: state.me };
+      if (data && same(payload, { trips: remote.trips, deleted: remote.deleted || {}, countries: remote.countries || {}, me: remote.me })) { remoteTime = time; break; }
       const t2 = await fsWrite(code, payload, time);
       if (t2 !== null) { remoteTime = t2; break; }
       if (tries >= 4) throw new Error('trop de changements en même temps');
