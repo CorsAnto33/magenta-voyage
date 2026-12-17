@@ -20,7 +20,7 @@
   const docUrl = (id, pre = '') => `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/sync/${encodeURIComponent(id)}?key=${FB.apiKey}${pre}`;
   const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const standalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
 
   function newCode() {
     const abc = 'abcdefghjkmnpqrstuvwxyz23456789';

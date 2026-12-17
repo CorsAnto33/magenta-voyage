@@ -1890,7 +1890,7 @@ function installHelp() {
   if (/Android/.test(ua)) return `Dans Chrome, touchez le menu <b>⋮</b>, puis <b>Ajouter à l'écran d'accueil</b>, puis <b>Installer</b>.`;
   return `Sur ordinateur, cliquez sur l'icône d'installation à droite de la barre d'adresse (un écran avec une flèche), ou dans le menu du navigateur : <b>Applications</b>, puis <b>Installer cette application</b>.`;
 }
-const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isStandalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
 function renderMore() {
   const el = $('#tab-more');
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -2220,6 +2220,7 @@ function appHash() {
   const q = v.split('\n').map((l) => l.replace(/https?:\/\/\S+/g, '').trim()).find(Boolean); if (!q) return;
   $('#searchInput').value = q; $('#searchForm').requestSubmit();
 }
+if (document.referrer.startsWith('android-app://fr.maggiemonde.app')) localStorage.mvAndroid = '1';   // ouvert par l'app Android, même sans Santé Connect
 window.addEventListener('hashchange', () => { stepsFromHash(); appHash(); });
 renderAll();
 stepsFromHash();

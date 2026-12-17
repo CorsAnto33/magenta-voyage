@@ -80,8 +80,8 @@ class MainActivity : ComponentActivity() {
             it.launch(TrustedWebActivityIntentBuilder(Uri.parse(target + if (steps.isEmpty()) "" else "#pas=$steps"))
                 // l'app est claire : même si le téléphone est en mode sombre, Chrome garde ces couleurs (sinon barre du haut noire)
                 .setColorScheme(CustomTabsIntent.COLOR_SCHEME_LIGHT)
-                // plein écran : la carte monte jusqu'en haut (choix d'Anthony) ; l'heure revient en glissant depuis le haut
-                .setDisplayMode(TrustedWebActivityDisplayMode.ImmersiveMode(false, WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES))
+                // plein écran : la carte monte jusqu'en haut (choix d'Anthony) ; en glissant, les barres passent PAR-DESSUS un instant (« sticky ») sans faire sauter la page
+                .setDisplayMode(TrustedWebActivityDisplayMode.ImmersiveMode(true, WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES))
                 .setDefaultColorSchemeParams(colors).setColorSchemeParams(CustomTabsIntent.COLOR_SCHEME_DARK, colors), null, null) { launched = true }
         }
     }
