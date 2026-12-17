@@ -100,3 +100,12 @@ body.navigating .toast { top: auto; bottom: calc(190px + var(--safe-bottom)); }
   .nav-foot { bottom: var(--space-8); border-radius: var(--radius-dialog); }
   .nav-recenter { left: calc(50% - 280px); bottom: 170px; }
 }
+
+/* ---------- métro, train, bus : l'étiquette de la ligne à sa couleur, comme sur les plans (demande du 17/12) ---------- */
+.nav-tag { display: inline-block; padding: 0 var(--space-3); border-radius: 4px 6px 5px 4px; background: var(--line); color: var(--line-ink);
+  font-weight: var(--weight-bold); line-height: 1.5; white-space: nowrap; box-shadow: 0 0 0 1px rgb(var(--ink-rgb) / .25); }
+.nav-top.on-line { border-left: 7px solid var(--line); }
+.nav-legs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-4); font-size: var(--text-sm); color: var(--ink-soft); }
+.nav-legs[hidden] { display: none; }
+.nav-legs i { font-style: normal; color: var(--ink-faint); }
+.nav-legs .nav-tag { font-size: var(--text-sm); }
