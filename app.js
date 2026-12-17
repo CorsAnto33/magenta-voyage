@@ -1574,19 +1574,22 @@ const walked = (v) => { const [n, m] = Array.isArray(v) ? v : [+v, 0]; return `<
 function myWalk() {
   let a = {}; try { a = JSON.parse(localStorage.mvSteps || '{}'); } catch (e) {}
   for (const k in a) if (!Array.isArray(a[k])) a[k] = [+a[k], 0];   // pas seuls, d'avant les km
-  return a;
+  return { ...a, ...trip()?.walkHand?.[localStorage['mv.me'] || ''] };   // corrigé à la main : passe avant le téléphone
 }
 /** [[prénom, [pas, mètres]], …] : mes chiffres du téléphone d'abord, puis ceux des autres reçus par la synchro */
 function walkersOf(t, pick) {
   const me = localStorage['mv.me'] || '', mine = pick(myWalk());
-  return [...(mine ? [[me, mine]] : []), ...Object.entries(t.steps || {}).filter(([n]) => n !== me).map(([n, v]) => [n, pick(v)]).filter(([, v]) => v)];
+  return [...(mine ? [[me, mine]] : []), ...Object.entries({ ...t.steps, ...t.walkHand }).filter(([n]) => n !== me).map(([n]) => [n, pick({ ...t.steps?.[n], ...t.walkHand?.[n] })]).filter(([, v]) => v)];
 }
 // shortcut: sans l'app Android (ou pour un jour pas encore vécu), on compte ~1 400 pas par km marché entre les visites, sans la marche dans les musées ni vers les gares
 function stepsHtml(d, walk) {
   const mine = d.date && myWalk()[d.date];   // sous la journée : seulement le propriétaire du téléphone ; tout le monde est en bas du planning
-  const txt = mine ? `${walked(mine)} parcourus ce jour-là, d'après le téléphone.`
+  const hand = d.date && trip()?.walkHand?.[localStorage['mv.me'] || '']?.[d.date];
+  const txt = mine ? `${walked(mine)} parcourus ce jour-là, ${hand ? 'noté à la main' : 'd\'après le téléphone'}.`
     : walk ? `Environ <b>${kmTxt(walk)}</b> à pied entre les visites (${(Math.round(walk * 1.4 / 100) * 100).toLocaleString('fr-FR')} pas).` : '';
-  const upd = localStorage.mvAndroid === '1' && d.date && d.date <= localISO() ? ' <a class="text-link" href="intent://pas#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end">Mettre à jour</a>' : '';
+  const past = d.date && d.date <= localISO();
+  const upd = (past && localStorage.mvAndroid === '1' ? ' <a class="text-link" href="intent://pas#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end">Mettre à jour</a>' : '') +
+    (past ? ` <button class="text-link walk-fix" data-date="${d.date}">${mine ? 'Corriger' : 'Noter mes km'}</button>` : '');   // jour mal compté (téléphone oublié…)
   return txt || upd ? `<span class="day-steps">${txt}${upd}</span>` : '';
 }
 /** En bas du planning, les km de tout le monde : le total de chacun, puis jour par jour. */
@@ -1598,6 +1601,26 @@ function tripWalkHtml(t) {
   return `<details class="trip-walk"><summary>À pied, tout le monde : ${rows.map(([n, s]) => name(n) + ' ' + walked(s)).join(', ')}</summary>
     ${days.map((d) => { const w = walkersOf(t, (a) => a[d.date]); return w.length ? `<p>${esc(fmtDate(d.date))} : ${w.map(([n, v]) => name(n) + ' ' + walked(v)).join(', ')}</p>` : ''; }).join('')}</details>`;
 }
+/** Corriger à la main les km et les pas d'un jour : gardé dans le voyage (synchronisé), passe avant le téléphone. */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.walk-fix'); if (!b) return;
+  const date = b.dataset.date, t = trip(), me = localStorage['mv.me'] || '', v = myWalk()[date], hand = t.walkHand?.[me]?.[date];
+  openModal(`<h2>À pied le ${esc(fmtDate(date))}</h2><p class="muted">Si le téléphone n'a pas compté ce jour-là. Un seul des deux suffit.</p>
+    <label>Kilomètres<input name="km" type="number" inputmode="decimal" min="0" max="200" step="0.1" value="${v?.[1] ? Math.round(v[1] / 100) / 10 : ''}"></label>
+    <label>Pas<input name="pas" type="number" inputmode="numeric" min="0" max="200000" step="1" value="${v?.[0] || ''}"></label>
+    <div class="modal-actions">${hand ? '<button class="btn light" value="del" formnovalidate>Reprendre le téléphone</button>' : '<button class="btn light" value="cancel" formnovalidate>Annuler</button>'}<button class="btn" value="ok">Enregistrer</button></div>`,
+  (val, fd) => {
+    if (val !== 'ok' && val !== 'del') return;
+    const mine = { ...t.walkHand?.[me] };
+    if (val === 'del') delete mine[date];
+    else {
+      const km = parseFloat(String(fd.km).replace(',', '.')) || 0, n = parseInt(fd.pas, 10) || 0;
+      if (!km && !n) return;
+      mine[date] = [n || Math.round(km * 1400), km ? Math.round(km * 1000) : Math.round(n * 0.72)];
+    }
+    (t.walkHand ||= {})[me] = mine; save(); shareSteps(); renderAll();
+  });
+});
 /** recopie mes chiffres dans le voyage ouvert, pour que les autres téléphones les voient */
 function shareSteps() {
   const me = localStorage['mv.me'], t = trip(); if (!me || !t) return;
