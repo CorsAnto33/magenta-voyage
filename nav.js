@@ -102,6 +102,17 @@ window.mvGeo = (() => {
   const sayDist = (m) => m < 1000 ? (m < 100 ? Math.max(10, Math.round(m / 10) * 10) : Math.round(m / 50) * 50) + ' m' : fmtDist(m);
   const transitWord = (mode) => ({ SUBWAY: 'le métro', METRO: 'le métro', TRAM: 'le tram', BUS: 'le bus', COACH: 'le car', FERRY: 'le bateau',
     FUNICULAR: 'le funiculaire', AERIAL_LIFT: 'le téléphérique', AIRPLANE: 'l\'avion' })[mode] || 'le train';
+  // le métro de Londres n'a pas ses couleurs dans les données (Transitous) : celles des plans du métro
+  const TUBE = { Bakerloo: 'B36305', Central: 'E32017', Circle: 'FFD300', District: '00782A', 'Hammersmith & City': 'F3A9BB', Jubilee: 'A0A5A9',
+    Metropolitan: '9B0056', Northern: '000000', Piccadilly: '003688', Victoria: '0098D4', 'Waterloo & City': '95CDBA' };
+  const stopName = (n) => (n || '').replace(/ Underground Station$/, '');
+  /** L'étiquette d'une ligne, à sa couleur, comme sur les plans : « Jubilee », « bus 14 ». */
+  function lineTag(l, withMode) {
+    const bg = l.color || tok('ink-soft'), h = /^#[0-9a-f]{6}$/i.test(bg) ? bg : '#000000';
+    const lum = [1, 3, 5].reduce((s, i, k) => s + parseInt(h.substr(i, 2), 16) * [0.299, 0.587, 0.114][k], 0) / 255;
+    const name = (withMode && /BUS|COACH/.test(l.mode) ? 'bus ' : '') + (l.line || transitWord(l.mode).replace(/^l(e |')/, ''));
+    return `<span class="nav-tag" style="--line:${bg};--line-ink:${l.textColor || (lum > 0.6 ? tok('ink') : tok('shine'))}">${esc(name)}</span>`;
+  }
 
   /* ---------- les flèches, dessinées au trait comme les pictos ---------- */
   function arrowSvg(kind, angle = 0) {
@@ -160,7 +171,8 @@ window.mvGeo = (() => {
       const pts = g?.points ? decodePolyline(g.points, g.precision ?? 6) : [[l.from.lat, l.from.lon], [l.to.lat, l.to.lon]];
       if (pts.length < 2) pts.push([l.to.lat, l.to.lon]);
       if (l.mode === 'WALK') {
-        const steps = (l.steps || []).map((s) => {
+        // « CONTINUE » = tout droit, souvent 20 fois de suite dans une gare : on ne garde que les vrais changements
+        const steps = (l.steps || []).filter((s) => s.relativeDirection !== 'CONTINUE').map((s) => {
           const sp = s.polyline?.points ? decodePolyline(s.polyline.points, s.polyline.precision ?? 6)[0] : null;
           const mod = MOTIS_MOD[s.relativeDirection];
           const t = s.relativeDirection === 'DEPART' ? turnText('depart', null, s.streetName) : s.relativeDirection === 'STAIRS' ? { text: 'Prenez les escaliers', arrow: 'turn', angle: 0 }
@@ -168,12 +180,17 @@ window.mvGeo = (() => {
             : /CIRCLE/.test(s.relativeDirection) ? turnText('roundabout', null, s.streetName) : turnText('turn', mod, s.streetName);
           return sp ? { at: sp, ...t } : null;
         }).filter(Boolean);
-        if (!steps.length) steps.push({ at: pts[0], text: 'Marchez jusqu\'à ' + (l.to.name || 'l\'arrêt'), arrow: 'turn', angle: 0 });
-        return { kind: 'walk', pts, steps, toName: l.to.name };
+        const toName = l.to.name === 'END' ? b.name : stopName(l.to.name);
+        if (!steps.length) steps.push({ at: pts[0], text: 'Marchez jusqu\'à ' + (toName || 'l\'arrêt'), arrow: 'turn', angle: 0 });
+        return { kind: 'walk', pts, steps, toName, dur: l.duration };
       }
-      return { kind: 'transit', mode: l.mode, pts, line: l.displayName || l.routeShortName || l.tripShortName || '', head: l.headsign || l.tripTo?.name || '',
-        from: l.from.name, to: l.to.name, dep: new Date(l.startTime), arr: new Date(l.endTime),
-        stops: (l.intermediateStops || []).map((s) => ({ lat: s.lat, lon: s.lon, name: s.name })), color: l.routeColor ? '#' + String(l.routeColor).replace('#', '') : null };
+      // displayName peut être le numéro du train (« XR152300 » pour l'Elizabeth line) : le nom de la ligne passe avant
+      const line = l.routeShortName || l.routeLongName || l.displayName || l.tripShortName || '';
+      const color = l.routeColor || (/London Underground/.test(l.agencyName) && TUBE[line]);
+      return { kind: 'transit', mode: l.mode, pts, line, head: stopName(l.headsign || l.tripTo?.name || ''),
+        from: stopName(l.from.name), to: stopName(l.to.name), track: l.from.track, dep: new Date(l.startTime), arr: new Date(l.endTime),
+        stops: (l.intermediateStops || []).map((s) => ({ lat: s.lat, lon: s.lon, name: stopName(s.name) })),
+        color: color ? '#' + String(color).replace('#', '') : null, textColor: l.routeTextColor ? '#' + l.routeTextColor : null };
     });
     return { kind: 'transit', legs, dur: best.duration, dist: legs.reduce((s, l) => s + polyLen(l.pts), 0), eta: new Date(best.endTime) };
   }
@@ -197,8 +214,10 @@ window.mvGeo = (() => {
       if (l.kind === 'walk') l.steps.forEach((st) => instr.push({ ...st, s: snapAlong(pts, cum, st.at, l.i0, l.i1), leg: l }));
       if (l.kind === 'transit') {
         const n = l.stops.length + 1;
-        instr.push({ kind: 'board', s: l.s0, leg: l, arrow: 'board', text: 'Prenez ' + transitWord(l.mode) + (l.line ? ' ' + l.line : '') + (l.head ? ' direction ' + l.head : ''),
-          sub: (l.from ? 'à ' + l.from + ', ' : '') + 'départ à ' + clock(l.dep) + ' · ' + n + ' arrêt' + (n > 1 ? 's' : '') });
+        const dir = l.head ? ' direction ' + l.head : '';
+        instr.push({ kind: 'board', s: l.s0, leg: l, arrow: 'board', text: 'Prenez ' + transitWord(l.mode) + (l.line ? ' ' + l.line : '') + dir,
+          html: 'Prenez ' + transitWord(l.mode) + ' ' + lineTag(l) + esc(dir),
+          sub: (l.from ? 'à ' + l.from + (l.track ? ', quai ' + l.track : '') + ', ' : '') + 'départ à ' + clock(l.dep) + ' · ' + n + ' arrêt' + (n > 1 ? 's' : '') + (l.to ? ', descendre à ' + l.to : '') });
         l.stopS = l.stops.map((st) => snapAlong(pts, cum, [st.lat, st.lon], l.i0, l.i1));
         instr.push({ kind: 'alight', s: l.s1, leg: l, arrow: 'alight', text: 'Descendez à ' + (l.to || 'l\'arrêt'), sub: 'arrivée à ' + clock(l.arr) });
       }
@@ -234,6 +253,7 @@ window.mvGeo = (() => {
         <span class="nav-handle" aria-hidden="true"></span>
         <b class="nav-time"></b><span class="nav-info"></span><span class="nav-to"></span>
       </button>
+      <p class="nav-legs" hidden></p>
       <div class="nav-row">
         <div class="nav-modes" role="group" aria-label="Comment y aller">
           <button type="button" data-navmode="walk">À pied</button><button type="button" data-navmode="transit">Transports</button>
@@ -337,6 +357,9 @@ window.mvGeo = (() => {
       if (l.kind === 'transit') {
         L.polyline(l.pts, { color: tok('ink'), weight: 10, opacity: 0.55, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(navLayer);
         L.polyline(l.pts, { color: l.color || tok('ink-soft'), weight: 6, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(navLayer);
+        // les arrêts, comme sur un plan de métro : ronds blancs, plus gros là où l'on monte et descend
+        const stop = (ll, big) => L.circleMarker(ll, { radius: big ? 7 : 3.5, weight: big ? 4 : 2, color: l.color || tok('ink-soft'), fillColor: tok('shine'), fillOpacity: 1, interactive: false }).addTo(navLayer);
+        l.stops.forEach((st) => stop([st.lat, st.lon], false)); stop(l.pts[0], true); stop(l.pts[l.pts.length - 1], true);
       } else if (l.kind === 'line') {
         L.polyline(l.pts, { color: tok('gps'), weight: 3, dashArray: '2 9', opacity: 0.8, interactive: false }).addTo(navLayer);
       } else {
@@ -391,6 +414,8 @@ window.mvGeo = (() => {
     const cur = route.instr[i], next = route.instr[i + 1];
     const dist = Math.max(0, cur.s - lastS);
     top.classList.toggle('in-transit', cur.kind === 'alight' && lastS > cur.leg.s0 + 30);
+    top.classList.toggle('on-line', cur.kind === 'board' || cur.kind === 'alight');
+    if (cur.leg?.kind === 'transit') top.style.setProperty('--line', cur.leg.color || tok('ink-soft'));
     // la grosse flèche
     const arrowKey = route.kind === 'line' ? 'line' : cur.arrow + ':' + (cur.angle ?? '');
     if (q('.nav-arrow').dataset.k !== arrowKey) {
@@ -403,12 +428,13 @@ window.mvGeo = (() => {
       q('.nav-text').textContent = 'Direction ' + target.name;
       q('.nav-sub').textContent = route.far ? 'C\'est loin d\'ici : la flèche montre la direction, Google Maps donnera le trajet.' : 'Pas d\'itinéraire pour l\'instant (pas de réseau ?) : la flèche montre la direction.';
     } else if (cur.kind === 'alight' && lastS > cur.leg.s0 + 30) {
-      const left = cur.leg.stopS.filter((s) => s > lastS + 20).length + 1;
+      const ahead = cur.leg.stops.filter((st, k) => cur.leg.stopS[k] > lastS + 20), left = ahead.length + 1;
       q('.nav-dist').textContent = left === 1 ? 'Prochain arrêt' : 'Encore ' + left + ' arrêts';
-      q('.nav-text').textContent = cur.text; q('.nav-sub').textContent = cur.sub;
+      q('.nav-text').textContent = cur.text;
+      q('.nav-sub').textContent = (left > 1 ? 'prochain arrêt : ' + ahead[0].name + ' · ' : '') + cur.sub;
     } else {
       q('.nav-dist').textContent = cur.kind === 'board' && dist < 25 ? 'Ici' : sayDist(dist);
-      q('.nav-text').textContent = cur.text;
+      q('.nav-text').innerHTML = cur.html || esc(cur.text);
       q('.nav-sub').textContent = cur.kind === 'board' ? cur.sub + (cur.leg.dep > Date.now() ? ' (dans ' + minutes((cur.leg.dep - Date.now()) / 1000) + ')' : '') : '';
     }
     const showThen = next && route.kind !== 'line' && next.s - cur.s < 120 && cur.kind !== 'alight';
@@ -429,7 +455,7 @@ window.mvGeo = (() => {
   }
 
   function renderList(fromI) {
-    q('.nav-list').innerHTML = route.instr.map((x, i) => `<li class="${i < fromI ? 'past' : i === fromI ? 'now' : ''}">${arrowSvg(x.arrow, x.angle || 0)}<span>${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${
+    q('.nav-list').innerHTML = route.instr.map((x, i) => `<li class="${i < fromI ? 'past' : i === fromI ? 'now' : ''}">${arrowSvg(x.arrow, x.angle || 0)}<span>${x.html || esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${
       i > fromI && route.kind !== 'line' && x.kind !== 'alight' ? `<em>${sayDist(x.s - route.instr[i - 1].s)}</em>` : ''}</li>`).join('');
   }
 
@@ -482,6 +508,10 @@ window.mvGeo = (() => {
     routing = false;
     ui.classList.toggle('nav-line', r.kind === 'line');
     if (reroute && !(quiet && r.kind === 'line')) toast('Nouvel itinéraire', 1500);
+    // le trajet d'un coup d'œil, comme Google Maps : « 4 min à pied › Jubilee › 2 min › Elizabeth line › 10 min »
+    q('.nav-legs').hidden = r.kind !== 'transit';
+    q('.nav-legs').innerHTML = r.kind !== 'transit' ? '' : r.legs.filter((l) => l.kind === 'transit' || l.dur >= 60)
+      .map((l) => l.kind === 'transit' ? lineTag(l, true) : `<span>${Math.round(l.dur / 60)} min à pied</span>`).join('<i>›</i>');
     syncModeBtns(); drawRouteLine(); updateGmaps(); render();
     if (!follow || reroute) return;
     map.setView([me.lat, me.lon], modeUsed === 'walk' ? 17 : 16, { animate: false });
