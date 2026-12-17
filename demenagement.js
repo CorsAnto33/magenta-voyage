@@ -218,7 +218,7 @@
   }
   function showBack(code, s) {
     openModal(`<h2>Le carton est prêt</h2><p class="muted">${esc(sumText(s))} attendent l'app. Rien n'a été effacé ici.</p>
-      <div class="modal-actions"><a class="btn" href="intent://demenager/${esc(code)}#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end">Revenir dans l'app</a></div>`, () => {});
+      <div class="modal-actions"><a class="btn" style="text-decoration:none" href="intent://demenager/${esc(code)}#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end">Revenir dans l'app</a></div>`, () => {});
   }
   async function copy(text, quiet) {
     try { await navigator.clipboard.writeText(text); if (!quiet) toast('Code copié'); } catch (e) { if (!quiet) toast(text, 8000); }

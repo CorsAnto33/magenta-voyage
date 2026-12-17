@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity() {
                 if (u.scheme == "intent") {   // liens de la page vers l'app (« Mettre à jour mes pas », maj…) ou vers une autre app
                     val i = Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME)
                     if (i.`package` == packageName) onNewIntent(i.setPackage(null).setComponent(null))
-                    else try { startActivity(i.setComponent(null).setSelector(null)) } catch (e: Exception) { i.getStringExtra("browser_fallback_url")?.let { view.loadUrl(it) } }
+                    else try { i.selector = null; startActivity(i.setComponent(null)) } catch (e: Exception) { i.getStringExtra("browser_fallback_url")?.let { view.loadUrl(it) } }
                     return true
                 }
                 try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) {}   // Google Maps, Wikipédia, mail… : leur app ou le navigateur
