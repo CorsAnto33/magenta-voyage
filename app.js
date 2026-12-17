@@ -1464,7 +1464,7 @@ function renderPlan() {
           ${list.length ? `<button class="add-link add-step" data-addstep="${d.id}">+ ajouter une étape</button>` : ''}
           <div class="day-total" data-total="${d.id}"></div>
         </div></div>`;
-    }).join('') + '</div>' +
+    }).join('') + '</div>' + tripWalkHtml(t) +
     `<div class="row wrap add-row"><button class="add-link" id="addDayBtn">+ ajouter un jour</button>
       <button class="add-link" id="pasteBtn" title="Une liste écrite ailleurs (notes, message…) : les jours, les heures et les lieux sont lus tout seuls">+ coller un programme</button>
       <button class="add-link" id="icsBtn" title="Chaque visite, train et vol à venir arrive dans l'agenda du téléphone, avec une alarme avant">+ mettre dans l'agenda du téléphone</button></div>
@@ -1560,13 +1560,43 @@ function renderPlan() {
   });
 }
 
+/* ---- marche du jour : km et pas du téléphone (app Android), chacun les siens.
+   Local : localStorage mvSteps {date: [pas, mètres]}. Partagé : trip.steps[prénom] = {date: [pas, mètres]}, synchronisé avec le voyage. */
+const kmTxt = (m) => (m / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' km';
+const walked = (v) => { const [n, m] = Array.isArray(v) ? v : [+v, 0]; return `<b>${kmTxt(m || n * 0.72)}</b> (${n.toLocaleString('fr-FR')} pas)`; };
+function myWalk() {
+  let a = {}; try { a = JSON.parse(localStorage.mvSteps || '{}'); } catch (e) {}
+  for (const k in a) if (!Array.isArray(a[k])) a[k] = [+a[k], 0];   // pas seuls, d'avant les km
+  return a;
+}
+/** [[prénom, [pas, mètres]], …] : mes chiffres du téléphone d'abord, puis ceux des autres reçus par la synchro */
+function walkersOf(t, pick) {
+  const me = localStorage['mv.me'] || '', mine = pick(myWalk());
+  return [...(mine ? [[me, mine]] : []), ...Object.entries(t.steps || {}).filter(([n]) => n !== me).map(([n, v]) => [n, pick(v)]).filter(([, v]) => v)];
+}
 // shortcut: sans l'app Android (ou pour un jour pas encore vécu), on compte ~1 400 pas par km marché entre les visites, sans la marche dans les musées ni vers les gares
 function stepsHtml(d, walk) {
-  let real; try { real = JSON.parse(localStorage.mvSteps || '{}')[d.date]; } catch (e) {}
-  const txt = real ? `<b>${(+real).toLocaleString('fr-FR')} pas</b> faits ce jour-là, d'après le téléphone.`
-    : walk ? `Environ <b>${(Math.round(walk * 1.4 / 100) * 100).toLocaleString('fr-FR')} pas</b> à pied entre les visites (${fmtDist(walk)}).` : '';
-  const upd = localStorage.mvAndroid === '1' && d.date && d.date <= localISO() ? ' <a class="text-link" href="intent://pas#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end">Mettre à jour mes pas</a>' : '';
+  const mine = d.date && myWalk()[d.date];   // sous la journée : seulement le propriétaire du téléphone ; tout le monde est en bas du planning
+  const txt = mine ? `${walked(mine)} parcourus ce jour-là, d'après le téléphone.`
+    : walk ? `Environ <b>${kmTxt(walk)}</b> à pied entre les visites (${(Math.round(walk * 1.4 / 100) * 100).toLocaleString('fr-FR')} pas).` : '';
+  const upd = localStorage.mvAndroid === '1' && d.date && d.date <= localISO() ? ' <a class="text-link" href="intent://pas#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end">Mettre à jour</a>' : '';
   return txt || upd ? `<span class="day-steps">${txt}${upd}</span>` : '';
+}
+/** En bas du planning, les km de tout le monde : le total de chacun, puis jour par jour. */
+function tripWalkHtml(t) {
+  const days = t.days.filter((d) => d.date);
+  const sum = (a) => days.reduce((s, d) => { const v = a[d.date]; if (!v) return s; const [n, m] = Array.isArray(v) ? v : [+v, 0]; return [s[0] + n, s[1] + (m || n * 0.72)]; }, [0, 0]);
+  const rows = walkersOf(t, sum).filter(([, s]) => s[0]); if (!rows.length) return '';
+  const name = (n) => esc(n || 'moi');
+  return `<details class="trip-walk"><summary>À pied, tout le monde : ${rows.map(([n, s]) => name(n) + ' ' + walked(s)).join(', ')}</summary>
+    ${days.map((d) => { const w = walkersOf(t, (a) => a[d.date]); return w.length ? `<p>${esc(fmtDate(d.date))} : ${w.map(([n, v]) => name(n) + ' ' + walked(v)).join(', ')}</p>` : ''; }).join('')}</details>`;
+}
+/** recopie mes chiffres dans le voyage ouvert, pour que les autres téléphones les voient */
+function shareSteps() {
+  const me = localStorage['mv.me'], t = trip(); if (!me || !t) return;
+  const all = myWalk(), mine = { ...(t.steps?.[me] || {}) }; let changed = false;
+  t.days.forEach((d) => { const v = all[d.date]; if (v && JSON.stringify(mine[d.date]) !== JSON.stringify(v)) { mine[d.date] = v; changed = true; } });
+  if (changed) { (t.steps ||= {})[me] = mine; save(); }
 }
 
 /* ---- le billet : chaque trajet en train (ou en avion) du planning a son billet, qu'on composte une fois fait ----
@@ -2168,15 +2198,32 @@ setSheet('half');
 // l'app Android passe les pas du jour dans l'adresse : #pas=2026-12-14.12345,... (au lancement ou app déjà ouverte)
 function stepsFromHash() {
   const m = location.hash.match(/^#pas=([\d.,-]+)$/); if (!m) return;
-  let all = {}; try { all = JSON.parse(localStorage.mvSteps || '{}'); } catch (e) {}
-  m[1].split(',').forEach((x) => { const [k, n] = x.split('.'); if (/^\d{4}-\d\d-\d\d$/.test(k) && n) all[k] = +n; });
+  const all = myWalk();
+  m[1].split(',').forEach((x) => { const [k, n, mt] = x.split('.'); if (/^\d{4}-\d\d-\d\d$/.test(k) && n) all[k] = [+n, +mt || 0]; });
   localStorage.mvSteps = JSON.stringify(all); localStorage.mvAndroid = '1';
   history.replaceState(null, '', location.pathname + location.search);
   renderAll();
+  if (localStorage['mv.me']) return shareSteps();
+  // une seule fois : le prénom sous lequel les autres téléphones verront ces km
+  const ppl = (trip()?.people || []).map((p) => p.name);
+  openModal(`<h2>Ce téléphone est à qui ?</h2><p class="muted">Les km et les pas d'aujourd'hui et des jours passés seront montrés sous ce prénom aux autres téléphones du voyage.</p>
+    <label>Prénom<input name="me" required maxlength="30" list="meList" autocomplete="given-name"></label><datalist id="meList">${ppl.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="modal-actions"><button class="btn light" value="cancel" formnovalidate>Plus tard</button><button class="btn" value="ok">C'est moi</button></div>`,
+  (v, fd) => { localStorage['mv.me'] = fd.me.trim(); shareSteps(); renderAll(); });
 }
-window.addEventListener('hashchange', stepsFromHash);
+// l'app Android ouvre un onglet (#onglet=plan) ou passe un texte partagé (#chercher=...)
+function appHash() {
+  const m = location.hash.match(/^#(onglet|chercher)=(.*)$/); if (!m) return;
+  let v = ''; try { v = decodeURIComponent(m[2]); } catch (e) {}
+  history.replaceState(null, '', location.pathname + location.search);
+  if (m[1] === 'onglet') { if ($('.tabs [data-tab="' + v.replace(/[^\w-]/g, '') + '"]')) showTab(v); return; }
+  const q = v.split('\n').map((l) => l.replace(/https?:\/\/\S+/g, '').trim()).find(Boolean); if (!q) return;
+  $('#searchInput').value = q; $('#searchForm').requestSubmit();
+}
+window.addEventListener('hashchange', () => { stepsFromHash(); appHash(); });
 renderAll();
 stepsFromHash();
+appHash();
 setTimeout(() => syncNow(), 1500);
 setTimeout(syncPoll, 15000);
 setTimeout(() => fitAll(), 200);

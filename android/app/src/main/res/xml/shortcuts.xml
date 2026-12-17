@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- appui long sur l'icône -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="planning" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/planning">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.maggiemonde.app"
+            android:targetClass="fr.maggiemonde.app.MainActivity" android:data="https://maggiemonde.fr/#onglet=plan" />
+    </shortcut>
+    <shortcut android:shortcutId="carnet" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/carnet">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.maggiemonde.app"
+            android:targetClass="fr.maggiemonde.app.MainActivity" android:data="https://maggiemonde.fr/#onglet=carnet" />
+    </shortcut>
+    <shortcut android:shortcutId="preparer" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/preparer">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.maggiemonde.app"
+            android:targetClass="fr.maggiemonde.app.MainActivity" android:data="https://maggiemonde.fr/#onglet=prep" />
+    </shortcut>
+</shortcuts>

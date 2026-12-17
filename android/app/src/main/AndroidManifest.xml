@@ -1,16 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
         <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>
     </queries>
-    <application android:label="Maggie Monde" android:icon="@mipmap/ic_launcher"
-        android:theme="@android:style/Theme.Translucent.NoTitleBar">
+    <application android:label="Maggie Monde" android:roundIcon="@mipmap/ic_launcher" android:icon="@mipmap/ic_launcher"
+        android:theme="@style/Lancement">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+            <!-- les liens maggiemonde.fr (ex. un voyage partagé) s'ouvrent dans l'app -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="maggiemonde.fr" />
+            </intent-filter>
+            <!-- « Partager » depuis Google Maps, un site… : le texte part dans la recherche de lieux -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
             <!-- lien « Mettre à jour mes pas » de la page : intent://pas#Intent;scheme=maggiemonde;… -->
             <intent-filter>
