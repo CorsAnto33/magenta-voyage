@@ -99,9 +99,11 @@ async function placePhoto(rec, p) {
   for (const q of t.places) if (q.photos?.some((x) => x.id === rec.id)) q.photos = q.photos.filter((x) => x.id !== rec.id);
   if (t.loosePhotos?.some((x) => x.id === rec.id)) t.loosePhotos = t.loosePhotos.filter((x) => x.id !== rec.id);
   if (rec.driveId) p.photos = [...(p.photos || []), { id: rec.id, d: rec.driveId, at: rec.at }];
+  const old = rec.placeId;
   Object.assign(rec, { placeId: p.id, placeName: p.name, tripId: t.id, placeGone: false });
   await PhotoDB.add(rec);
-  if (!p.done) { setVisited(p, true); if (rec.day && rec.day <= localISO()) p.visitedAt = rec.day; }
+  if (old && old !== p.id) await unvisitIfEmpty(old);
+  if (!p.done) { setVisited(p, true, true); if (rec.day && rec.day <= localISO()) p.visitedAt = rec.day; }
   save(); renderAll();
 }
 const blobUrls = new Map();  // évite de recréer une URL à chaque affichage
@@ -114,9 +116,17 @@ function urlOf(rec, which = 'thumb') {
 }
 
 const todayISO = () => localISO();
-function setVisited(p, on) {
+/** byPhoto : coché tout seul par une photo, et donc décoché si on la range (jamais ce que Magenta a coché elle-même). */
+function setVisited(p, on, byPhoto = false) {
   p.done = on;
   p.visitedAt = on ? (p.visitedAt || todayISO()) : null;
+  if (on && byPhoto) p.byPhoto = true; else delete p.byPhoto;
+}
+/** Une photo rangée ou mise ailleurs : son lieu n'est plus « visité » si seule une photo l'avait coché et qu'il n'en reste aucune. */
+async function unvisitIfEmpty(placeId) {
+  const p = placeById(placeId); if (!p?.byPhoto) return;
+  if ((await PhotoDB.byPlace(placeId).catch(() => [])).some((x) => !x.audio)) return;
+  setVisited(p, false); save(); renderAll();
 }
 
 /** Un lieu est supprimé : ses photos ne le sont pas. Elles restent sur l'appareil et dans l'album, avec le nom du lieu,
@@ -173,7 +183,7 @@ window.mvJournalBox = async function (p, el) {
       toast(files.length > 1 ? 'Ajout de ' + files.length + ' photos…' : 'Ajout de la photo…', 1500);
       try {
         await addPhotos(files, p);
-        if (!p.done) { setVisited(p, true); save(); renderAll(); }
+        if (!p.done) { setVisited(p, true, true); save(); renderAll(); }
       } catch (err) { toast('La photo n\'a pas pu être enregistrée sur ce téléphone'); }
       draw();
     });
@@ -210,7 +220,7 @@ async function viewPhoto(id, after) {
   del.onclick = async () => {
     // deux appuis : la fiche du lieu est déjà une fenêtre, on confirme sur place
     if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Vraiment la ranger ?'; return; }
-    dlg.close(); await PhotoDB.del(id); window.mvDrive?.removed(rec); after?.(); if (currentTab === 'carnet') renderCarnet();
+    dlg.close(); await PhotoDB.del(id); window.mvDrive?.removed(rec); await unvisitIfEmpty(rec.placeId); after?.(); if (currentTab === 'carnet') renderCarnet();
     toast('Photo rangée. L\'original reste dans la galerie du téléphone.');
   };
   dlg.showModal();
