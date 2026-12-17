@@ -1543,9 +1543,9 @@ function renderPlan() {
     }
     const r = await legsFor(list, state.mode, false);
     if (token !== planToken) return;
-    let travel = 0, dist = 0, approx = false;
+    let travel = 0, dist = 0, approx = false, walk = 0;
     r.legs.forEach((l, i) => {
-      travel += l.dur; dist += l.dist || 0; approx ||= !!l.approx;
+      travel += l.dur; dist += l.dist || 0; approx ||= !!l.approx; if (l.how === 'à pied') walk += l.dist || 0;
       const legEl = $(`[data-leg="${d.id}:${i}"]`, el);
       if (legEl) {
         legEl.innerHTML = legTicket(l, list[i], list[i + 1]) || `<span>${l.approx ? 'environ ' : ''}<b>${fmtDur(l.dur)}</b> ${howPick(list[i], list[i + 1], l, esc(l.how || MODES[state.mode].how))}, ${fmtDist(l.dist)}${legNote(l)}</span>`;
@@ -1555,7 +1555,9 @@ function renderPlan() {
       }
     });
     const end = setArrivals(r.legs);
-    if (totalEl) totalEl.innerHTML = `${approx ? 'Environ ' : ''}<b>${fmtDur(travel)}</b> de trajet et <b>${fmtDur(visit)}</b> de visites. Fin de journée vers <b>${frHour(end)}</b>.`;
+    if (totalEl) totalEl.innerHTML = `${approx ? 'Environ ' : ''}<b>${fmtDur(travel)}</b> de trajet et <b>${fmtDur(visit)}</b> de visites. Fin de journée vers <b>${frHour(end)}</b>.` +
+      // shortcut: une app web ne lit pas le podomètre du téléphone ; on compte ~1 400 pas par km marché entre les visites (sans la marche dans les musées ni vers les gares)
+      (walk ? `<span class="day-steps">Environ <b>${(Math.round(walk * 1.4 / 100) * 100).toLocaleString('fr-FR')} pas</b> à pied entre les visites (${fmtDist(walk)}).</span>` : '');
   });
 }
 

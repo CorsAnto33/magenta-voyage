@@ -170,6 +170,7 @@ select.assign { border: 0; border-bottom: var(--border) dashed var(--ink-faint);
 .leg-edit .ic { width: var(--icon-size-sm); height: var(--icon-size-sm); }
 .day-total { margin-top: var(--space-3); padding: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--ink-soft); }
 .day-total:empty { display: none; }
+.day-steps { display: block; margin-top: var(--space-1); }
 .order-btns { display: flex; gap: var(--space-2); }
 .order-btns .icon-btn { width: 28px; height: 32px; }
 .place .arr { font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xs); color: var(--ink); white-space: nowrap; }
