@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
         val colors = CustomTabColorSchemeParams.Builder().setToolbarColor(0xFFF7D6E3.toInt())
             .setNavigationBarColor(0xFFF9F5F4.toInt()).setNavigationBarDividerColor(0xFFF9F5F4.toInt()).build()   // bas = couleur du bas du volet (papier + lavis)
         twa = TwaLauncher(this@MainActivity).also {
-            it.launch(TrustedWebActivityIntentBuilder(Uri.parse(target + if (steps.isEmpty()) "" else "#pas=$steps"))
+            it.launch(TrustedWebActivityIntentBuilder(Uri.parse(target + if ('#' in target) "" else "#pas=$steps&v=${packageManager.getPackageInfo(packageName, 0).longVersionCode}"))
                 // l'app est claire : même si le téléphone est en mode sombre, Chrome garde ces couleurs (sinon barre du haut noire)
                 .setColorScheme(CustomTabsIntent.COLOR_SCHEME_LIGHT)
                 // plein écran : la carte monte jusqu'en haut (choix d'Anthony) ; en glissant, les barres passent PAR-DESSUS un instant (« sticky ») sans faire sauter la page

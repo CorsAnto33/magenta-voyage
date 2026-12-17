@@ -2197,12 +2197,14 @@ $('#installHint').addEventListener('click', async (e) => {
 setSheet('half');
 // l'app Android passe les pas du jour dans l'adresse : #pas=2026-12-14.12345,... (au lancement ou app déjà ouverte)
 function stepsFromHash() {
-  const m = location.hash.match(/^#pas=([\d.,-]+)$/); if (!m) return;
-  const all = myWalk();
-  m[1].split(',').forEach((x) => { const [k, n, mt] = x.split('.'); if (/^\d{4}-\d\d-\d\d$/.test(k) && n) all[k] = [+n, +mt || 0]; });
+  const m = location.hash.match(/^#pas=([\d.,-]*)(?:&v=(\d+))?$/); if (!m) return;
+  const all = myWalk(); let got = 0;
+  m[1].split(',').forEach((x) => { const [k, n, mt] = x.split('.'); if (/^\d{4}-\d\d-\d\d$/.test(k) && n) { all[k] = [+n, +mt || 0]; got++; } });
   localStorage.mvSteps = JSON.stringify(all); localStorage.mvAndroid = '1';
+  if (m[2]) localStorage.mvApk = m[2];   // numéro de l'app Android installée, montré dans Plus
   history.replaceState(null, '', location.pathname + location.search);
   renderAll();
+  if (!got) return;
   // le prénom ne sert qu'à un voyage partagé avec d'autres téléphones : demandé une seule fois, et seulement là
   if (localStorage['mv.me'] || !trip()?.group?.code) return shareSteps();
   const ppl = (trip()?.people || []).map((p) => p.name);
