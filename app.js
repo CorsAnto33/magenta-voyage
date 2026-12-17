@@ -1577,7 +1577,8 @@ function walkersOf(t, pick) {
 // shortcut: sans l'app Android (ou pour un jour pas encore vécu), on compte ~1 400 pas par km marché entre les visites, sans la marche dans les musées ni vers les gares
 function stepsHtml(d, walk) {
   const who = d.date ? walkersOf(trip(), (a) => a[d.date]) : [];
-  const txt = who.length > 1 ? 'À pied ce jour-là : ' + who.map(([n, v]) => esc(n || 'moi') + ' ' + walked(v)).join(', ') + '.'
+  const named = who.length > 1 || Object.keys(trip().steps || {}).some((n) => n !== (localStorage['mv.me'] || ''));  // voyage à plusieurs : toujours le prénom
+  const txt = named && who.length ? 'À pied ce jour-là : ' + who.map(([n, v]) => esc(n || 'moi') + ' ' + walked(v)).join(', ') + '.'
     : who.length ? `${walked(who[0][1])} parcourus ce jour-là, d'après le téléphone.`
     : walk ? `Environ <b>${kmTxt(walk)}</b> à pied entre les visites (${(Math.round(walk * 1.4 / 100) * 100).toLocaleString('fr-FR')} pas).` : '';
   const upd = localStorage.mvAndroid === '1' && d.date && d.date <= localISO() ? ' <a class="text-link" href="intent://pas#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end">Mettre à jour</a>' : '';
