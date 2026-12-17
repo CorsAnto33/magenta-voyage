@@ -1576,20 +1576,20 @@ function walkersOf(t, pick) {
 }
 // shortcut: sans l'app Android (ou pour un jour pas encore vécu), on compte ~1 400 pas par km marché entre les visites, sans la marche dans les musées ni vers les gares
 function stepsHtml(d, walk) {
-  const who = d.date ? walkersOf(trip(), (a) => a[d.date]) : [];
-  const named = who.length > 1 || Object.keys(trip().steps || {}).some((n) => n !== (localStorage['mv.me'] || ''));  // voyage à plusieurs : toujours le prénom
-  const txt = named && who.length ? 'À pied ce jour-là : ' + who.map(([n, v]) => esc(n || 'moi') + ' ' + walked(v)).join(', ') + '.'
-    : who.length ? `${walked(who[0][1])} parcourus ce jour-là, d'après le téléphone.`
+  const mine = d.date && myWalk()[d.date];   // sous la journée : seulement le propriétaire du téléphone ; tout le monde est en bas du planning
+  const txt = mine ? `${walked(mine)} parcourus ce jour-là, d'après le téléphone.`
     : walk ? `Environ <b>${kmTxt(walk)}</b> à pied entre les visites (${(Math.round(walk * 1.4 / 100) * 100).toLocaleString('fr-FR')} pas).` : '';
   const upd = localStorage.mvAndroid === '1' && d.date && d.date <= localISO() ? ' <a class="text-link" href="intent://pas#Intent;scheme=maggiemonde;package=fr.maggiemonde.app;end">Mettre à jour</a>' : '';
   return txt || upd ? `<span class="day-steps">${txt}${upd}</span>` : '';
 }
-/** « Sur tout le voyage : Magenta 42 km (58 000 pas), Anthony 37 km (…) à pied. » */
+/** En bas du planning, les km de tout le monde : le total de chacun, puis jour par jour. */
 function tripWalkHtml(t) {
-  const dates = new Set(t.days.map((d) => d.date).filter(Boolean));
-  const sum = (a) => Object.entries(a).filter(([k]) => dates.has(k)).reduce((s, [, v]) => { const [n, m] = Array.isArray(v) ? v : [+v, 0]; return [s[0] + n, s[1] + (m || n * 0.72)]; }, [0, 0]);
-  const rows = walkersOf(t, sum).filter(([, s]) => s[0]);
-  return rows.length ? `<p class="trip-walk">Sur tout le voyage, à pied : ${rows.map(([n, s]) => (rows.length > 1 ? esc(n || 'moi') + ' ' : '') + walked(s)).join(', ')}.</p>` : '';
+  const days = t.days.filter((d) => d.date);
+  const sum = (a) => days.reduce((s, d) => { const v = a[d.date]; if (!v) return s; const [n, m] = Array.isArray(v) ? v : [+v, 0]; return [s[0] + n, s[1] + (m || n * 0.72)]; }, [0, 0]);
+  const rows = walkersOf(t, sum).filter(([, s]) => s[0]); if (!rows.length) return '';
+  const name = (n) => esc(n || 'moi');
+  return `<details class="trip-walk"><summary>À pied, tout le monde : ${rows.map(([n, s]) => name(n) + ' ' + walked(s)).join(', ')}</summary>
+    ${days.map((d) => { const w = walkersOf(t, (a) => a[d.date]); return w.length ? `<p>${esc(fmtDate(d.date))} : ${w.map(([n, v]) => name(n) + ' ' + walked(v)).join(', ')}</p>` : ''; }).join('')}</details>`;
 }
 /** recopie mes chiffres dans le voyage ouvert, pour que les autres téléphones les voient */
 function shareSteps() {
