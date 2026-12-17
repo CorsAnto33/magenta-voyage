@@ -1897,7 +1897,7 @@ function installHelp() {
   if (/Android/.test(ua)) return `Dans Chrome, touchez le menu <b>⋮</b>, puis <b>Ajouter à l'écran d'accueil</b>, puis <b>Installer</b>.`;
   return `Sur ordinateur, cliquez sur l'icône d'installation à droite de la barre d'adresse (un écran avec une flèche), ou dans le menu du navigateur : <b>Applications</b>, puis <b>Installer cette application</b>.`;
 }
-const isStandalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+const isStandalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone || !!window.MaggieApp;
 function renderMore() {
   const el = $('#tab-more');
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -1980,6 +1980,7 @@ async function exportICS() {
   const name = (t.name || 'voyage').replace(/[^\p{L}\d]+/gu, '-') + '.ics';
   // iPhone : le fichier ouvert dans Safari propose « Tout ajouter » ; ailleurs, le fichier téléchargé s'ouvre avec l'agenda
   if (/iPhone|iPad|iPod/.test(navigator.userAgent)) return window.open('data:text/calendar;charset=utf-8,' + encodeURIComponent(ics));
+  if (window.MaggieApp) return MaggieApp.file(name, 'text/calendar', btoa(unescape(encodeURIComponent(ics))), true);   // app Android : ouvert dans l'agenda
   const a = document.createElement('a'); a.href = URL.createObjectURL(new File([ics], name, { type: 'text/calendar' })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   toast(ev.length + ' rendez-vous prêts : ouvrez le fichier pour les ajouter à l\'agenda', 5000);
@@ -2230,7 +2231,14 @@ function appHash() {
   const q = v.split('\n').map((l) => l.replace(/https?:\/\/\S+/g, '').trim()).find(Boolean); if (!q) return;
   $('#searchInput').value = q; $('#searchForm').requestSubmit();
 }
-if (document.referrer.startsWith('android-app://fr.maggiemonde.app')) localStorage.mvAndroid = '1';   // ouvert par l'app Android, même sans Santé Connect
+if (document.referrer.startsWith('android-app://fr.maggiemonde.app')) localStorage.mvAndroid = '1';
+// app Android (son propre moteur) : pas de navigator.share dans ce moteur, l'app ouvre le partage du téléphone
+if (window.MaggieApp) {
+  localStorage.mvAndroid = '1';
+  const b64 = (f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(f); });
+  navigator.canShare = () => true;
+  navigator.share = async (d) => { const f = d.files?.[0]; f ? MaggieApp.file(f.name, f.type || 'application/octet-stream', await b64(f), false) : MaggieApp.text([d.text, d.url].filter(Boolean).join('\n')); };
+}   // ouvert par l'app Android, même sans Santé Connect
 window.addEventListener('hashchange', () => { stepsFromHash(); appHash(); });
 renderAll();
 stepsFromHash();

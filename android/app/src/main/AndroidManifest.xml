@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- l'app se met à jour elle-même (nouvel APK de GitHub) -->
+    <!-- la page : position (carte, « Y aller ») et micro (dictaphone) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- l'app se met à jour elle-même (nouvel APK sur maggiemonde.fr/apk) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_DISTANCE" />
@@ -11,7 +16,9 @@
     </queries>
     <application android:label="Maggie Monde" android:roundIcon="@mipmap/ic_launcher" android:icon="@mipmap/ic_launcher"
         android:theme="@style/Lancement">
-        <activity android:name=".MainActivity" android:exported="true">
+        <!-- une seule fenêtre (les retours de Google ou du navigateur y reviennent) ; tourner l'écran ne recharge pas la page -->
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

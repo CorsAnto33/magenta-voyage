@@ -6,10 +6,10 @@ export default {
     if (new URL(req.url).pathname !== '/google-token') return env.ASSETS.fetch(req);
     if (!env.GOOGLE_CLIENT_SECRET) return Response.json({ error: 'non configuré' }, { status: 501 });
     if (req.method !== 'POST') return Response.json({ ok: true });
-    const { code, refresh } = await req.json().catch(() => ({}));
+    const { code, refresh, app } = await req.json().catch(() => ({}));
     if (!code && !refresh) return Response.json({ error: 'demande vide' }, { status: 400 });
     const body = new URLSearchParams({ client_id: CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
-      ...(code ? { code, grant_type: 'authorization_code', redirect_uri: 'postmessage' } : { refresh_token: refresh, grant_type: 'refresh_token' }) });
+      ...(code ? { code, grant_type: 'authorization_code', redirect_uri: app ? 'https://maggiemonde.fr/google-retour.html' : 'postmessage' } : { refresh_token: refresh, grant_type: 'refresh_token' }) });
     const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body });
     return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json' } });
   },
