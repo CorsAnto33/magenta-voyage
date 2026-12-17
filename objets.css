@@ -550,11 +550,11 @@ button.slot:hover .slot-text { text-decoration: underline; text-decoration-color
 .poch-sub { font-size: var(--text-sm); color: var(--kraft-ink); opacity: .85; }
 .poch-add { display: inline-flex; margin: var(--space-3) var(--space-2); cursor: pointer; }
 /* le billet sorti : plein écran, fond blanc, rien d'autre (un portique lit mieux le QR) */
-dialog.tk-show { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: var(--space-6) var(--space-6) calc(var(--space-6) + env(safe-area-inset-bottom));
+dialog.tk-show { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: var(--space-6) var(--space-6) calc(var(--space-6) + var(--safe-bottom));
   border: 0; border-radius: 0; background: var(--tk-show-bg); color: var(--ink); display: none; flex-direction: column; gap: var(--space-4); }
 dialog.tk-show[open] { display: flex; }
 dialog.tk-show::backdrop { background: var(--tk-show-bg); }
-.tk-show-top { display: flex; align-items: center; gap: var(--space-3); padding-top: env(safe-area-inset-top); }
+.tk-show-top { display: flex; align-items: center; gap: var(--space-3); padding-top: var(--safe-top); }
 .tk-show-top > div { flex: 1; min-width: 0; }
 .tk-show-label { display: block; font-family: var(--font-hand); font-size: var(--hand-lg); }
 .tk-show-day { color: var(--ink-soft); font-size: var(--text-sm); }
