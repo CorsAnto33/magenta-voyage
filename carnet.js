@@ -72,12 +72,15 @@ async function photoInfo(f) {
 }
 /** Photos du téléphone → carnet ; placeId vide = « en vrac », à mettre dans un lieu plus tard. */
 async function addPhotos(files, p) {
+  const out = [];
   for (const f of files) {
     // bonne qualité pour l'écran et la sauvegarde Drive ; l'original reste dans la galerie
     const [big, thumb, info] = await Promise.all([shrinkImage(f, 2048, 0.86), shrinkImage(f, 360, 0.75), photoInfo(f)]);
-    await PhotoDB.add({ id: uid(), placeId: p?.id, placeName: p?.name || '', tripId: trip().id, name: f.name, big, thumb, pending: true, ...info });
+    const rec = { id: uid(), placeId: p?.id, placeName: p?.name || '', tripId: trip().id, name: f.name, big, thumb, pending: true, ...info };
+    await PhotoDB.add(rec); out.push(rec);
   }
   window.mvDrive?.kick();
+  return out;
 }
 /** Les lieux du voyage, ceux où la photo a sans doute été prise d'abord (à < 1 km d'après le GPS, ou le même jour). */
 function guessPlaces(rec, t) {
@@ -88,6 +91,8 @@ function guessPlaces(rec, t) {
   };
   return t.places.map((p) => ({ p, ...why(p) })).sort((a, b) => a.k - b.k || a.p.name.localeCompare(b.p.name, 'fr'));
 }
+/** La plus ancienne photo en vrac du voyage ouvert. */
+const firstLoose = () => PhotoDB.all().then((l) => l.filter((x) => !x.audio && x.tripId === trip().id && !x.placeId).sort((a, b) => a.at - b.at)[0], () => null);
 /** Met une photo dans un lieu (ou la change de lieu) ; son lien Drive suit, pour les autres appareils. */
 async function placePhoto(rec, p) {
   const t = trip();
@@ -198,7 +203,7 @@ async function viewPhoto(id, after) {
     await placePhoto(rec, p); toast('Photo mise dans ' + p.name, 2000);
     after?.(); if (currentTab === 'carnet') renderCarnet();
     // la suivante en vrac s'ouvre aussitôt : on trie tout d'un coup
-    const next = loose && (await PhotoDB.all()).filter((x) => !x.audio && x.tripId === t.id && !x.placeId).sort((a, b) => a.at - b.at)[0];
+    const next = loose && await firstLoose();
     if (next) viewPhoto(next.id, after); else dlg.close();
   }));
   const del = $('[data-del]', dlg);
@@ -539,6 +544,10 @@ async function renderCarnet() {
   for (const d of t.days) if (!byDay.some((g) => g.key === d.id) && (d.journal || sounds.has(d.id) || d === nd)) byDay.push({ key: d.id, d, list: [] });
   byDay.sort((a, b) => (a.d ? t.days.indexOf(a.d) : 1e9) - (b.d ? t.days.indexOf(b.d) : 1e9));
   el.innerHTML = `
+    <label class="album-card photos-add"><span class="photos-mini" aria-hidden="true">${icon('camera')}</span>
+      <span><b>Ajouter mes photos</b><br><span class="muted">Plusieurs d'un coup, depuis la galerie</span></span><input type="file" accept="image/*" multiple hidden></label>
+    ${loose.length ? `<button class="album-card" id="pileBtn"><span class="photo-pile" aria-hidden="true">${loose.slice(-3).map((ph) => `<img src="${urlOf(ph)}" alt="">`).join('')}</span>
+      <span><b>${loose.length > 1 ? loose.length + ' photos à coller' : 'Une photo à coller'}</b><br><span class="muted">Dire où ${loose.length > 1 ? 'elles ont été prises' : 'elle a été prise'}</span></span></button>` : ''}
     <h3>Mes voyages en chiffres</h3>
     <div class="stats">
       ${stat(s.countries, s.countries > 1 ? 'pays visités' : 'pays visité')}
@@ -561,9 +570,6 @@ async function renderCarnet() {
       <span><b>Ma carte du monde</b><br><span class="muted">Colorier les pays où je suis allée</span></span></button>
 
     <h3>Journal de ce voyage</h3>
-    <div class="jloose"><div class="my-photos">${loose.map((ph) => `<button type="button" class="my-photo" data-ph="${ph.id}"><img src="${urlOf(ph)}" alt=""></button>`).join('')}
-      <label class="add-photo">${icon('camera')}<span>${loose.length ? 'Ajouter' : 'Mes photos'}</span><input type="file" accept="image/*" multiple hidden></label></div>
-      <p class="muted">${loose.length ? `${loose.length > 1 ? loose.length + ' photos attendent' : 'Une photo attend'} leur lieu : touchez-en une pour la mettre dans un lieu.` : 'Ajoutez plusieurs photos d\'un coup, vous direz ensuite où elles ont été prises.'}</p></div>
     ${byDay.length ? byDay.map((g) => `<div class="jday">
         <div class="jday-title"><span class="swatch" style="background:${g.d ? dayColor(g.d.id) : UNPLANNED}"></span>${g.d ? esc(dayTitle(g.d)) + (g.d.date ? '<small>' + esc(fmtDate(g.d.date)) + '</small>' : '') : 'Hors planning'}</div>
         ${g.list.map((p) => `<div class="jentry" data-jp="${p.id}">
@@ -591,13 +597,18 @@ async function renderCarnet() {
     try { await navigator.clipboard.writeText(text); toast('Journée copiée : collez-la dans un message'); } catch (e) { toast('Impossible de copier ici'); }
   }));
   bindDicta(el);
-  $('.jloose input', el).addEventListener('change', async (e) => {
+  $('.photos-add input', el).addEventListener('change', async (e) => {
     const files = [...e.target.files]; if (!files.length) return;
     toast(files.length > 1 ? 'Ajout de ' + files.length + ' photos…' : 'Ajout de la photo…', 1500);
-    try { await addPhotos(files); } catch (err) { toast('La photo n\'a pas pu être enregistrée sur ce téléphone'); }
+    let recs = [], auto = 0;
+    try { recs = await addPhotos(files); } catch (err) { toast('La photo n\'a pas pu être enregistrée sur ce téléphone'); }
+    // prise à moins de 150 m d'un lieu (GPS de la photo) : collée d'office, sans rien demander
+    for (const r of recs) { const g = guessPlaces(r, t)[0]; if (g && g.k < 150) { await placePhoto(r, g.p); auto++; } }
     renderCarnet();
+    if (auto) toast(auto > 1 ? auto + ' photos collées dans leur lieu grâce au GPS' : 'Une photo collée dans son lieu grâce au GPS', 2500);
+    const next = await firstLoose(); if (next) viewPhoto(next.id);
   });
-  $$('.jloose [data-ph]', el).forEach((b) => b.addEventListener('click', () => viewPhoto(b.dataset.ph)));
+  $('#pileBtn', el)?.addEventListener('click', async () => { const next = await firstLoose(); if (next) viewPhoto(next.id); });
   $$('[data-jp]', el).forEach((x) => x.addEventListener('click', (e) => {
     if (e.target.closest('[data-ph]')) return;
     const p = placeById(x.dataset.jp); if (p) showPlace(p);
