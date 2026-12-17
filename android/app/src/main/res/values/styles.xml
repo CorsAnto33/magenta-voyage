@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- couleurs de tokens.css : --theme (haut) et --paper (fond), pour ne jamais voir de noir au lancement -->
+    <!-- couleurs de tokens.css : theme (haut) et paper (fond), pour ne jamais voir de noir au lancement -->
     <style name="Lancement" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/papier</item>
         <item name="android:statusBarColor">#f7d6e3</item>

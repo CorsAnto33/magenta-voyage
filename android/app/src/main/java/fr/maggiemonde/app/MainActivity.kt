@@ -9,6 +9,7 @@ import androidx.browser.trusted.TrustedWebActivityIntentBuilder
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -22,7 +23,7 @@ import java.time.Period
    plus les vrais pas du téléphone lus dans Santé Connect et passés à la page : #pas=2026-12-14.12345,… */
 class MainActivity : ComponentActivity() {
     private val site = "https://maggiemonde.fr/"
-    private val perm = HealthPermission.getReadPermission(StepsRecord::class)
+    private val perms = setOf(HealthPermission.getReadPermission(StepsRecord::class), HealthPermission.getReadPermission(DistanceRecord::class))
     private var twa: TwaLauncher? = null
     private val ask = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { open() }
 
@@ -35,10 +36,10 @@ class MainActivity : ComponentActivity() {
         when (HealthConnectClient.getSdkStatus(this)) {
             HealthConnectClient.SDK_AVAILABLE -> lifecycleScope.launch {
                 val prefs = getPreferences(MODE_PRIVATE)
-                val granted = perm in HealthConnectClient.getOrCreate(this@MainActivity).permissionController.getGrantedPermissions()
+                val granted = perms.all { it in HealthConnectClient.getOrCreate(this@MainActivity).permissionController.getGrantedPermissions() }
                 // on ne redemande tout seul qu'une fois : un refus est respecté jusqu'au prochain « Mettre à jour mes pas »
-                if (!granted && (asked || !prefs.getBoolean("demande", false))) {
-                    prefs.edit().putBoolean("demande", true).apply(); ask.launch(setOf(perm))
+                if (!granted && (asked || !prefs.getBoolean("demande-km", false))) {
+                    prefs.edit().putBoolean("demande-km", true).apply(); ask.launch(perms)
                 } else open()
             }
             // Android 13 et avant sans l'app Santé Connect : on propose de l'installer
@@ -66,14 +67,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Les pas de chaque jour des 60 derniers jours, à l'heure du téléphone : « 2026-12-14.12345,… » */
+    /** Pas et mètres marchés de chaque jour des 60 derniers jours, à l'heure du téléphone : « 2026-12-14.12345.8420,… » */
     private suspend fun readSteps(): String {
         val today = LocalDate.now()
         return HealthConnectClient.getOrCreate(this).aggregateGroupByPeriod(AggregateGroupByPeriodRequest(
-            setOf(StepsRecord.COUNT_TOTAL),
+            setOf(StepsRecord.COUNT_TOTAL, DistanceRecord.DISTANCE_TOTAL),
             TimeRangeFilter.between(today.minusDays(59).atStartOfDay(), today.plusDays(1).atStartOfDay()),
             Period.ofDays(1),
-        )).mapNotNull { r -> r.result[StepsRecord.COUNT_TOTAL]?.let { "${r.startTime.toLocalDate()}.$it" } }.joinToString(",")
+        )).mapNotNull { r -> r.result[StepsRecord.COUNT_TOTAL]?.let { "${r.startTime.toLocalDate()}.$it.${r.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters?.toLong() ?: 0}" } }.joinToString(",")
     }
 
     override fun onDestroy() { twa?.destroy(); super.onDestroy() }
