@@ -10,7 +10,7 @@ android {
         applicationId = "fr.maggiemonde.app"
         minSdk = 26
         targetSdk = 36
-        // chaque construction a un numéro plus grand : Android accepte la mise à jour par-dessus
+        // chaque construction a un numéro plus grand : Android accepte la mise à jour par-dessus (l'app se met à jour seule)
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1." + versionCode
     }
