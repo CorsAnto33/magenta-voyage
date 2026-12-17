@@ -84,7 +84,7 @@ function touch(t) {
 /* ---------- envoi, téléchargement, suppression ---------- */
 const slug = (s) => String(s || 'photo').replace(/\s*\(.*\)\s*$/, '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60);
 async function upload(rec) {
-  const hit = findPlace(rec.placeId);
+  let hit = findPlace(rec.placeId);
   const d = new Date(rec.at);
   const name = slug(hit?.p.name || rec.placeName) + ' ' + d.toISOString().slice(0, 10) + ' ' + rec.id.slice(0, 4) + (rec.audio ? '.' + (/mp4/.test(rec.type || rec.big.type) ? 'm4a' : 'webm') : '.jpg');
   const meta = { name, parents: [await folderId()], description: [hit?.p.name, hit?.p.city, hit?.t.name].filter(Boolean).join(', '),
@@ -93,8 +93,12 @@ async function upload(rec) {
   body.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
   body.append('file', asBlob(rec));
   const j = await (await api(DRIVE_UP, { method: 'POST', body })).json();
-  rec.driveId = j.id; rec.pending = false;
-  await PhotoDB.add(rec);
+  // relue : pendant l'envoi elle a pu être mise dans un lieu, ou rangée
+  const cur = await PhotoDB.get(rec.id);
+  if (!cur) { setDelQueue([...delQueue(), j.id]); return; }
+  cur.driveId = j.id; cur.pending = false;
+  await PhotoDB.add(cur);
+  hit = findPlace(cur.placeId);
   if (hit) {
     const old = hit.p.photos?.find((x) => x.id === rec.id);  // garde la clé de synchro d'un son (k, f)
     hit.p.photos = (hit.p.photos || []).filter((x) => x.id !== rec.id);

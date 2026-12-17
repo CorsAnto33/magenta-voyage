@@ -175,12 +175,12 @@ window.mvBook = function makeBook(opts) {
     const dates = t.days.map((d) => d.date).filter(Boolean).sort();
     faces.push({ kind: 'page', html: `<div class="al-first"><span class="al-first-title">${esc(t.name)}</span>
       ${dates.length ? `<span class="al-first-dates">${esc(fmtDate(dates[0]))}${dates.length > 1 ? ' – ' + esc(fmtDate(dates[dates.length - 1])) : ''}</span>` : ''}
-      ${photos.length ? '' : '<p class="al-empty">Les photos ajoutées dans la fiche d\'un lieu (« Mon carnet ») viendront se coller ici, page après page.</p>'}</div>` });
+      ${photos.length ? '' : '<p class="al-empty">Les photos ajoutées au carnet viendront se coller ici, page après page.</p>'}</div>` });
     // les lieux supprimés du voyage gardent leurs photos, à la fin, sous le nom qu'ils avaient
     const gone = [];
     for (const ph of photos) if (!ids.has(ph.placeId)) {
       const key = ph.placeId || ph.placeName || '?'; let g = gone.find((x) => x.id === key);
-      if (!g) gone.push(g = { id: key, name: ph.placeName || 'Un lieu retiré du voyage', gone: true });
+      if (!g) gone.push(g = { id: key, name: ph.placeName || (ph.placeGone ? 'Un lieu retiré du voyage' : 'En vrac'), gone: true, loose: !ph.placeId && !ph.placeGone });
     }
     for (const p of [...order, ...gone]) {
       const list = photos.filter((ph) => (p.gone ? !ids.has(ph.placeId) && (ph.placeId || ph.placeName || '?') === p.id : ph.placeId === p.id)).sort((a, b) => a.at - b.at);
@@ -190,7 +190,7 @@ window.mvBook = function makeBook(opts) {
         faces.push({ kind: 'page', html: `<div class="al-photos al-n${chunk.length}">${chunk.map((ph, k) => `<figure class="al-photo" style="--r:${((ph.id.charCodeAt(0) + k * 7) % 7 - 3) * 0.6}deg">
             <span class="al-frame"><img src="${urlOf(ph, 'big')}" alt="" decoding="async" draggable="false"><i></i><i></i><i></i><i></i></span>
             <button type="button" class="al-store" data-al-store="${esc(ph.id)}">ranger</button></figure>`).join('')}</div>
-          <div class="al-caption">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : p.gone ? '<small>lieu retiré du voyage</small>' : ''}</div>${note}` });
+          <div class="al-caption">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : p.loose ? '<small>pas encore dans un lieu</small>' : p.gone ? '<small>lieu retiré du voyage</small>' : ''}</div>${note}` });
       }
     }
     return faces;

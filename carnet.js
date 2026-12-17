@@ -40,6 +40,65 @@ async function shrinkImage(file, maxSide, quality) {
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
   return new Promise((res) => c.toBlob(res, 'image/jpeg', quality));
 }
+/** Date (et lieu, si le téléphone l'a laissé) de la prise de vue, lus dans l'EXIF d'un JPEG ; sinon la date du fichier. */
+async function photoInfo(f) {
+  const out = { at: f.lastModified || Date.now() };
+  try {
+    const v = new DataView(await f.slice(0, 196608).arrayBuffer());
+    if (v.getUint16(0) !== 0xFFD8) return out;
+    for (let o = 2; o + 10 < v.byteLength; o += 2 + v.getUint16(o + 2)) {
+      if (v.getUint16(o) !== 0xFFE1 || v.getUint32(o + 4) !== 0x45786966) continue;
+      const b = o + 10, le = v.getUint16(b) === 0x4949;
+      const u16 = (x) => v.getUint16(b + x, le), u32 = (x) => v.getUint32(b + x, le);
+      const ifd = (x) => { const m = {}; for (let i = 0, n = u16(x); i < n; i++) m[u16(x + 2 + i * 12)] = x + 2 + i * 12; return m; };
+      const str = (e) => { const n = u32(e + 4), x = n > 4 ? u32(e + 8) : e + 8; let r = ''; for (let i = 0; i < n - 1; i++) r += String.fromCharCode(v.getUint8(b + x + i)); return r; };
+      const deg = (e) => { const x = u32(e + 8), r = (k) => u32(x + k * 8) / u32(x + k * 8 + 4); return r(0) + r(1) / 60 + r(2) / 3600; };
+      const i0 = ifd(u32(4));
+      if (i0[0x8769]) {
+        const ex = ifd(u32(i0[0x8769] + 8)), e = ex[0x9003] || ex[0x9004];
+        const m = e && str(e).match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/);
+        if (m) { out.at = new Date(m[1], m[2] - 1, m[3], m[4], m[5]).getTime(); out.day = m[1] + '-' + m[2] + '-' + m[3]; }
+      }
+      if (i0[0x8825]) {
+        const g = ifd(u32(i0[0x8825] + 8));
+        const lat = g[2] && deg(g[2]) * (str(g[1]) === 'S' ? -1 : 1), lon = g[4] && deg(g[4]) * (str(g[3]) === 'W' ? -1 : 1);
+        if (isFinite(lat) && isFinite(lon) && (lat || lon)) Object.assign(out, { lat, lon });
+      }
+      break;
+    }
+  } catch (e) { /* pas d'EXIF lisible : la date du fichier suffit */ }
+  out.day ||= localISO(new Date(out.at));
+  return out;
+}
+/** Photos du téléphone → carnet ; placeId vide = « en vrac », à mettre dans un lieu plus tard. */
+async function addPhotos(files, p) {
+  for (const f of files) {
+    // bonne qualité pour l'écran et la sauvegarde Drive ; l'original reste dans la galerie
+    const [big, thumb, info] = await Promise.all([shrinkImage(f, 2048, 0.86), shrinkImage(f, 360, 0.75), photoInfo(f)]);
+    await PhotoDB.add({ id: uid(), placeId: p?.id, placeName: p?.name || '', tripId: trip().id, name: f.name, big, thumb, pending: true, ...info });
+  }
+  window.mvDrive?.kick();
+}
+/** Les lieux du voyage, ceux où la photo a sans doute été prise d'abord (à < 1 km d'après le GPS, ou le même jour). */
+function guessPlaces(rec, t) {
+  const d = t.days.find((x) => x.date === rec.day);
+  const why = (p) => {
+    const m = rec.lat != null && p.lat != null ? haversine(rec, p) : Infinity;
+    return m < 1000 ? { k: m, txt: 'à ' + fmtDist(m) } : (d && p.dayId === d.id) || p.visitedAt === rec.day ? { k: 1e4, txt: 'le même jour' } : { k: 1e9, txt: '' };
+  };
+  return t.places.map((p) => ({ p, ...why(p) })).sort((a, b) => a.k - b.k || a.p.name.localeCompare(b.p.name, 'fr'));
+}
+/** Met une photo dans un lieu (ou la change de lieu) ; son lien Drive suit, pour les autres appareils. */
+async function placePhoto(rec, p) {
+  const t = trip();
+  for (const q of t.places) if (q.photos?.some((x) => x.id === rec.id)) q.photos = q.photos.filter((x) => x.id !== rec.id);
+  if (t.loosePhotos?.some((x) => x.id === rec.id)) t.loosePhotos = t.loosePhotos.filter((x) => x.id !== rec.id);
+  if (rec.driveId) p.photos = [...(p.photos || []), { id: rec.id, d: rec.driveId, at: rec.at }];
+  Object.assign(rec, { placeId: p.id, placeName: p.name, tripId: t.id, placeGone: false });
+  await PhotoDB.add(rec);
+  if (!p.done) { setVisited(p, true); if (rec.day && rec.day <= localISO()) p.visitedAt = rec.day; }
+  save(); renderAll();
+}
 const blobUrls = new Map();  // évite de recréer une URL à chaque affichage
 // les sons sont rangés en octets bruts (rec.type dit leur format), les photos en Blob
 const asBlob = (rec, which = 'big') => rec[which] instanceof Blob ? rec[which] : new Blob([rec[which]], { type: rec.type });
@@ -108,12 +167,7 @@ window.mvJournalBox = async function (p, el) {
       const files = [...e.target.files]; if (!files.length) return;
       toast(files.length > 1 ? 'Ajout de ' + files.length + ' photos…' : 'Ajout de la photo…', 1500);
       try {
-        for (const f of files) {
-          // bonne qualité pour l'écran et la sauvegarde Drive ; l'original reste dans la galerie
-          const [big, thumb] = await Promise.all([shrinkImage(f, 2048, 0.86), shrinkImage(f, 360, 0.75)]);
-          await PhotoDB.add({ id: uid(), placeId: p.id, placeName: p.name, tripId: trip().id, at: Date.now(), name: f.name, big, thumb, pending: true });
-        }
-        window.mvDrive?.kick();
+        await addPhotos(files, p);
         if (!p.done) { setVisited(p, true); save(); renderAll(); }
       } catch (err) { toast('La photo n\'a pas pu être enregistrée sur ce téléphone'); }
       draw();
@@ -123,16 +177,30 @@ window.mvJournalBox = async function (p, el) {
   draw();
 };
 
-/** Photo en grand, avec suppression. */
+/** Photo en grand : la mettre dans un lieu (d'office si elle est en vrac), ou la ranger. */
 async function viewPhoto(id, after) {
   const rec = await PhotoDB.get(id); if (!rec) return;
+  const t = trip(), loose = !rec.placeId || rec.placeGone;
   let dlg = $('#photoView');
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'photoView'; dlg.className = 'photo-view'; document.body.append(dlg); }
+  dlg.classList.toggle('choosing', loose);
   dlg.innerHTML = `<img src="${urlOf(rec, 'big')}" alt="">
     <div class="photo-view-bar"><span class="muted">${esc(new Date(rec.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}</span>
-      <span class="grow"></span><button class="btn danger" data-del>Ranger</button><button class="btn" data-close>Fermer</button></div>`;
+      <span class="grow"></span><button class="btn danger" data-del>Ranger</button><button class="btn" data-close>Fermer</button></div>
+    ${t.places.length ? `<button class="text-link photo-where-btn" data-move>${loose ? 'Où était-ce ?' : 'Changer de lieu'}</button>` : ''}
+    <div class="photo-where">${guessPlaces(rec, t).filter((x) => x.p.id !== rec.placeId).map((x) => `<button type="button" class="photo-where-row" data-to="${x.p.id}">
+      <span class="swatch" style="background:${dayColor(x.p.dayId)}"></span>${esc(x.p.name)}${x.txt ? `<small>${esc(x.txt)}</small>` : ''}</button>`).join('')}</div>`;
   $('[data-close]', dlg).onclick = () => dlg.close();
   $('img', dlg).onclick = () => dlg.close();
+  $('[data-move]', dlg)?.addEventListener('click', () => dlg.classList.add('choosing'));
+  $$('[data-to]', dlg).forEach((b) => b.addEventListener('click', async () => {
+    const p = placeById(b.dataset.to); if (!p) return;
+    await placePhoto(rec, p); toast('Photo mise dans ' + p.name, 2000);
+    after?.(); if (currentTab === 'carnet') renderCarnet();
+    // la suivante en vrac s'ouvre aussitôt : on trie tout d'un coup
+    const next = loose && (await PhotoDB.all()).filter((x) => !x.audio && x.tripId === t.id && !x.placeId).sort((a, b) => a.at - b.at)[0];
+    if (next) viewPhoto(next.id, after); else dlg.close();
+  }));
   const del = $('[data-del]', dlg);
   del.onclick = async () => {
     // deux appuis : la fiche du lieu est déjà une fenêtre, on confirme sur place
@@ -465,6 +533,8 @@ async function renderCarnet() {
   // aussi les jours sans lieu visité qui ont un mot, un son, ou aujourd'hui : le dictaphone sert sur le moment
   const sounds = new Set(await PhotoDB.all().then((l) => l.filter((x) => x.audio).map((x) => x.placeId), () => []));
   if (token !== carnetToken) return;
+  const loose = await PhotoDB.all().then((l) => l.filter((x) => !x.audio && !x.placeId && x.tripId === t.id).sort((a, b) => a.at - b.at), () => []);
+  if (token !== carnetToken) return;
   const nd = nowDay(t);
   for (const d of t.days) if (!byDay.some((g) => g.key === d.id) && (d.journal || sounds.has(d.id) || d === nd)) byDay.push({ key: d.id, d, list: [] });
   byDay.sort((a, b) => (a.d ? t.days.indexOf(a.d) : 1e9) - (b.d ? t.days.indexOf(b.d) : 1e9));
@@ -491,6 +561,9 @@ async function renderCarnet() {
       <span><b>Ma carte du monde</b><br><span class="muted">Colorier les pays où je suis allée</span></span></button>
 
     <h3>Journal de ce voyage</h3>
+    <div class="jloose"><div class="my-photos">${loose.map((ph) => `<button type="button" class="my-photo" data-ph="${ph.id}"><img src="${urlOf(ph)}" alt=""></button>`).join('')}
+      <label class="add-photo">${icon('camera')}<span>${loose.length ? 'Ajouter' : 'Mes photos'}</span><input type="file" accept="image/*" multiple hidden></label></div>
+      <p class="muted">${loose.length ? `${loose.length > 1 ? loose.length + ' photos attendent' : 'Une photo attend'} leur lieu : touchez-en une pour la mettre dans un lieu.` : 'Ajoutez plusieurs photos d\'un coup, vous direz ensuite où elles ont été prises.'}</p></div>
     ${byDay.length ? byDay.map((g) => `<div class="jday">
         <div class="jday-title"><span class="swatch" style="background:${g.d ? dayColor(g.d.id) : UNPLANNED}"></span>${g.d ? esc(dayTitle(g.d)) + (g.d.date ? '<small>' + esc(fmtDate(g.d.date)) + '</small>' : '') : 'Hors planning'}</div>
         ${g.list.map((p) => `<div class="jentry" data-jp="${p.id}">
@@ -518,6 +591,13 @@ async function renderCarnet() {
     try { await navigator.clipboard.writeText(text); toast('Journée copiée : collez-la dans un message'); } catch (e) { toast('Impossible de copier ici'); }
   }));
   bindDicta(el);
+  $('.jloose input', el).addEventListener('change', async (e) => {
+    const files = [...e.target.files]; if (!files.length) return;
+    toast(files.length > 1 ? 'Ajout de ' + files.length + ' photos…' : 'Ajout de la photo…', 1500);
+    try { await addPhotos(files); } catch (err) { toast('La photo n\'a pas pu être enregistrée sur ce téléphone'); }
+    renderCarnet();
+  });
+  $$('.jloose [data-ph]', el).forEach((b) => b.addEventListener('click', () => viewPhoto(b.dataset.ph)));
   $$('[data-jp]', el).forEach((x) => x.addEventListener('click', (e) => {
     if (e.target.closest('[data-ph]')) return;
     const p = placeById(x.dataset.jp); if (p) showPlace(p);
