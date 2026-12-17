@@ -204,7 +204,7 @@ window.mvBook = function makeBook(opts) {
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'la ranger ?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'ranger'; } }, 4000); return; }
       const rec = await PhotoDB.get(b.dataset.alStore); if (!rec) return;
       b.closest('.al-photo').classList.add('stored');
-      await PhotoDB.del(rec.id); window.mvDrive?.removed(rec);
+      await PhotoDB.del(rec.id); window.mvDrive?.removed(rec); await unvisitIfEmpty(rec.placeId);
       setTimeout(refresh, 450);
       toast('Photo rangée', 2500);
     });

@@ -1067,6 +1067,7 @@ function editPlace(p) {
     p.duration = Math.max(0, parseInt(fd.duration, 10) || 0);
     p.note = fd.note || '';
     const at = fd.at || '';
+    if (!!fd.done !== !!p.done) delete p.byPhoto;  // cochée ou décochée à la main : plus « par une photo »
     p.visitedAt = fd.done ? (fd.visitedAt || p.visitedAt || localISO()) : null;
     p.done = !!fd.done;
     let dayId = fd.dayId || null;
