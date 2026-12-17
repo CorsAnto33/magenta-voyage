@@ -27,4 +27,5 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk maggie-monde.apk
           gh release view android >/dev/null 2>&1 || gh release create android --title "App Android" --notes "Maggie Monde pour Android"
-          gh release upload android maggie-monde.apk --clobber
+          echo "$GITHUB_RUN_NUMBER" > version.txt   # l'app compare à son numéro et se met à jour seule
+          gh release upload android maggie-monde.apk version.txt --clobber
