@@ -739,13 +739,18 @@ function drawStays() {
     const m = L.marker([s.lat, s.lon], { icon: stayIcon(), title: s.name, zIndexOffset: -100 });
     m.bindPopup(() => `<b>${esc(s.name)}</b><br><span class="muted">${esc(fmtRange(s))}</span>${s.address ? `<div class="muted" style="margin-top:4px">${esc(s.address)}</div>` : ''}
       ${s.ref ? `<div style="margin-top:4px">Réservation ${esc(s.ref)}</div>` : ''}
-      <div class="popup-actions"><button class="btn small light" data-stayedit="${s.id}">Modifier</button></div>`, { maxWidth: 260 });
+      <div class="popup-actions"><button class="text-link" data-staymove="${s.id}">Déplacer le point</button><button class="btn small light" data-stayedit="${s.id}">Modifier</button></div>`, { maxWidth: 260 });
     m.addTo(markersLayer); stayMarkers[s.id] = m;
   }
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-stayedit]'); if (!b) return;
   map.closePopup(); editStay((trip().stays || []).find((s) => s.id === b.dataset.stayedit));
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-staymove]'); if (!b) return;
+  const s = (trip().stays || []).find((x) => x.id === b.dataset.staymove);
+  map.closePopup(); focusPlace(s, false); setTimeout(() => startMove(s, stayMarkers[s.id]), 700);  // comme un lieu : recentrée, hors du volet
 });
 
 /* ================= planning : l'hôtel du matin et du soir, et les dépenses du jour ================= */
