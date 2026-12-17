@@ -55,5 +55,10 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+        <!-- l'APK de mise à jour, prêté à l'installeur du téléphone -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.apk"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apk" />
+        </provider>
     </application>
 </manifest>
