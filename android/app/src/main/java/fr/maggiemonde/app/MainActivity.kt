@@ -6,6 +6,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.browser.customtabs.CustomTabColorSchemeParams
@@ -21,7 +22,9 @@ import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.lifecycle.lifecycleScope
 import com.google.androidbrowserhelper.trusted.TwaLauncher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.URL
 import java.time.LocalDate
 import java.time.Period
@@ -41,12 +44,28 @@ class MainActivity : ComponentActivity() {
         if (intent.action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" || intent.action == Intent.ACTION_VIEW_PERMISSION_USAGE) {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site + "confidentialite.html"))); finish(); return
         }
-        if (intent.action == INSTALL) {   // réponse d'Android à la mise à jour : s'il veut un « Installer ? », on le montre
-            if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, 1) == PackageInstaller.STATUS_PENDING_USER_ACTION)
-                @Suppress("DEPRECATION") intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        if (intent.action == INSTALL) {   // réponse d'Android à la mise à jour
+            when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, 1)) {
+                // il veut un « Installer ? » : on le montre (l'app est au premier plan, Android laisse faire)
+                PackageInstaller.STATUS_PENDING_USER_ACTION ->
+                    @Suppress("DEPRECATION") intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                PackageInstaller.STATUS_SUCCESS -> {}
+                // refusée en silence (Xiaomi…) : on redemande, avec la question cette fois ; annulée : on ouvre l'app quand même
+                else -> {
+                    if (intent.getBooleanExtra("silencieux", false)) { launched = true; Thread { update(false) }.start(); return }
+                    startActivity(Intent(this, MainActivity::class.java).putExtra("sansMaj", true))
+                }
+            }
             finish(); return
         }
-        checkUpdate()
+        lifecycleScope.launch {
+            // la mise à jour passe AVANT la carte : l'app est alors au premier plan, seul moment où Android accepte de demander « Installer ? »
+            if (!intent.getBooleanExtra("sansMaj", false) && withContext(Dispatchers.IO) { update(true) }) { launched = true; return@launch }
+            start()
+        }
+    }
+
+    private fun start() {
         val asked = intent.scheme == "maggiemonde"   // elle a touché « Mettre à jour mes pas »
         when (HealthConnectClient.getSdkStatus(this)) {
             HealthConnectClient.SDK_AVAILABLE -> lifecycleScope.launch {
@@ -96,25 +115,27 @@ class MainActivity : ComponentActivity() {
         )).mapNotNull { r -> r.result[StepsRecord.COUNT_TOTAL]?.let { "${r.startTime.toLocalDate()}.$it.${r.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters?.toLong() ?: 0}" } }.joinToString(",")
     }
 
-    /** Nouvel APK publié (maggiemonde.fr/android) ? On le télécharge et Android l'installe par-dessus.
-        Android 12 et après : sans question dès que l'app s'est mise à jour elle-même une fois ; l'app se ferme alors, on la rouvre. */
-    private fun checkUpdate() = Thread {
-        try {
-            val base = "https://github.com/corsanto33/magenta-voyage/releases/download/android/"
-            if (URL(base + "version.txt").readText().trim().toLong() <= packageManager.getPackageInfo(packageName, 0).longVersionCode) return@Thread
+    /** Nouvel APK publié (maggiemonde.fr/android) ? On le télécharge et Android l'installe par-dessus (l'app se ferme, on la rouvre).
+        Rend true si l'installation est lancée. */
+    private fun update(silent: Boolean): Boolean = try {
+        val base = "https://github.com/corsanto33/magenta-voyage/releases/download/android/"
+        val latest = (URL(base + "version.txt").openConnection().apply { connectTimeout = 3000; readTimeout = 3000 }).getInputStream().use { it.reader().readText() }.trim().toLong()
+        if (latest <= packageManager.getPackageInfo(packageName, 0).longVersionCode) false else {
+            runOnUiThread { Toast.makeText(this, "Mise à jour de Maggie Monde…", Toast.LENGTH_LONG).show() }
             val installer = packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            // Android 12+ : sans question si l'app s'est déjà mise à jour elle-même
+            if (silent && Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             installer.openSession(installer.createSession(params)).use { s ->
                 URL(base + "maggie-monde.apk").openStream().use { i -> s.openWrite("apk", 0, -1).use { o -> i.copyTo(o); s.fsync(o) } }
-                s.commit(PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).setAction(INSTALL),
+                s.commit(PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).setAction(INSTALL).putExtra("silencieux", silent),
                     PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT).intentSender)
             }
-        } catch (e: Exception) { }   // pas de réseau, GitHub injoignable… : on réessaiera au prochain lancement
-    }.start()
+            true
+        }
+    } catch (e: Exception) { false }   // pas de réseau, GitHub injoignable… : on ouvre l'app, on réessaiera au prochain lancement
 
-    // on reste sous l'app ouverte (comme LauncherActivity) : Android ne laisse montrer « Installer ? » qu'à une app
-    // encore présente dans la tâche affichée. Retour depuis l'app = on ferme.
+    // retour depuis l'app (ou depuis la mise à jour) = on ferme, comme LauncherActivity
     private var launched = false
     override fun onRestart() { super.onRestart(); if (launched) finish() }
 
