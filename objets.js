@@ -74,11 +74,11 @@
     const first = list[0]?.at;
     faces.push({ kind: 'page', html: `<div class="pp-id">
         <div class="pp-id-head">Passeport de voyage <span>P · MV</span></div>
-        <div class="pp-id-body"><div class="pp-photo" aria-hidden="true"><span>M</span><i class="pp-holo"></i></div>
+        <div class="pp-id-body"><button type="button" class="pp-photo${portrait() ? ' has-photo' : ''}" style="${portrait() ? `background-image:url('${portrait()}')` : ''}" title="Changer la photo" aria-label="Changer la photo d'identité"><span>M</span><i class="pp-holo"></i></button>
           <dl><dt>Titulaire</dt><dd class="pp-name">Magenta</dd>
             <dt>Pays visités</dt><dd>${new Set(list.map((s) => s.cc)).size || 'aucun pour l\'instant'}</dd>
             <dt>Premier tampon</dt><dd>${first ? esc(longDate(first)) : '—'}</dd>
-            <dt>Délivré par</dt><dd>Magenta Voyage</dd></dl></div>
+            <dt>Délivré par</dt><dd>Maggie Monde</dd></dl></div>
         <div class="pp-mrz" aria-hidden="true">P&lt;MAGENTA&lt;&lt;VOYAGE&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>${String(list.length).padStart(2, '0')}MV${(first || '').replace(/-/g, '').slice(2) || '000000'}&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</div>
       </div>` });
     const pages = Math.max(2, Math.ceil(list.length / PER_PAGE) + 1);   // toujours une page vierge à la fin, qui attend le prochain pays
@@ -106,15 +106,28 @@
     <feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="9" result="w"/>
     <feDisplacementMap in="inked" in2="w" scale="2.2"/></filter></svg>`;
 
-  let faces = null;
+  let faces = null, firstPhoto = '';
+  // la photo d'identité : celle choisie (synchronisée), sinon la toute première photo du carnet
+  const portrait = () => state.me?.photo || firstPhoto;
   const book = window.mvBook({
     cls: 'passport-dlg',
     buildFaces: () => (faces = buildFaces()),
     names: { end: 'Fin du passeport', close: 'Fermer le passeport' },
     setup: (dlg, refresh) => {
-      dlg.insertAdjacentHTML('beforeend', INK_FILTER); $('.al-hint', dlg).textContent = 'Tirez le coin d\'une page pour feuilleter, touchez un tampon pour changer sa date';
+      dlg.insertAdjacentHTML('beforeend', INK_FILTER); $('.al-hint', dlg).textContent = 'Tirez le coin d\'une page pour feuilleter, touchez la photo ou un tampon pour les changer';
+      // la photo d'identité : appareil photo, galerie ou image d'avatar, réduite pour voyager dans la synchro
+      const pick = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true }); dlg.append(pick);
+      pick.addEventListener('change', async () => {
+        const f = pick.files[0]; pick.value = ''; if (!f) return;
+        try {
+          const blob = await shrinkImage(f, 400, 0.8);
+          const photo = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+          state.me = { ...state.me, photo, at: Date.now() }; store(); scheduleSync(); refresh(); toast('Nouvelle photo d\'identité');
+        } catch (e) { toast('Cette image n\'a pas pu être lue'); }
+      });
       // la date d'un tampon se corrige sur une fiche, comme sur la carte du monde
       $('.al-book', dlg).addEventListener('click', (e) => {
+        if (e.target.closest('.pp-photo')) return pick.click();
         const b = e.target.closest('[data-stamp]'); if (!b) return;
         const s = stamps().find((x) => x.key === b.dataset.stamp); if (!s) return;
         const show = (o) => { $('.world-slip', dlg)?.remove(); const slip = dateSlip({ title: s.name, d2: '', noEnd: true, onCancel: () => slip.remove(), ...o }); slip.classList.add('pp-slip'); dlg.append(slip); return slip; };
@@ -127,10 +140,10 @@
       });
     },
     opened: (dlg) => {
-      // la photo d'identité : la toute première photo du carnet, s'il y en a une
-      PhotoDB.all().then((l) => {
-        const ph = l.sort((a, b) => a.at - b.at)[0]; const box = $('.pp-photo', dlg); if (!ph || !box) return;
-        box.style.backgroundImage = `url("${urlOf(ph)}")`; box.classList.add('has-photo');
+      // sans photo choisie : la toute première photo du carnet (pas un son du dictaphone)
+      if (!state.me?.photo) PhotoDB.all().then((l) => {
+        const ph = l.filter((x) => !x.audio && x.thumb).sort((a, b) => a.at - b.at)[0]; const box = $('.pp-photo', dlg); if (!ph || !box) return;
+        firstPhoto = urlOf(ph); box.style.backgroundImage = `url("${firstPhoto}")`; box.classList.add('has-photo');
       }).catch(() => {});
       stampFresh(dlg);
     },
