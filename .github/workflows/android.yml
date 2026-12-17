@@ -34,3 +34,11 @@ jobs:
           mkdir -p apk && cp maggie-monde.apk version.txt apk/
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apk && git commit -m "APK Android $GITHUB_RUN_NUMBER" && git pull --rebase -q && git push
+      # branche d'essai : APK à tester à la main, sans toucher la maj auto des téléphones
+      - name: Publier l'essai
+        if: github.ref != 'refs/heads/main'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk maggie-monde-essai.apk
+          gh release view android-essai >/dev/null 2>&1 || gh release create android-essai --prerelease --title "App Android (essai)" --notes "Version à tester"
+          gh release upload android-essai maggie-monde-essai.apk --clobber
