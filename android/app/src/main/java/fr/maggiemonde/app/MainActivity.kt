@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
             it.launch(TrustedWebActivityIntentBuilder(Uri.parse(target + if (steps.isEmpty()) "" else "#pas=$steps"))
                 // l'app est claire : même si le téléphone est en mode sombre, Chrome garde ces couleurs (sinon barre du haut noire)
                 .setColorScheme(CustomTabsIntent.COLOR_SCHEME_LIGHT)
-                .setDefaultColorSchemeParams(colors).setColorSchemeParams(CustomTabsIntent.COLOR_SCHEME_DARK, colors), null, null) { finish() }
+                .setDefaultColorSchemeParams(colors).setColorSchemeParams(CustomTabsIntent.COLOR_SCHEME_DARK, colors), null, null) { launched = true }
         }
     }
 
@@ -108,6 +108,11 @@ class MainActivity : ComponentActivity() {
             }
         } catch (e: Exception) { }   // pas de réseau, GitHub injoignable… : on réessaiera au prochain lancement
     }.start()
+
+    // on reste sous l'app ouverte (comme LauncherActivity) : Android ne laisse montrer « Installer ? » qu'à une app
+    // encore présente dans la tâche affichée. Retour depuis l'app = on ferme.
+    private var launched = false
+    override fun onRestart() { super.onRestart(); if (launched) finish() }
 
     override fun onDestroy() { twa?.destroy(); super.onDestroy() }
 }
