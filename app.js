@@ -1007,7 +1007,11 @@ function ask(title, text, okLabel = 'Oui', danger = false) {
   });
 }
 // le jour d'un lieu, écrit comme du texte mais qu'on change d'un toucher
-function dayPick(p) { return `<select class="day-pick" data-pday="${p.id}" aria-label="Jour de visite">${dayOptions(p.dayId)}</select>`; }
+function dayPick(p) {
+  // court (« lun. 14 déc. · Jour 1 ») : le jour et la durée tiennent sur une ligne
+  return `<select class="day-pick" data-pday="${p.id}" aria-label="Jour de visite"><option value="">Pas encore placé</option>${trip().days.map((d, i) =>
+    `<option value="${d.id}" ${d.id === p.dayId ? 'selected' : ''}>${d.date ? esc(fmtDate(d.date)) + ' · ' : ''}Jour ${i + 1}</option>`).join('')}<option value="__new">Nouveau jour</option></select>`;
+}
 function dayOptions(selected) {
   return `<option value="">Pas encore placé</option>` + trip().days.map((d) =>
     `<option value="${d.id}" ${d.id === selected ? 'selected' : ''}>${esc(dayTitle(d))}${d.date ? ' (' + esc(fmtDate(d.date)) + ')' : ''}</option>`).join('') +
@@ -1016,7 +1020,7 @@ function dayOptions(selected) {
 /** Fiche d'un lieu : photos, vue de la rue, infos, et accès à la modification. */
 function showPlace(p) {
   openModal(`<button class="icon-btn fiche-close" value="cancel" formnovalidate aria-label="Fermer">${icon('close')}</button><h2>${esc(p.name)}</h2>
-    <p class="muted" style="margin:calc(-1 * var(--space-2)) 0 0">${dayPick(p)}${p.duration ? ' – visite prévue : ' + esc(fmtDur(p.duration * 60)) : ''}</p>
+    <p class="muted" style="margin:calc(-1 * var(--space-2)) 0 0">${dayPick(p)}${p.duration ? ' · ' + esc(fmtDur(p.duration * 60)) + ' de visite' : ''}</p>
     <div id="placeJournal"></div>
     ${p.note ? `<div class="place-note can-copy">${esc(p.note)}</div>` : ''}
     <div class="place-info" id="placeInfo"></div>
