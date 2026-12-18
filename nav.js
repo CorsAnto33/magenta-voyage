@@ -247,6 +247,7 @@ window.mvGeo = (() => {
       <div class="nav-step"><span class="nav-arrow"></span><div class="nav-say"><b class="nav-dist"></b><span class="nav-text"></span><small class="nav-sub"></small></div></div>
       <div class="nav-then" hidden></div>
     </div>
+    <button type="button" class="nav-compass" title="Nord en haut" aria-label="Nord en haut"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="n" d="M12 2 L17 12 H7 Z"/><path d="M12 22 L7 12 H17 Z"/></svg></button>
     <button type="button" class="nav-recenter" hidden>${icon('locate')}<span>Recentrer</span></button>
     <div class="nav-foot">
       <button type="button" class="nav-sum" aria-expanded="false" aria-controls="navMore">
@@ -284,13 +285,15 @@ window.mvGeo = (() => {
   let me = null, meMarker = null, accCircle = null, route = null, target = null, dayId = null, modeWanted = 'auto', modeUsed = null;
   let follow = true, active = false, lastS = 0, offCount = 0, routing = false, lastRouteAt = 0, wake = null, spoken = new Set(), arrived = false;
   let rot = 0, rotShown = 0, rotRaf = 0, lastInstr = null;
+  let manualRot = null, tilt = 0;   // tournée à deux doigts (null = suit le sens de la marche), inclinaison en degrés
 
   /* ---------- la carte : plus grande que l'écran pour pouvoir tourner, centrée sur le point bleu ---------- */
   const mapEl = map.getContainer();
   function layoutMap() {
     const vw = innerWidth, vh = (window.visualViewport?.height || innerHeight);
     const ux = vw / 2, uy = vh * (parseFloat(tok('nav-follow-y')) || 0.66);
-    const R = Math.ceil(Math.hypot(Math.max(ux, vw - ux), Math.max(uy, vh - uy))) + 8;
+    let R = Math.ceil(Math.hypot(Math.max(ux, vw - ux), Math.max(uy, vh - uy))) + 8;
+    if (tilt) R = Math.max(R, Math.ceil(Math.hypot(ux, uy) * 2.2));   // inclinée, le loin rétrécit : il faut plus de carte pour remplir le haut
     Object.assign(mapEl.style, { left: ux - R + 'px', top: uy - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px', right: 'auto', bottom: 'auto' });
     map.invalidateSize({ pan: false });
   }
@@ -306,7 +309,7 @@ window.mvGeo = (() => {
   }
   function applyRotation() {
     const h = currentHeading();
-    rot = follow && !northUp() && h != null ? h : 0;
+    rot = manualRot ?? (follow && !northUp() && h != null ? h : 0);
     if (!rotRaf) rotRaf = requestAnimationFrame(stepRot);
     // le cône du point bleu montre où l'on regarde
     const cone = meMarker?.getElement()?.querySelector('.nav-cone');
@@ -317,28 +320,87 @@ window.mvGeo = (() => {
   function stepRot() {
     const diff = ((rot - rotShown + 540) % 360) - 180;
     rotShown = (rotShown + diff * 0.2 + 360) % 360;
-    mapEl.style.transform = rotShown > 0.05 && rotShown < 359.95 ? `rotate(${(-rotShown).toFixed(2)}deg)` : '';
+    mapEl.style.transform = (tilt ? `perspective(1000px) rotateX(${tilt.toFixed(1)}deg) ` : '') + (rotShown > 0.05 && rotShown < 359.95 ? `rotate(${(-rotShown).toFixed(2)}deg)` : '');
     document.documentElement.style.setProperty('--map-rot', (-rotShown).toFixed(2) + 'deg');
     rotRaf = Math.abs(diff) > 0.1 ? requestAnimationFrame(stepRot) : 0;
   }
   function setFollow(on) {
     follow = on;
+    // Recentrer : la carte retourne dans le sens de la marche ; glisser : elle garde son angle (comme Google Maps)
+    manualRot = on ? null : manualRot ?? rotShown;
     q('.nav-recenter').hidden = on;
     if (on) {
-      map.dragging.disable();
       if (me) map.setView([me.lat, me.lon], Math.max(map.getZoom(), modeUsed === 'transit' && inTransit() ? 15 : 17), { animate: true });
-    } else map.dragging.enable();
+    }
     applyRotation();
   }
-  // un doigt qui fait glisser la carte : on arrête de la suivre, la carte se remet le nord en haut
-  let downAt = null, pointers = 0;
-  mapEl.addEventListener('pointerdown', (e) => { pointers++; downAt = pointers === 1 ? [e.clientX, e.clientY] : null; });
-  ['pointerup', 'pointercancel'].forEach((t) => mapEl.addEventListener(t, () => { pointers = Math.max(0, pointers - 1); if (!pointers) downAt = null; }));
-  mapEl.addEventListener('pointermove', (e) => {
-    if (!active || !follow || !downAt || pointers !== 1) return;
-    if (Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 12) setFollow(false);
+  // carte tournée : un glissement du doigt à l'écran devient le même glissement sur la carte
+  map.dragging._draggable?.on('predrag', function () {
+    if (!active || !rotShown) return;
+    const a = rotShown * d2r, d = this._newPos.subtract(this._startPos);
+    this._newPos = this._startPos.add(L.point(d.x * Math.cos(a) - d.y * Math.sin(a), d.x * Math.sin(a) + d.y * Math.cos(a)));
   });
+  // un doigt qui fait glisser la carte : elle bouge tout de suite et ne suit plus le point bleu (« Recentrer »)
+  map.on('dragstart', () => { if (active && follow) setFollow(false); });
   q('.nav-recenter').addEventListener('click', () => setFollow(true));
+  // la boussole : nord en haut et carte à plat ; touchée encore, la carte retourne dans le sens de la marche
+  q('.nav-compass').addEventListener('click', () => { manualRot = manualRot === 0 && follow ? null : 0; setTilt(0); applyRotation(); });
+
+  function setTilt(v) {
+    const was = tilt; tilt = Math.max(0, Math.min(45, v));
+    if (!was !== !tilt) { layoutMap(); if (follow && me) map.setView([me.lat, me.lon], map.getZoom(), { animate: false }); }
+    stepRot();
+  }
+  /* ---------- souris (PC) : Ctrl + glisser ou clic droit glissé = tourner (gauche-droite) et incliner (haut-bas), comme Google Maps ---------- */
+  let ms = null;
+  mapEl.addEventListener('mousedown', (e) => {
+    if (!active || !(e.ctrlKey || e.button === 2)) return;
+    e.stopPropagation(); e.preventDefault();   // pas de glissement Leaflet
+    ms = { x: e.clientX, y: e.clientY, r: rotShown, t: tilt };
+  }, true);
+  addEventListener('mousemove', (e) => {
+    if (!ms) return;
+    manualRot = (ms.r - (e.clientX - ms.x) * 0.4 + 720) % 360; rot = rotShown = manualRot;
+    setTilt(ms.t - (e.clientY - ms.y) * 0.3);
+  });
+  addEventListener('mouseup', () => { ms = null; });
+  mapEl.addEventListener('contextmenu', (e) => { if (active) e.preventDefault(); });
+
+  /* ---------- deux doigts : tourner la carte, ou l'incliner en glissant vers le haut (gestes de Google Maps) ---------- */
+  const two = (t) => ({ a: Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX) * r2d,
+    y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[1].clientX - t[0].clientX, t[1].clientY - t[0].clientY) });
+  let g2 = null;
+  mapEl.addEventListener('touchstart', (e) => { g2 = active && e.touches.length === 2 ? { ...two(e.touches), r: rotShown, t: tilt, mode: null } : null; }, { passive: true });
+  mapEl.addEventListener('touchmove', (e) => {
+    if (!g2 || e.touches.length !== 2) return;
+    const n = two(e.touches), da = ((n.a - g2.a + 540) % 360) - 180, dy = n.y - g2.y;
+    g2.mode ||= Math.abs(da) > 12 ? 'rot' : Math.abs(dy) > 30 && Math.abs(n.d - g2.d) < 30 ? 'tilt' : null;
+    if (g2.mode === 'rot') { manualRot = (g2.r - da + 360) % 360; rot = rotShown = manualRot; stepRot(); }
+    if (g2.mode === 'tilt') setTilt(g2.t - dy * 0.3);
+  }, { passive: true });
+  mapEl.addEventListener('touchend', (e) => { if (e.touches.length < 2) g2 = null; }, { passive: true });
+
+  /* ---------- un doigt : toucher deux fois et glisser pour zoomer (vers le bas = plus près) ---------- */
+  let lastTap = null, dz = null;
+  mapEl.addEventListener('pointerdown', (e) => {
+    const near = lastTap && Date.now() - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40;
+    dz = active && e.pointerType === 'touch' && e.isPrimary && near ? { y: e.clientY, z: map.getZoom(), moved: false } : null;
+  }, true);
+  mapEl.addEventListener('pointermove', (e) => {
+    if (!dz || !e.isPrimary) return;
+    if (Math.abs(e.clientY - dz.y) > 8) dz.moved = true;
+    if (!dz.moved) return;
+    e.stopPropagation();   // ni glissement de la carte, ni « Recentrer »
+    map.options.zoomSnap = 0;
+    map.setZoom(Math.max(3, Math.min(19, dz.z + (e.clientY - dz.y) / 120)), { animate: false });
+  }, true);
+  mapEl.addEventListener('touchmove', (e) => { if (dz?.moved) e.stopPropagation(); }, true);   // Leaflet écoute aussi les touchmove
+  const dzEnd = (e) => {
+    if (dz?.moved) { map.options.zoomSnap = 1; map.setZoom(Math.round(map.getZoom())); lastTap = null; }
+    else if (e.isPrimary) lastTap = { t: Date.now(), x: e.clientX, y: e.clientY };
+    dz = null;
+  };
+  mapEl.addEventListener('pointerup', dzEnd, true); mapEl.addEventListener('pointercancel', dzEnd, true);
 
   /* ---------- le point bleu ---------- */
   function drawMe() {
@@ -595,6 +657,7 @@ window.mvGeo = (() => {
       map.closePopup(); navLayer.addTo(map);
       map.touchZoom.disable(); map.options.touchZoom = 'center'; map.touchZoom.enable();
       map.scrollWheelZoom.disable(); map.options.scrollWheelZoom = 'center'; map.scrollWheelZoom.enable();
+      map.options.doubleClickZoom = 'center';
       layoutMap(); setFollow(true);
       mvGeo.sub(onPos); mvHeading.sub(onHeading);
       mvGeo.start(true);
@@ -612,7 +675,7 @@ window.mvGeo = (() => {
     navLayer.clearLayers(); navLayer.remove(); meMarker = null; accCircle = null;
     ui.hidden = true; q('.nav-arrived').hidden = true; q('.nav-more').hidden = true; q('.nav-sum').setAttribute('aria-expanded', 'false');
     document.body.classList.remove('navigating');
-    rot = 0; rotShown = 0; cancelAnimationFrame(rotRaf); rotRaf = 0; document.documentElement.style.removeProperty('--map-rot');
+    rot = 0; rotShown = 0; manualRot = null; tilt = 0; map.options.doubleClickZoom = true; cancelAnimationFrame(rotRaf); rotRaf = 0; document.documentElement.style.removeProperty('--map-rot');
     map.dragging.enable();
     map.touchZoom.disable(); map.options.touchZoom = true; map.touchZoom.enable();
     map.scrollWheelZoom.disable(); map.options.scrollWheelZoom = true; map.scrollWheelZoom.enable();
