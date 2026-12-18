@@ -1355,7 +1355,7 @@ function swipeRow(row, o) {
   const end = () => {
     clearTimeout(hold); if (x0 == null) return; x0 = null;
     const go = moved && Math.abs(dx) > row.offsetWidth * .35;
-    row.style.transform = ''; row.classList.remove('far');
+    row.style.transform = ''; row.classList.remove('far'); delete row.dataset.hint;   // le mot ne traîne pas pendant le retour
     if (moved) { row.dataset.swiped = '1'; setTimeout(() => delete row.dataset.swiped, 300); }   // pas de fiche ouverte à la fin du geste
     if (go) (dx < 0 ? o.left : o.right)();
   };
