@@ -334,7 +334,8 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
 /* photo qu'on range (liftAway, carnet.js) : un tirage décollé, bordé de blanc, qui part sur le côté */
 .al-frame.emptied { background: none; box-shadow: none; }
 .al-frame.emptied::after { display: none; }
-.lift-away { position: fixed; box-sizing: content-box; margin: 0; z-index: 10; pointer-events: none; border: 4px solid var(--album-mat); border-radius: 2px; }
+.lift-away { position: fixed; box-sizing: content-box; margin: 0; z-index: 10; pointer-events: none; border: 4px solid var(--album-mat); border-radius: 2px;
+  box-shadow: 8px 16px 24px rgb(var(--ink-rgb) / .28); will-change: transform; }
 
 /* une fenêtre où l'on a commencé à écrire ne se ferme pas d'un toucher à côté : elle frémit */
 dialog.nudge { animation: dlg-nudge .35s ease; }
