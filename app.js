@@ -539,17 +539,14 @@ function pinIcon(color, label, selected, done, plantId, lean = 0) {
     </svg><span class="num">${esc(label)}</span></div>`,
   });
 }
+const popImg = {};   // photo de la bulle de chaque punaise
 function popupHtml(p) {
   const d = p.dayId && dayById(p.dayId);
-  return `<div class="pop-photo" data-pp="${p.id}" data-act="view" data-id="${p.id}"></div><b class="pop-name" data-act="view" data-id="${p.id}">${esc(p.name)}</b><br>${dayPick(p)}${p.duration ? '<span class="muted"> · visite ' + fmtDur(p.duration * 60) + '</span>' : ''}
-    <div><label class="visit-check pop-visit"><input type="checkbox" data-visit="${p.id}" ${p.done ? 'checked' : ''}><span class="box"></span>${p.done ? 'Visité' : 'Pas encore visité'}</label></div>` +
-    (p.note ? `<div class="can-copy" style="margin-top:var(--space-2)">${esc(p.note)}</div>` : '') +
-    `<div class="popup-actions">
+  return `<div class="pop-photo" data-pp="${p.id}" data-act="view" data-id="${p.id}">${popImg[p.id] ? `<img src="${esc(popImg[p.id])}" alt="">` : ''}</div><b class="pop-name" data-act="view" data-id="${p.id}">${esc(p.name)}</b><br>${dayPick(p)}${p.duration ? '<span class="muted"> · visite ' + fmtDur(p.duration * 60) + '</span>' : ''}
+    <div><label class="visit-check pop-visit"><input type="checkbox" data-visit="${p.id}" ${p.done ? 'checked' : ''}><span class="box"></span>${p.done ? 'Visité' : 'Pas encore visité'}</label></div>
+    <div class="popup-actions">
       <button class="btn small" data-act="go" data-id="${p.id}">Y aller</button>
       <button class="btn small light" data-act="view" data-id="${p.id}">Voir la fiche</button>
-      <button class="btn small light" data-act="edit" data-id="${p.id}">Modifier</button>
-      <button class="text-link" data-act="from" data-id="${p.id}">Temps depuis ici</button>
-      <button class="text-link" data-act="move" data-id="${p.id}">Déplacer le point</button>
     </div>`;
 }
 function renderMarkers() {
@@ -566,8 +563,8 @@ function renderMarkers() {
     m.on('popupopen', async () => {
       const r = await photosFor(p);
       const img = r.wiki?.img || r.photos[0]?.src || r.street?.[0]?.small;
-      const box = document.querySelector(`.pop-photo[data-pp="${p.id}"]`);
-      if (img && box) { box.innerHTML = `<img src="${esc(img)}" alt="" loading="lazy">`; m.getPopup().update(); }
+      // update() refait la bulle avec popupHtml : la photo doit y être, sinon elle s'efface aussitôt
+      if (img && popImg[p.id] !== img) { popImg[p.id] = img; if (m.isPopupOpen()) m.getPopup().update(); }
     });
     m.on('contextmenu', (e) => { L.DomEvent.stop(e); placeMenu(p); });   // appui long sur la punaise : le petit menu, pas « ajouter un point »
     m.addTo(markersLayer); markerById[p.id] = m;
@@ -721,11 +718,8 @@ document.addEventListener('click', (e) => {
   if (!b || !b.closest('.leaflet-popup')) return;
   const p = placeById(b.dataset.id); if (!p) return;
   map.closePopup();
-  if (b.dataset.act === 'edit') editPlace(p);
   if (b.dataset.act === 'view') showPlace(p);
   if (b.dataset.act === 'go') window.mvNav?.start(p);
-  if (b.dataset.act === 'move') startMove(p);
-  if (b.dataset.act === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
   if (b.dataset.act === 'add-temp') addTempPlace();
 });
 // le jour et la case « visité », changés sur place (bulle de la punaise, fiche du lieu) : pas besoin de passer par « Modifier »
@@ -912,8 +906,7 @@ async function fillPhotos(box, p) {
       <a class="street-main" href="https://www.mapillary.com/app/?pKey=${esc(st[0].id)}&focus=photo" target="_blank" rel="noopener">
         <img src="${esc(st[0].big || st[0].small)}" alt="Vue de la rue près du lieu" loading="lazy">
         <span>Se promener dans la rue${st[0].year ? ' (photo de ' + st[0].year + ')' : ''}</span></a>
-      ${st.length > 1 ? `<div class="strip">${st.slice(1).map((x) => `<a href="https://www.mapillary.com/app/?pKey=${esc(x.id)}&focus=photo" target="_blank" rel="noopener" title="${x.year || ''}"><img src="${esc(x.small)}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}
-      <div class="credit">Vues de la rue Mapillary, prises par des voyageurs (licence CC BY-SA).</div></div>` : '';
+      ${st.length > 1 ? `<div class="strip">${st.slice(1).map((x) => `<a href="https://www.mapillary.com/app/?pKey=${esc(x.id)}&focus=photo" target="_blank" rel="noopener" title="${x.year || ''}"><img src="${esc(x.small)}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}</div>` : '';
   if (!r.wiki && !r.photos.length && !st.length) {
     box.innerHTML = (r.failed
       ? `<div class="muted">Les photos n'ont pas pu se charger (réseau lent ou coupé).</div><button type="button" class="text-link" id="photosRetry">Réessayer</button>`
@@ -921,11 +914,12 @@ async function fillPhotos(box, p) {
     $('#photosRetry', box)?.addEventListener('click', () => fillPhotos(box, p));
     return;
   }
-  box.innerHTML = streetHtml +
-    (r.wiki ? `<figure class="wiki"><img src="${esc(r.wiki.img)}" alt="${esc(r.wiki.title)}" loading="lazy">
+  box.innerHTML = (r.wiki ? `<figure class="wiki"><img src="${esc(r.wiki.img)}" alt="${esc(r.wiki.title)}" loading="lazy">
       <figcaption>${r.wiki.dist > 500 ? `<b>${esc(r.wiki.title)}</b>, à ${fmtDist(r.wiki.dist)}. ` : ''}${esc(r.wiki.text)} <a href="${esc(r.wiki.url)}" target="_blank" rel="noopener">Lire sur Wikipédia</a></figcaption></figure>` : '') +
-    (r.photos.length ? `<div class="strip">${r.photos.map((ph) => `<a href="${esc(ph.page)}" target="_blank" rel="noopener" title="${esc(ph.by + (ph.lic ? ', ' + ph.lic : ''))}"><img src="${esc(ph.src)}" alt="" loading="lazy"></a>`).join('')}</div>
-      <div class="credit">Photos de Wikimedia Commons ${r.photoRadius > 250 ? 'dans un rayon de ' + fmtDist(r.photoRadius) : 'autour du lieu'}. Touchez une photo pour voir son auteur et sa licence.</div>` : '') + sv;
+    (r.photos.length ? `<div class="strip">${r.photos.map((ph) => `<a href="${esc(ph.page)}" target="_blank" rel="noopener" title="${esc(ph.by + (ph.lic ? ', ' + ph.lic : ''))}"><img src="${esc(ph.src)}" alt="" loading="lazy"></a>`).join('')}</div>` : '') +
+    (st.length ? streetHtml : sv) +
+    // une seule ligne de crédits (licences CC BY-SA : l'auteur est sur la page de chaque photo)
+    `<div class="credit">Photos ${[r.photos.length && 'Wikimedia Commons', st.length && 'Mapillary'].filter(Boolean).join(' et ') || 'Wikipédia'}, CC BY-SA. Touchez une photo pour son auteur.</div>`;
 }
 
 /* ================= modal ================= */
@@ -1021,7 +1015,7 @@ function dayOptions(selected) {
 }
 /** Fiche d'un lieu : photos, vue de la rue, infos, et accès à la modification. */
 function showPlace(p) {
-  openModal(`<h2>${esc(p.name)}</h2>
+  openModal(`<button class="icon-btn fiche-close" value="cancel" formnovalidate aria-label="Fermer">${icon('close')}</button><h2>${esc(p.name)}</h2>
     <p class="muted" style="margin:calc(-1 * var(--space-2)) 0 0">${dayPick(p)}${p.duration ? ' – visite prévue : ' + esc(fmtDur(p.duration * 60)) : ''}</p>
     <div id="placeJournal"></div>
     ${p.note ? `<div class="place-note can-copy">${esc(p.note)}</div>` : ''}
@@ -1030,17 +1024,12 @@ function showPlace(p) {
     ${p.address ? `<p class="muted can-copy" style="margin:0">${esc(p.address)}</p>` : ''}
     <div class="modal-actions">
       <button class="text-link" value="from" formnovalidate>Temps depuis ici</button>
-      <button class="text-link" value="move" formnovalidate>Déplacer le point</button>
-      <button class="text-link danger" value="delete" formnovalidate>Supprimer</button>
       <span class="grow"></span>
-      <button class="btn light" value="cancel" formnovalidate>Fermer</button>
       <button class="btn light" value="edit" formnovalidate>Modifier</button>
       <button class="btn" value="go" formnovalidate>Y aller</button>
     </div>`, (v) => {
     if (v === 'go') window.mvNav?.start(p);   // tout de suite : l'iPhone ne demande la boussole que pendant le toucher
     if (v === 'edit') setTimeout(() => editPlace(p, true), 50);
-    if (v === 'delete') deletePlace(p);
-    if (v === 'move') { focusPlace(p, false); setTimeout(() => startMove(p), 700); }
     if (v === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
   });
   document.activeElement?.blur();   // sinon la fenêtre met le jour en tête encadré, comme si on l'avait touché
@@ -1064,6 +1053,7 @@ function editPlace(p, back = false) {
     </div>
     <label>Adresse<span class="row"><input type="search" name="address" class="grow" value="${esc(p.address)}" autocomplete="off" enterkeyhint="search" placeholder="ex. 12 rue de la Paix, Paris"><button type="button" class="btn small light" id="addrFind">Chercher</button></span></label>
     <div class="addr-results" id="addrRes" hidden></div>
+    <button class="text-link" value="move" formnovalidate style="align-self:flex-start">Ou déplacer la punaise sur la carte</button>
     <div class="modal-actions">
       <button class="btn danger" value="delete" formnovalidate>Supprimer</button>
       <span class="grow"></span>
@@ -1071,6 +1061,7 @@ function editPlace(p, back = false) {
       <button class="btn" value="ok">Enregistrer</button>
     </div>`, (v, fd) => {
     if (v === 'delete') return deletePlace(p);
+    if (v === 'move') { focusPlace(p, false); setTimeout(() => startMove(p), 700); return; }
     // nouvelle adresse écrite mais pas choisie dans la liste : on cherche d'abord où planter la punaise
     const addr = (fd.address || '').trim();
     if (!picked && addr && addr !== (p.address || '').trim() && !keepText) { findAddr(true); return false; }
