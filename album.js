@@ -74,7 +74,7 @@ window.mvBook = function makeBook(opts) {
   function bindDrag(book) {
     let start = null;
     book.addEventListener('pointerdown', (e) => {
-      if (busy || e.button > 0 || e.target.closest('button')) return;
+      if (busy || e.button > 0 || e.target.closest('button, label')) return;
       start = { x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, w: leaves[0]?.getBoundingClientRect().width || 300 };
       book.setPointerCapture(e.pointerId);
     });
@@ -169,18 +169,25 @@ window.mvBook = function makeBook(opts) {
     const ids = new Set(t.places.map((p) => p.id));
     // les photos du voyage, y compris celles d'un lieu supprimé depuis (elles restent dans l'album)
     photos = photos.filter((ph) => !ph.audio && (ids.has(ph.placeId) || ph.tripId === t.id));
+    const loose = photos.filter((ph) => !ph.placeId && !ph.placeGone);
+    photos = photos.filter((ph) => !loose.includes(ph));
     // dans l'ordre du voyage : lieux visités jour après jour, puis les autres
     const order = [...visitedOrder(t), ...t.places.filter((p) => !p.done)];
     const faces = [{ kind: 'cover', html: `<div class="al-cover-label"><span class="al-cover-kicker">Album</span>${esc(t.name)}</div>` }];
     const dates = t.days.map((d) => d.date).filter(Boolean).sort();
     faces.push({ kind: 'page', html: `<div class="al-first"><span class="al-first-title">${esc(t.name)}</span>
       ${dates.length ? `<span class="al-first-dates">${esc(fmtDate(dates[0]))}${dates.length > 1 ? ' – ' + esc(fmtDate(dates[dates.length - 1])) : ''}</span>` : ''}
-      ${photos.length ? '' : '<p class="al-empty">Les photos ajoutées au carnet viendront se coller ici, page après page.</p>'}</div>` });
+      <div class="al-tray">
+        <label class="al-slot">${icon('camera')}<i></i><i></i><i></i><i></i><span>Ajouter des photos</span><input type="file" accept="image/*" multiple hidden></label>
+        ${loose.length ? `<button type="button" class="al-pile"><span class="al-prints">${loose.slice(-3).map((ph) => `<img src="${urlOf(ph)}" alt="" draggable="false">`).join('')}</span>
+          <span>${loose.length > 1 ? loose.length + ' photos à coller' : 'une photo à coller'}</span></button>` : ''}
+      </div>
+      ${photos.length ? '' : '<p class="al-empty">Vos photos viendront se coller ici, page après page.</p>'}</div>` });
     // les lieux supprimés du voyage gardent leurs photos, à la fin, sous le nom qu'ils avaient
     const gone = [];
     for (const ph of photos) if (!ids.has(ph.placeId)) {
       const key = ph.placeId || ph.placeName || '?'; let g = gone.find((x) => x.id === key);
-      if (!g) gone.push(g = { id: key, name: ph.placeName || (ph.placeGone ? 'Un lieu retiré du voyage' : 'En vrac'), gone: true, loose: !ph.placeId && !ph.placeGone });
+      if (!g) gone.push(g = { id: key, name: ph.placeName || 'Un lieu retiré du voyage', gone: true });
     }
     for (const p of [...order, ...gone]) {
       const list = photos.filter((ph) => (p.gone ? !ids.has(ph.placeId) && (ph.placeId || ph.placeName || '?') === p.id : ph.placeId === p.id)).sort((a, b) => a.at - b.at);
@@ -190,7 +197,7 @@ window.mvBook = function makeBook(opts) {
         faces.push({ kind: 'page', html: `<div class="al-photos al-n${chunk.length}">${chunk.map((ph, k) => `<figure class="al-photo" style="--r:${((ph.id.charCodeAt(0) + k * 7) % 7 - 3) * 0.6}deg">
             <span class="al-frame"><img src="${urlOf(ph, 'big')}" alt="" decoding="async" draggable="false"><i></i><i></i><i></i><i></i></span>
             <button type="button" class="al-store" data-al-store="${esc(ph.id)}">ranger</button></figure>`).join('')}</div>
-          <div class="al-caption">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : p.loose ? '<small>pas encore dans un lieu</small>' : p.gone ? '<small>lieu retiré du voyage</small>' : ''}</div>${note}` });
+          <div class="al-caption">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : p.gone ? '<small>lieu retiré du voyage</small>' : ''}</div>${note}` });
       }
     }
     return faces;
@@ -211,6 +218,13 @@ window.mvBook = function makeBook(opts) {
   }
 
   const book = window.mvBook({ cls: '', buildFaces, names: { end: 'Fin de l\'album', close: 'Fermer l\'album' },
-    setup: (dlg, refresh) => bindStore($('.al-book', dlg), refresh) });
+    setup: (dlg, refresh) => {
+      bindStore($('.al-book', dlg), refresh);
+      // la 1re page : un emplacement vide pour ajouter des photos, et la pile de tirages qui attendent leur lieu
+      const after = () => { refresh(); if (currentTab === 'carnet') renderCarnet(); };
+      const bk = $('.al-book', dlg);
+      bk.addEventListener('change', (e) => { if (e.target.closest('.al-slot')) { importPhotos([...e.target.files], after); e.target.value = ''; } });
+      bk.addEventListener('click', async (e) => { if (!e.target.closest('.al-pile')) return; const n = await firstLoose(); if (n) viewPhoto(n.id, after); });
+    } });
   window.mvAlbum = { open: book.open };
 })();
