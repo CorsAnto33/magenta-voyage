@@ -113,9 +113,10 @@ body.navigating .toast { top: auto; bottom: calc(190px + var(--safe-bottom)); }
 /* ---------- carte tournée à deux doigts (demande du 18/12) : la boussole remet le nord, les punaises restent debout ---------- */
 .nav-compass { position: absolute; right: var(--space-6); bottom: calc(150px + var(--safe-bottom)); width: 44px; height: 44px; display: grid; place-items: center;
   border: 0; padding: 0; background: var(--grain), var(--paper); border-radius: var(--radius-btn); box-shadow: var(--shadow-sm), var(--pebble-light); }
-.nav-compass svg { width: 26px; height: 26px; transform: rotate(var(--map-rot, 0deg)); fill: var(--ink-faint); }
+.nav-compass svg { width: 26px; height: 26px; fill: var(--ink-faint); }
 .nav-compass .n { fill: var(--brick); }
 body.navigating .wc-pin { transform: rotate(calc(-1 * var(--map-rot, 0deg))) scale(var(--pin-scale, 1)); }
 body.navigating .wc-stay { transform: rotate(calc(-1 * var(--map-rot, 0deg))) scale(var(--pin-scale, 1)); }
+body.navigating .wc-pin, body.navigating .wc-stay { will-change: transform; }   /* la punaise tourne sur la carte de la GPU, sans se repeindre à chaque image */
 @media (min-width: 900px) { .nav-compass { right: calc(50% - 280px); bottom: 170px; } }
 body.navigating #map { touch-action: none; }   /* tous les gestes sont pour la carte, pas pour le navigateur */
