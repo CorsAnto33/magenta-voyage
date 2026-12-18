@@ -112,9 +112,12 @@ a { color: var(--magenta); }
 /* ---------- éléments communs ---------- */
 h3 { margin: var(--space-9) 0 var(--space-3); font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-lg); line-height: 1.1; }
 h3:first-child { margin-top: var(--space-3); }
+#moveBox > h3:first-child, #driveBox > h3:first-child { margin-top: var(--space-9); }   /* blocs glissés au milieu d'une page */
 .muted { color: var(--ink-soft); font-size: var(--text-sm); }
 .row { display: flex; align-items: center; gap: var(--space-4); }
 .row.wrap { flex-wrap: wrap; }
+.row.two { align-items: flex-start; }
+.row.two > * { flex: 1; min-width: 0; }
 .grow { flex: 1; min-width: 0; }
 .btn { border: 0; border-radius: var(--radius-btn); padding: var(--space-4) var(--space-7); font-weight: var(--weight-bold); color: var(--c-bg); background: var(--c-text); }
 .btn.ghost, .btn.light { color: var(--ink); background: transparent; box-shadow: inset 0 0 0 var(--border) var(--c-rule-strong); }
@@ -126,8 +129,8 @@ h3:first-child { margin-top: var(--space-3); }
 .icon-btn { border: 0; background: transparent; width: var(--tap-size); height: var(--tap-size); display: inline-grid; place-items: center; color: var(--ink-soft); flex: none; border-radius: var(--radius-icon-btn); }
 .icon-btn:hover { color: var(--ink); }
 /* zone touchable d'au moins --tap-min autour des petits boutons, le dessin ne bouge pas */
-:where(.icon-btn, .tabs button, .mode, .nav-modes button, .text-link, .btn, .add-link, .ag-tabs button, .dc-go, .country-head) { position: relative; }
-:where(.icon-btn, .tabs button, .mode, .nav-modes button, .text-link, .btn, .add-link, .ag-tabs button, .dc-go, .country-head)::before { content: ''; position: absolute; inset: min(0px, (100% - var(--tap-min)) / 2) min(0px, (100% - var(--tap-min)) / 2); }
+:where(.icon-btn, .tabs button, .mode, .nav-modes button, .text-link, .btn, .add-link, .ag-tabs button, .dc-go, .country-head, .leg-edit) { position: relative; }
+:where(.icon-btn, .tabs button, .mode, .nav-modes button, .text-link, .btn, .add-link, .ag-tabs button, .dc-go, .country-head, .leg-edit)::before { content: ''; position: absolute; inset: min(0px, (100% - var(--tap-min)) / 2) min(0px, (100% - var(--tap-min)) / 2); }
 .icon-btn:disabled { opacity: .25; }
 select, input[type=text], input[type=date], input[type=number], input[type=time], #modalForm input[type=search], textarea { border: var(--border) solid var(--c-field-border); border-radius: var(--radius-field); padding: var(--space-4) var(--space-5); background: var(--c-field-bg); font-size: var(--text-lg); max-width: 100%; }
 #modalForm .row > input.grow { min-width: 0; }
@@ -168,6 +171,7 @@ select.day-pick { border: 0; border-bottom: var(--border) dashed var(--ink-faint
 .place .dot { width: 32px; height: 32px; flex: none; border-radius: var(--radius-drop); color: var(--ink); font-family: var(--font-hand); font-size: var(--hand-sm); font-weight: var(--weight-bold); display: grid; place-items: center; box-shadow: inset 0 0 0 2px rgb(var(--ink-rgb) / .07), inset -3px -4px 6px rgb(var(--ink-rgb) / .08); }
 .place .info { flex: 1; min-width: 0; cursor: pointer; }
 .place .name { font-weight: var(--weight-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agenda .place .name { white-space: normal; }   /* page d'agenda étroite : le nom passe à la ligne plutôt que « British Muse… » */
 .place .sub { color: var(--ink-soft); font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .place.done .name { text-decoration: line-through; text-decoration-color: var(--magenta); color: var(--ink-soft); }
 .country-head { display: flex; align-items: baseline; gap: var(--space-4); width: 100%; margin: var(--space-7) 0 0; padding: 0; border: 0; background: none; text-align: left; font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-lg); color: var(--ink); }
@@ -234,7 +238,7 @@ dialog::backdrop { background: var(--c-backdrop); backdrop-filter: blur(2px); }
 /* ---------- messages ---------- */
 .toast { position: fixed; left: 50%; transform: translateX(-50%) rotate(-1deg); top: calc(118px + var(--safe-top)); z-index: var(--z-toast); padding: var(--space-5) var(--space-9); max-width: 90vw; font-weight: var(--weight-bold); font-size: var(--text-md); color: var(--ink);
   border-radius: var(--radius-blob); background: var(--wash-butter); box-shadow: var(--shadow-md); pointer-events: none; } /* le doigt passe à travers (punaise dessous) */
-.toast-undo { pointer-events: auto; border: 0; background: none; padding: 0 0 0 var(--space-3); font: inherit; color: var(--magenta); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.toast-undo { white-space: nowrap; pointer-events: auto; border: 0; background: none; padding: 0 0 0 var(--space-3); font: inherit; color: var(--magenta); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 .install-card { border-radius: var(--radius-blob); padding: var(--space-7) var(--space-8); margin: var(--space-4) 0 var(--space-6); background: var(--wash-mint); }
 .install-card > b:first-child { font-family: var(--font-hand); font-size: var(--hand-md); }

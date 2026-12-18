@@ -255,11 +255,14 @@
         <div class="poch-tickets">${list.map((x, i) => `<button type="button" class="poch-ticket" data-tk="${esc(x.id)}" style="--i:${i};--day:${x.dayId ? dayColor(x.dayId) : 'var(--ink-faint)'}">
             <span class="poch-label">${esc(x.label || 'Billet')}</span><small>${esc([dayLabel(x.dayId), infoLine(x)].filter(Boolean).join(', '))}</small></button>`).join('')}</div>
         <div class="poch-front"><span class="poch-title">Mes billets</span>
-          <span class="poch-sub">${list.length ? list.length + (list.length > 1 ? ' billets glissés dedans' : ' billet glissé dedans') + '. Touchez-en un pour le sortir.' : 'Glissez-y la capture de chaque billet : Eurostar, musées, réservations.'}</span></div>
+          <span class="poch-sub">${list.length ? list.length + (list.length > 1 ? ' billets glissés dedans' : ' billet glissé dedans') + '. Touchez-en un pour le sortir.' : 'Rangez-y la capture de chaque billet : Eurostar, musées, réservations.'}</span></div>
       </div>
-      <label class="btn poch-add"><input type="file" accept="image/*,application/pdf" hidden id="tkFile">Glisser un billet dans la pochette</label>
+      <label class="btn poch-add"><input type="file" accept="image/*,application/pdf" hidden id="tkFile">Ranger un billet dans la pochette</label>
       <p class="muted note">Le billet en PDF ou une capture d'écran (le QR code doit être bien visible). Les images s'ouvrent sans réseau, et passent aussi sur vos autres appareils et chez ceux qui partagent le voyage.</p>${sosCard()}`;
     $$('[data-tk]', el).forEach((b) => b.addEventListener('click', () => show(b.dataset.tk)));
+    // sur ordinateur, déposer le fichier sur la pochette = le choisir (sinon le navigateur l'ouvrirait et quitterait l'app)
+    el.ondragover = (e) => e.preventDefault();
+    el.ondrop = (e) => { e.preventDefault(); const i = $('#tkFile', el); if (!i || !e.dataTransfer.files.length) return; i.files = e.dataTransfer.files; i.dispatchEvent(new Event('change')); };
     $('#tkFile', el).addEventListener('change', async (e) => {
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
       if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {

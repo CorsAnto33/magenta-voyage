@@ -726,7 +726,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const s = e.target.closest('[data-pday], [data-visit]'); if (!s) return;
   const p = placeById(s.dataset.pday || s.dataset.visit); if (!p) return;
-  if (s.dataset.visit) { setVisited(p, s.checked); save(); renderAll(); toast(p.name + (s.checked ? ' : visité' : ' : pas encore visité')); return; }
+  if (s.dataset.visit) { setVisited(p, s.checked); save(); renderAll(); if (!s.closest('.leaflet-popup')) toast(p.name + (s.checked ? ' : visité' : ' : pas encore visité')); return; }   // dans la bulle, la case cochée suffit (le mot cacherait la bulle)
   movePlaceToDay(p, s.value === '__new' ? addDay().id : s.value || null);
   toast(p.name + ' : ' + (p.dayId ? dayTitle(dayById(p.dayId)) : 'pas encore placé'));
 });
@@ -927,6 +927,9 @@ function openModal(html, onSubmit) {
   // formulaire neuf à chaque fenêtre : les écouteurs posés par la fenêtre d'avant ne la suivent pas
   const dlg = $('#modal'), old = $('#modalForm'), form = old.cloneNode(false); old.replaceWith(form);
   form.innerHTML = html; delete dlg.dataset.dirty;
+  // Entrée dans un champ = le bouton principal (le dernier), pas le premier du formulaire (souvent « Annuler »)
+  form.onkeydown = (e) => { const b = $$('.modal-actions button', form).at(-1);
+    if (e.key === 'Enter' && b && e.target.matches('input:not([type=checkbox], [type=radio], [type=file])')) { e.preventDefault(); form.requestSubmit(b); } };
   form.onsubmit = (e) => {
     const v = e.submitter?.value || 'ok';
     if (v === 'cancel') return;
@@ -977,14 +980,21 @@ function crumple(fromEl, label) {
   setTimeout(() => o.remove(), 1700);
 }
 /** Jeter à la corbeille : la feuille se froisse, et « Remettre » rétablit l'état d'avant pendant quelques secondes. */
-function binIt(fromEl, label, onUndo) {
+function binIt(fromEl, label, onUndo, msg = 'Jeté à la corbeille') {
   crumple(fromEl, label);
-  const before = JSON.stringify(state);
-  setTimeout(() => toast('Jeté à la corbeille', 7000, () => {
-    state = JSON.parse(before); const now = Date.now();
+  const before = JSON.stringify(state); let after;
+  setTimeout(() => { after = JSON.stringify(state); toast(msg, 7000, () => {
+    // rien d'autre n'a bougé : on rend l'état d'avant ; sinon on ne remet que ce qui manque, sans effacer le reste
+    if (JSON.stringify(state) === after) state = JSON.parse(before); else putBack(state, JSON.parse(before));
+    const now = Date.now();
     state.trips.forEach((t) => { t.updatedAt = now; delete state.deleted?.[t.id]; });   // la synchro ne doit pas le rejeter aussitôt
     onUndo?.(); save(); routeLayer.clearLayers(); renderAll(); toast('Remis à sa place');
-  }), 1300);
+  }); }, 1300);
+}
+/** Remet dans `now` les éléments (repérés par id) de `old` qui n'y sont plus, à leur place. */
+function putBack(now, old) {
+  if (Array.isArray(old)) old.forEach((o, i) => { if (!o?.id) return; const m = now.find((x) => x?.id === o.id); if (m) putBack(m, o); else now.splice(Math.min(i, now.length), 0, o); });
+  else if (old && typeof old === 'object') for (const k in old) if (now[k] && typeof now[k] === 'object') putBack(now[k], old[k]); else if (Array.isArray(old[k]) && now[k] == null) now[k] = old[k];
 }
 /** Supprimer un lieu tout de suite, sans « Êtes-vous sûr ? » : on se rattrape avec « Remettre ». */
 function deletePlace(p, fromEl = $('#modal')) {
@@ -1172,7 +1182,7 @@ function openTrips() {
     }
     if (act === 'del') {
       setTimeout(async () => {
-        if (await ask('Supprimer « ' + t.name + ' » ?', 'Tous ses lieux et jours seront effacés de ce téléphone.', 'Supprimer', true)) {
+        if (await ask('Supprimer « ' + t.name + ' » ?', 'Tous ses lieux et jours seront effacés' + (state.syncCode ? ', aussi sur vos autres appareils.' : ' de ce téléphone.'), 'Supprimer', true)) {
           state.trips = state.trips.filter((x) => x !== t);
           (state.deleted ||= {})[t.id] = Date.now();
           if (!state.trips.length) state.trips.push(newTrip('Mon voyage'));
@@ -1579,7 +1589,7 @@ function renderPlan() {
     ag.addEventListener('scroll', () => agendaSync(ag, el), { passive: true });
     $$('[data-agday]', el).forEach((b) => b.addEventListener('click', () => agendaGo(el, +b.dataset.agday)));
   }
-  $('#addDayBtn').addEventListener('click', () => { agendaAt = trip().days.length; addDay(); toast('Jour ajouté'); });
+  $('#addDayBtn').addEventListener('click', () => { agendaAt = trip().days.length; editDay(addDay()); });
   $('#pasteBtn').addEventListener('click', () => window.mvImport?.open());
   $('#icsBtn').addEventListener('click', exportICS);
   $$('[data-slot]', el).forEach((b) => b.addEventListener('click', () => { const [di, si] = b.dataset.slot.split(':'); const d = dayById(di); editSlot(d, (d.slots || []).find((x) => x.id === si)); }));
@@ -1845,7 +1855,7 @@ function editLeg(a, b, l) {
       <label class="wide">Note<input type="text" name="note" value="${esc(f.note || '')}" placeholder="ex. quai fermé 30 min avant, passeport à montrer" autocomplete="off"></label>
     </fieldset>
     <label>Durée en minutes, porte à porte (ex. horaire du billet)<input type="number" name="min" min="0" step="1" value="${cur ?? ''}" placeholder="${Math.round(l.dur / 60)}"></label>
-    <p class="muted" style="margin:0" data-check>${plane ? 'L\'estimation compte 2 h d\'aéroport en plus du vol. Pour l\'heure exacte : le billet ou l\'appli de la compagnie.' : `Pour vérifier : <a href="${gm}" target="_blank" rel="noopener">Google Maps</a> (hors Chine) ou l'appli de la compagnie (JR, 12306, Trip.com…).`}</p>
+    <p class="muted" style="margin:0" data-check>${plane ? 'L\'estimation compte 2 h d\'aéroport en plus du vol. Pour l\'heure exacte : le billet ou l\'appli de la compagnie.' : `Pour vérifier : <a href="${gm}" target="_blank" rel="noopener">Google Maps</a> (hors Chine) ou l'appli de la compagnie.`}</p>
     <div class="modal-actions">${cur != null ? '<button class="btn danger" value="reset" formnovalidate>Revenir au calcul</button>' : ''}<span class="grow"></span>
       <button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`,
   (v, fd) => {
@@ -1913,7 +1923,7 @@ function renderTimes() {
     <h3>Depuis un lieu vers tous les autres</h3>
     <div class="row">${placeSelect('from', selectedFrom)}</div>
     <div id="fromList" class="from-list"></div>
-    <p class="muted note">« Pied + train » marche sous 1,5 km, prend le train au-delà, et l'avion à plus de 1 000 km. Les horaires de train viennent de Transitous quand ils existent. Sinon, comme en Chine, la durée est estimée d'après la distance. L'avion compte 2 h d'aéroport en plus du vol. Le crayon d'un trajet permet d'en changer le moyen (l'avion pour un seul trajet, par exemple) et de mettre la durée exacte du billet.</p>`;
+    <p class="muted note">« Pied + train » marche sous 1,5 km, prend le train au-delà, et l'avion à plus de 1 000 km. Les horaires de train viennent de Transitous quand ils existent. Sinon (en Chine par exemple), la durée est estimée d'après la distance. L'avion compte 2 h d'aéroport en plus du vol. Le crayon d'un trajet permet d'en changer le moyen (l'avion pour un seul trajet, par exemple) et de mettre la durée exacte du billet.</p>`;
   const sf = $('select[name="from"]', el);
   // on oublie les étapes qui n'existent plus (lieu supprimé, autre voyage)
   steps = steps.map((id) => (id && placeById(id) ? id : null));
@@ -1937,8 +1947,8 @@ function renderTimes() {
       }
     });
     const stay = list.slice(1, -1).reduce((a, x) => a + (x.duration || 0) * 60, 0);
-    box.innerHTML = `<div class="result-card"><div class="big">${approx ? '≈ ' : ''}${fmtDur(total)}</div>
-      <div>de trajet pour ${list.length - 1} tronçon${list.length > 2 ? 's' : ''}, ${fmtDist(dist)}</div>
+    box.innerHTML = `<div class="result-card"><div class="big">${approx ? 'environ ' : ''}${fmtDur(total)}</div>
+      <div>de trajet pour ${list.length - 1} trajet${list.length > 2 ? 's' : ''}, ${fmtDist(dist)}</div>
       ${stay ? `<div class="muted">Avec les visites prévues aux étapes : ${fmtDur(total + stay)}</div>` : ''}
       <div class="popup-actions"><button class="text-link" id="stepsToDay">Faire un jour de ce trajet</button></div></div>`;
     $('#stepsToDay', box).addEventListener('click', () => {
@@ -1975,7 +1985,7 @@ function renderTimes() {
     const res = await routeFromOne(src, others, state.mode);
     if (token !== timesToken) return;
     const rows = others.map((p, i) => ({ p, r: res[i] })).sort((x, y) => x.r.dur - y.r.dur);
-    box.innerHTML = rows.map(({ p, r }) => placeRow(p, `<span class="time">${r.approx ? '≈ ' : ''}${fmtDur(r.dur)}<br><small class="muted">${fmtDist(r.dist)}</small></span>`)).join('');
+    box.innerHTML = rows.map(({ p, r }) => placeRow(p, `<span class="time">${r.approx ? 'environ ' : ''}${fmtDur(r.dur)}<br><small class="muted">${fmtDist(r.dist)}</small></span>`)).join('');
     bindRows(box);
   };
   sf.addEventListener('change', doFrom);
@@ -2099,12 +2109,13 @@ async function importData(e) {
     const data = JSON.parse(await f.text());
     if (!Array.isArray(data.trips)) throw new Error('format');
     const n = data.trips.length;
-    if (!(await ask('Importer ' + n + ' voyage(s) ?', 'Ils seront ajoutés à vos voyages actuels (les voyages identiques sont remplacés).', 'Importer'))) return;
+    if (!(await ask('Importer ' + n + ' voyage(s) ?', 'Ils seront ajoutés à vos voyages actuels. Un voyage déjà là est remplacé par celui du fichier.', 'Importer'))) return;
     for (const t of data.trips) {
       if (!t || !Array.isArray(t.places)) continue;
       t.days ||= [];
       const i = state.trips.findIndex((x) => x.id === t.id);
       if (i >= 0) state.trips[i] = t; else state.trips.push(t);
+      delete state.deleted?.[t.id]; t.updatedAt = Date.now();   // sinon la synchro le croit encore supprimé
     }
     state.currentTripId = data.trips[0].id; save(); renderAll(); fitAll(); toast('Sauvegarde importée');
   } catch (err) { toast('Ce fichier n\'est pas une sauvegarde de l\'app'); }
