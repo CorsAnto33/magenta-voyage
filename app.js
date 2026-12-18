@@ -1320,24 +1320,35 @@ function bindRows(root) {
    Appui long (ou clic droit) = petit menu du lieu, partout. */
 function rowGestures(row) {
   const p = placeById(row.dataset.pid); if (!p) return;
+  swipeRow(row, {
+    hint: (dx) => dx > 0 ? (p.done ? 'Pas encore visité' : 'Visité') : 'À la corbeille',
+    right: () => { setVisited(p, !p.done); save(); renderAll(); toast(p.name + (p.done ? ' : visité' : ' : pas encore visité')); },
+    left: () => deletePlace(p, row),
+    hold: () => placeMenu(p),
+  });
+}
+/** Glisser une ligne (lieu, dépense…) : o.left / o.right à plus de 35 % de sa largeur, o.hold à l'appui long. */
+function swipeRow(row, o) {
   const swipe = !row.closest('.agenda');
   if (swipe) row.classList.add('swipe');
   let x0 = null, y0 = 0, dx = 0, moved = false, hold;
   row.addEventListener('pointerdown', (e) => {
-    if (e.button || e.target.closest('button, select')) return;
+    const t = e.target.closest('button, select, a');
+    if (e.button || (t && t !== row)) return;
     x0 = e.clientX; y0 = e.clientY; dx = 0; moved = false;
-    clearTimeout(hold); hold = setTimeout(() => { x0 = null; placeMenu(p); }, 550);
+    clearTimeout(hold); if (o.hold) hold = setTimeout(() => { x0 = null; o.hold(); }, 550);
   });
   row.addEventListener('pointermove', (e) => {
     if (x0 == null) return;
     dx = e.clientX - x0;
-    if (!moved && Math.hypot(dx, e.clientY - y0) > 8) {
+    if (!o.right) dx = Math.min(dx, 0);
+    if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) {
       clearTimeout(hold);
-      if (!swipe || Math.abs(e.clientY - y0) > Math.abs(dx)) { x0 = null; return; }   // défilement vertical : on laisse faire
+      if (!swipe || Math.abs(e.clientY - y0) > Math.abs(e.clientX - x0)) { x0 = null; return; }   // défilement vertical : on laisse faire
       moved = true; row.setPointerCapture(e.pointerId);
     }
     if (!moved) return;
-    row.dataset.hint = dx > 0 ? (p.done ? 'Pas encore visité' : 'Visité') : 'À la corbeille';
+    row.dataset.hint = o.hint(dx);
     row.classList.toggle('far', Math.abs(dx) > row.offsetWidth * .35);
     row.style.transform = `translateX(${dx}px)`;
   });
@@ -1346,13 +1357,11 @@ function rowGestures(row) {
     const go = moved && Math.abs(dx) > row.offsetWidth * .35;
     row.style.transform = ''; row.classList.remove('far');
     if (moved) { row.dataset.swiped = '1'; setTimeout(() => delete row.dataset.swiped, 300); }   // pas de fiche ouverte à la fin du geste
-    if (!go) return;
-    if (dx < 0) return deletePlace(p, row);
-    setVisited(p, !p.done); save(); renderAll(); toast(p.name + (p.done ? ' : visité' : ' : pas encore visité'));
+    if (go) (dx < 0 ? o.left : o.right)();
   };
   row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
-  row.addEventListener('click', (e) => { if (row.dataset.swiped) e.stopPropagation(); }, true);
-  row.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(hold); x0 = null; placeMenu(p); });
+  row.addEventListener('click', (e) => { if (row.dataset.swiped) { e.stopPropagation(); e.preventDefault(); } }, true);
+  if (o.hold) row.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(hold); x0 = null; o.hold(); });
 }
 /** Petit menu d'un lieu (appui long sur sa ligne ou sa punaise) : les gestes de tous les jours, sans ouvrir la fiche. */
 function placeMenu(p) {

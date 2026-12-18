@@ -346,6 +346,8 @@ function renderBudget(el) {
   $$('[data-repay]', el).forEach((b) => b.addEventListener('click', () => { const [from, to, eur] = b.dataset.repay.split('|'); editRepay(null, { from, to, eur: +eur }); }));
   $$('[data-repaid]', el).forEach((b) => b.addEventListener('click', () => editRepay((trip().repays || []).find((r) => r.id === b.dataset.repaid))));
   $$('[data-exp]', el).forEach((b) => b.addEventListener('click', () => editExpense((trip().expenses || []).find((e) => e.id === b.dataset.exp))));
+  // glisser une dépense vers la gauche = à la corbeille ; un toucher la modifie
+  $$('[data-exp]', el).forEach((b) => { const e = (trip().expenses || []).find((x) => x.id === b.dataset.exp); if (e) swipeRow(b, { hint: () => 'À la corbeille', left: () => delExpense(e, b) }); });
   $$('[data-stay]', el).forEach((b) => b.addEventListener('click', () => editStay((trip().stays || []).find((s) => s.id === b.dataset.stay))));
   const doConv = () => {
     const v = parseFloat($('#convV', el).value.replace(',', '.')) || 0, cur = $('#convC', el).value;
@@ -383,6 +385,12 @@ function dayChoices(selected) {
   return `<option value="">Sans jour précis</option>` + trip().days.map((d) =>
     `<option value="${d.id}" ${d.id === selected ? 'selected' : ''}>${esc(dayTitle(d))}${d.date ? ' (' + esc(fmtDate(d.date)) + ')' : ''}</option>`).join('');
 }
+/** Jeter une dépense tout de suite (« Remettre » la rend) ; sa photo n'est effacée qu'une fois le délai passé. */
+function delExpense(e, fromEl) {
+  binIt(fromEl, e.label || money(e.amount, e.cur));
+  trip().expenses = (trip().expenses || []).filter((x) => x.id !== e.id); save(); renderAll();
+  setTimeout(() => { if (!trip().expenses?.some((x) => x.id === e.id)) photoDB.del(e.id).catch(() => {}); }, 10000);
+}
 function editExpense(e = null, preset = {}) {
   const t = trip(); const isNew = !e;
   const last = (t.expenses || [])[t.expenses?.length - 1];
@@ -409,15 +417,7 @@ function editExpense(e = null, preset = {}) {
       ${isNew ? '' : '<button class="btn danger" value="delete" formnovalidate>Supprimer</button>'}<span class="grow"></span>
       <button class="btn light" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button>
     </div>`, (v, fd) => {
-    if (v === 'delete') {
-      setTimeout(async () => {
-        if (await ask('Supprimer cette dépense ?', e.label || money(e.amount, e.cur), 'Supprimer', true)) {
-          t.expenses = (t.expenses || []).filter((x) => x.id !== e.id);
-          setTimeout(() => { if (!trip().expenses?.some((x) => x.id === e.id)) photoDB.del(e.id).catch(() => {}); }, 10000);  // après « Remettre » save(); renderAll();
-        }
-      }, 50);
-      return;
-    }
+    if (v === 'delete') return delExpense(e, $('#modal'));
     const amount = parseFloat(String(fd.amount).replace(/\s/g, '').replace(',', '.'));
     if (!(amount >= 0)) { toast('Le montant n\'est pas un nombre'); return false; }
     const cur = fd.cur || 'EUR';
