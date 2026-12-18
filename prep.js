@@ -299,9 +299,11 @@ function renderBudget(el) {
         <span class="exp-amt">${amt}${amtSub ? `<small>${amtSub}</small>` : ''}</span></button>`;
     const expRow = (e) => {
       const p = e.placeId && placeById(e.placeId);
-      const who = group() ? [personName(payerOf(e)) + ' a payé', forOf(e).length < people().length ? 'pour ' + forOf(e).map(personName).join(', ') : ''].filter(Boolean).join(' ') : '';
+      // « payé par moi, perso » plutôt que « Moi a payé pour Moi »
+      const low = (id) => personName(id).replace(/^Moi$/, 'moi'), f = forOf(e), by = payerOf(e);
+      const who = group() ? (e.paid ? 'payé par ' : 'à payer par ') + low(by) + (f.length === 1 && f[0] === by ? ', perso' : f.length < people().length ? ' pour ' + f.map(low).join(', ') : '') : '';
       return line(`data-exp="${e.id}"`, e.label || CATS[e.cat] || 'Dépense',
-        [CAT_SHORT[e.cat] || '', e.tfl && !+e.amount ? (e.fare ? 'gratuit, plafond atteint' : 'gratuit, bus dans l\'heure') : '', p && p.name !== e.label ? p.name : '', who, e.paid ? 'payé' : 'prévu', e.photo ? 'photo' : ''].filter(Boolean).join(' · '),
+        [CAT_SHORT[e.cat] || '', e.tfl && !+e.amount ? (e.fare ? 'gratuit, plafond atteint' : 'gratuit, bus dans l\'heure') : '', p && p.name !== e.label ? p.name : '', who || (e.paid ? 'payé' : 'prévu'), e.photo ? 'photo' : ''].filter(Boolean).join(' · '),
         money(e.amount, e.cur), e.cur !== 'EUR' ? money(expEUR(e), 'EUR') : '');
     };
     const receipt = (title, date, lines, total, n, color) => `<div class="receipts ${n > 1 ? 'stapled' : ''}" style="--day:${color}">
@@ -312,13 +314,16 @@ function renderBudget(el) {
           <div class="rc-total"><span>Total</span><b>${money(total, 'EUR')}</b></div>
           <div class="rc-foot" aria-hidden="true"><span>${n} article${n > 1 ? 's' : ''}</span><span class="rc-bars"></span></div>
         </div></div>`;
+    // payé d'avance (billet d'avion aller-retour…) : son propre ticket, en tête
+    const before = items('avant');
+    if (before.length) html += receipt('Avant le voyage', '', before.map(expRow).join(''), before.reduce((a, e) => a + expEUR(e), 0), before.length, 'var(--ink-faint)');
     html += rows.map(({ d, m }) => {
       const list = items(d.id); const s = d.date && stayForNight(d.date);
       if (!list.length && !m.hotel) return '';
       const lines = list.map(expRow).join('') + (m.hotel ? line(`data-stay="${s.id}"`, 'Nuit à ' + s.name, 'une nuit sur ' + nightsOf(s), money(m.hotel, 'EUR')) : '');
       return receipt(dayTitle(d), d.date ? fmtDate(d.date) : '', lines, m.total, list.length + (m.hotel ? 1 : 0), dayColor(d.id));
     }).join('');
-    const loose = items(null).concat((t.expenses || []).filter((e) => { const d = expDay(e); return d && !dayById(d); }));
+    const loose = items(null).concat((t.expenses || []).filter((e) => { const d = expDay(e); return d && d !== 'avant' && !dayById(d); }));
     // nuits d'hôtel qui ne tombent sur aucun jour du planning (veille du premier jour, jour sans date…)
     const restStays = (t.stays || []).map((s) => {
       const n = nightsOf(s); const shown = t.days.filter((d) => d.date && stayForNight(d.date) === s).length;
@@ -382,7 +387,7 @@ function bindChips(form) {
   }));
 }
 function dayChoices(selected) {
-  return `<option value="">Sans jour précis</option>` + trip().days.map((d) =>
+  return `<option value="">Sans jour précis</option><option value="avant" ${selected === 'avant' ? 'selected' : ''}>Avant le voyage (billets, réservations…)</option>` + trip().days.map((d) =>
     `<option value="${d.id}" ${d.id === selected ? 'selected' : ''}>${esc(dayTitle(d))}${d.date ? ' (' + esc(fmtDate(d.date)) + ')' : ''}</option>`).join('');
 }
 /** Jeter une dépense tout de suite (« Remettre » la rend) ; sa photo n'est effacée qu'une fois le délai passé. */
