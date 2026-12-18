@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
 import android.util.Base64
 import android.view.Gravity
 import android.view.View
@@ -54,6 +55,7 @@ import java.io.File
 import java.net.URL
 import java.time.LocalDate
 import java.time.Period
+import java.util.Locale
 
 /* L'app = le site maggiemonde.fr dans son propre moteur (WebView), bord à bord comme Google Maps : la carte passe sous l'heure,
    les boutons du bas sont cachés. Le site se met à jour tout seul ; l'APK seulement quand ce fichier change.
@@ -67,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private val ask = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { open() }
     private var web: WebView? = null
     private var safeTop = 0
+    private var tts: TextToSpeech? = null
     private var loaded = false   // la page a fini de charger : on peut lui passer les pas
     private var pending: String? = null   // pas lus, en attente de la page
     @Volatile private var updating = false   // écran « Mise à jour… » affiché : la carte ne passe pas par-dessus
@@ -106,6 +109,8 @@ class MainActivity : ComponentActivity() {
         start()
         lifecycleScope.launch(Dispatchers.IO) { update(true) }
     }
+
+    override fun onDestroy() { tts?.shutdown(); super.onDestroy() }
 
     /** L'app tourne déjà (launchMode singleTask) : lien, partage, retour de Google ou du navigateur. */
     override fun onNewIntent(i: Intent) {
@@ -261,6 +266,15 @@ class MainActivity : ComponentActivity() {
     inner class Bridge {
         /** Page à part dans le navigateur : connexion Google, récupérer ses affaires du navigateur. */
         @JavascriptInterface fun open(url: String) { if (url.startsWith("https://")) runOnUiThread { CustomTabsIntent.Builder().build().launchUrl(this@MainActivity, Uri.parse(url)) } }
+        /** Lire à voix haute (guidage) : remplace speechSynthesis, absent du moteur. Texte vide = se taire. */
+        @JavascriptInterface fun say(t: String) = runOnUiThread {
+            val s = tts
+            when {
+                t.isEmpty() -> { s?.stop() }
+                s != null -> { s.speak(t, TextToSpeech.QUEUE_FLUSH, null, "mv") }
+                else -> { tts = TextToSpeech(this@MainActivity) { if (it == TextToSpeech.SUCCESS) tts?.run { setLanguage(Locale.FRANCE); speak(t, TextToSpeech.QUEUE_FLUSH, null, "mv") } } }
+            }
+        }
         /** Garder l'écran allumé (guidage, billet à montrer) : remplace navigator.wakeLock, absent du moteur. */
         @JavascriptInterface fun awake(on: Boolean) = runOnUiThread { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         /** Partager un texte (remplace navigator.share, absent du moteur). */
@@ -307,7 +321,8 @@ class MainActivity : ComponentActivity() {
         }
     } catch (e: Exception) { false }   // pas de réseau… : on ouvre l'app, on réessaiera au prochain lancement
 
-    private fun screen(msg: String) = setContentView(TextView(this).apply { text = msg; gravity = Gravity.CENTER; textSize = 18f; setPadding(48, 0, 48, 0); setTextColor(0xFF3E2A3F.toInt()) })
+    // texte sous la punaise du fond de lancement (avant : écrit par-dessus)
+    private fun screen(msg: String) = setContentView(TextView(this).apply { text = msg; gravity = Gravity.CENTER; textSize = 18f; setPadding(48, (320 * resources.displayMetrics.density).toInt(), 48, 0); setTextColor(0xFF3E2A3F.toInt()) })
 
     /** Installeur du téléphone (celui d'un APK téléchargé à la main) : marche aussi là où l'install silencieuse est bloquée. */
     private fun viewInstall() {

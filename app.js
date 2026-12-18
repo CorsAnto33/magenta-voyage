@@ -2262,6 +2262,11 @@ if (window.MaggieApp) {
   const b64 = (f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(f); });
   navigator.canShare = () => true;
   navigator.share = async (d) => { const f = d.files?.[0]; f ? MaggieApp.file(f.name, f.type || 'application/octet-stream', await b64(f), false) : MaggieApp.text([d.text, d.url].filter(Boolean).join('\n')); };
+  // voix du guidage : le moteur de l'app n'a pas speechSynthesis, l'app lit avec la voix du téléphone
+  if (MaggieApp.say && !window.speechSynthesis) {
+    window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+    window.speechSynthesis = { speak: (u) => MaggieApp.say(String(u.text || '')), cancel: () => MaggieApp.say('') };
+  }
   // écran allumé (guidage, billet montré au contrôleur) : le moteur de l'app n'a pas navigator.wakeLock, l'app garde l'écran allumé elle-même
   if (MaggieApp.awake) {
     const locks = new Set(); const sync = () => MaggieApp.awake(locks.size > 0);
