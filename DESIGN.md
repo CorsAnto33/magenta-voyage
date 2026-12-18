@@ -353,3 +353,11 @@ Demandé par Anthony le 9/12 : pouvoir modifier une adresse après coup.
 - Visible dans Budget seulement si le voyage est en livres. Lavis ciel (`--wash-sky`), titre à la main, zones en onglets soulignés (pas de pastilles).
 - « + un métro » / « + un bus » = liens magenta avec le prix estimé en petit. Chaque trajet devient une dépense Transport (champ `tfl`, prix plein `fare`, prix payé `amount` après plafond).
 - Jauge = barre de lavis des catégories (`.cat-bar`). Mots : « Encore X £ et le reste de la journée est gratuit », « Plafond atteint ».
+
+## 24. Agir sur un lieu en peu de gestes (app.js popupHtml / showPlace / deletePlace, style.css « day-pick »)
+
+- Le jour d'un lieu se change sur place, dans la bulle de la punaise et en tête de la fiche : un `select.day-pick` qui a l'air d'une ligne de texte soulignée en pointillé, pas d'une case de formulaire.
+- « Visité » se coche dans la bulle (même case au stylo bleu que « Mon carnet »).
+- La fiche met « Mon carnet » en haut (case visité + texte + photos), puis la note, puis les infos et photos du lieu.
+- Supprimer un lieu ne demande plus « Êtes-vous sûr ? » : la feuille part à la corbeille et « Remettre » la rend pendant 7 s (`binIt`). Lien « Supprimer » en brique dans la fiche.
+- « Modifier » ouvert depuis la fiche y revient après « Enregistrer ».

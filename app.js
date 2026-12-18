@@ -541,7 +541,8 @@ function pinIcon(color, label, selected, done, plantId, lean = 0) {
 }
 function popupHtml(p) {
   const d = p.dayId && dayById(p.dayId);
-  return `<div class="pop-photo" data-pp="${p.id}" data-act="view" data-id="${p.id}"></div><b>${esc(p.name)}</b><br><span class="muted">${esc(d ? dayTitle(d) : 'Pas encore placé')}${p.duration ? ' · visite ' + fmtDur(p.duration * 60) : ''}</span>` +
+  return `<div class="pop-photo" data-pp="${p.id}" data-act="view" data-id="${p.id}"></div><b class="pop-name" data-act="view" data-id="${p.id}">${esc(p.name)}</b><br>${dayPick(p)}${p.duration ? '<span class="muted"> · visite ' + fmtDur(p.duration * 60) + '</span>' : ''}
+    <div><label class="visit-check pop-visit"><input type="checkbox" data-visit="${p.id}" ${p.done ? 'checked' : ''}><span class="box"></span>${p.done ? 'Visité' : 'Pas encore visité'}</label></div>` +
     (p.note ? `<div class="can-copy" style="margin-top:var(--space-2)">${esc(p.note)}</div>` : '') +
     `<div class="popup-actions">
       <button class="btn small" data-act="go" data-id="${p.id}">Y aller</button>
@@ -561,7 +562,7 @@ function renderMarkers() {
   for (const p of trip().places) {
     const label = p.dayId ? String(placesOfDay(p.dayId).indexOf(p) + 1) : '';
     const m = L.marker([p.lat, p.lon], { icon: pinIcon(dayColor(p.dayId) === UNPLANNED ? tok('pin-unplaced') : dayColor(p.dayId), label, p.id === selectedFrom, p.done, p.id, pinLean[p.id]), title: p.name });
-    m.bindPopup(() => popupHtml(p), { maxWidth: 260, minWidth: 220 });
+    m.bindPopup(() => popupHtml(p), { maxWidth: 260, minWidth: 220, autoPanPaddingTopLeft: [12, 110] });   // la bulle ne passe plus sous la barre de recherche
     m.on('popupopen', async () => {
       const r = await photosFor(p);
       const img = r.wiki?.img || r.photos[0]?.src || r.street?.[0]?.small;
@@ -725,6 +726,14 @@ document.addEventListener('click', (e) => {
   if (b.dataset.act === 'move') startMove(p);
   if (b.dataset.act === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
   if (b.dataset.act === 'add-temp') addTempPlace();
+});
+// le jour et la case « visité », changés sur place (bulle de la punaise, fiche du lieu) : pas besoin de passer par « Modifier »
+document.addEventListener('change', (e) => {
+  const s = e.target.closest('[data-pday], [data-visit]'); if (!s) return;
+  const p = placeById(s.dataset.pday || s.dataset.visit); if (!p) return;
+  if (s.dataset.visit) { setVisited(p, s.checked); save(); renderAll(); toast(p.name + (s.checked ? ' : visité' : ' : pas encore visité')); return; }
+  movePlaceToDay(p, s.value === '__new' ? addDay().id : s.value || null);
+  toast(p.name + ' : ' + (p.dayId ? dayTitle(dayById(p.dayId)) : 'pas encore placé'));
 });
 
 // appui long (ou clic droit) sur la carte = ajouter un point
@@ -950,7 +959,7 @@ function openModal(html, onSubmit) {
     d.dlg.close();
   }, true);
   // on a commencé à écrire dans une fenêtre : elle ne se ferme plus d'un toucher à côté
-  document.addEventListener('input', (e) => { const dlg = e.target.closest?.('dialog'); if (dlg) dlg.dataset.dirty = '1'; }, true);
+  document.addEventListener('input', (e) => { const dlg = e.target.closest?.('dialog'); if (dlg && !e.target.matches('[data-pday]')) dlg.dataset.dirty = '1'; }, true);
   document.addEventListener('close', (e) => { if (e.target.matches?.('dialog')) delete e.target.dataset.dirty; }, true);
 })();
 
@@ -972,28 +981,38 @@ function crumple(fromEl, label) {
   navigator.vibrate?.([0, 260, 10, 520, 16]);
   setTimeout(() => o.remove(), 1700);
 }
+/** Jeter à la corbeille : la feuille se froisse, et « Remettre » rétablit l'état d'avant pendant quelques secondes. */
+function binIt(fromEl, label, onUndo) {
+  crumple(fromEl, label);
+  const before = JSON.stringify(state);
+  setTimeout(() => toast('Jeté à la corbeille', 7000, () => {
+    state = JSON.parse(before); const now = Date.now();
+    state.trips.forEach((t) => { t.updatedAt = now; delete state.deleted?.[t.id]; });   // la synchro ne doit pas le rejeter aussitôt
+    onUndo?.(); save(); routeLayer.clearLayers(); renderAll(); toast('Remis à sa place');
+  }), 1300);
+}
+/** Supprimer un lieu tout de suite, sans « Êtes-vous sûr ? » : on se rattrape avec « Remettre ». */
+function deletePlace(p) {
+  binIt($('#modal'), p.name, () => window.mvUnkeepPhotos?.(p));
+  const t = trip(); t.places = t.places.filter((x) => x !== p);
+  window.mvKeepPhotos?.(t, p);   // ses photos restent dans l'album (carnet.js)
+  if (p.dayId) renumber(p.dayId); save(); renderAll();
+}
 function ask(title, text, okLabel = 'Oui', danger = false) {
   return new Promise((res) => {
     openModal(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>
       <div class="modal-actions"><button class="btn light" value="cancel">Annuler</button><button class="btn ${danger ? 'danger' : ''}" value="ok">${esc(okLabel)}</button></div>`,
     (v) => {
       if (v === 'ok' && danger) {
-        crumple($('#modal'), text || title);
-        // une suppression se rattrape quelques secondes : on garde l'état d'avant, « Remettre » le rétablit
-        if (/^(Supprimer|Retirer)$/.test(okLabel)) {
-          const before = JSON.stringify(state);
-          setTimeout(() => toast('Jeté à la corbeille', 7000, () => {
-            state = JSON.parse(before); const now = Date.now();
-            state.trips.forEach((t) => { t.updatedAt = now; delete state.deleted?.[t.id]; });   // la synchro ne doit pas le rejeter aussitôt
-            save(); routeLayer.clearLayers(); renderAll(); toast('Remis à sa place');
-          }), 1300);
-        }
+        if (/^(Supprimer|Retirer)$/.test(okLabel)) binIt($('#modal'), text || title); else crumple($('#modal'), text || title);
       }
       res(v === 'ok');
     });
     $('#modal').addEventListener('close', () => res(false), { once: true });
   });
 }
+// le jour d'un lieu, écrit comme du texte mais qu'on change d'un toucher
+function dayPick(p) { return `<select class="day-pick" data-pday="${p.id}" aria-label="Jour de visite">${dayOptions(p.dayId)}</select>`; }
 function dayOptions(selected) {
   return `<option value="">Pas encore placé</option>` + trip().days.map((d) =>
     `<option value="${d.id}" ${d.id === selected ? 'selected' : ''}>${esc(dayTitle(d))}${d.date ? ' (' + esc(fmtDate(d.date)) + ')' : ''}</option>`).join('') +
@@ -1001,35 +1020,35 @@ function dayOptions(selected) {
 }
 /** Fiche d'un lieu : photos, vue de la rue, infos, et accès à la modification. */
 function showPlace(p) {
-  const d = p.dayId && dayById(p.dayId);
-  const facts = [d ? dayTitle(d) + (d.date ? ', ' + fmtDate(d.date) : '') : 'Pas encore placé dans un jour',
-    p.duration ? 'visite prévue : ' + fmtDur(p.duration * 60) : '', p.done ? 'déjà visité' : ''].filter(Boolean);
   openModal(`<h2>${esc(p.name)}</h2>
-    <p class="muted" style="margin:calc(-1 * var(--space-2)) 0 0">${esc(facts.join(' – '))}</p>
-    <div class="place-info" id="placeInfo"></div>
-    <div class="photos" id="placePhotos"></div>
+    <p class="muted" style="margin:calc(-1 * var(--space-2)) 0 0">${dayPick(p)}${p.duration ? ' – visite prévue : ' + esc(fmtDur(p.duration * 60)) : ''}</p>
     <div id="placeJournal"></div>
     ${p.note ? `<div class="place-note can-copy">${esc(p.note)}</div>` : ''}
-    <p class="muted can-copy" style="margin:0">${esc(p.address)}</p>
+    <div class="place-info" id="placeInfo"></div>
+    <div class="photos" id="placePhotos"></div>
+    ${p.address ? `<p class="muted can-copy" style="margin:0">${esc(p.address)}</p>` : ''}
     <div class="modal-actions">
       <button class="text-link" value="from" formnovalidate>Temps depuis ici</button>
       <button class="text-link" value="move" formnovalidate>Déplacer le point</button>
+      <button class="text-link danger" value="delete" formnovalidate>Supprimer</button>
       <span class="grow"></span>
       <button class="btn light" value="cancel" formnovalidate>Fermer</button>
       <button class="btn light" value="edit" formnovalidate>Modifier</button>
       <button class="btn" value="go" formnovalidate>Y aller</button>
     </div>`, (v) => {
     if (v === 'go') window.mvNav?.start(p);   // tout de suite : l'iPhone ne demande la boussole que pendant le toucher
-    if (v === 'edit') setTimeout(() => editPlace(p), 50);
+    if (v === 'edit') setTimeout(() => editPlace(p, true), 50);
+    if (v === 'delete') deletePlace(p);
     if (v === 'move') { focusPlace(p, false); setTimeout(() => startMove(p), 700); }
     if (v === 'from') { selectedFrom = p.id; showTab('times'); setSheet('half'); }
   });
+  document.activeElement?.blur();   // sinon la fenêtre met le jour en tête encadré, comme si on l'avait touché
   fillPhotos($('#placePhotos'), p);
   window.mvJournalBox?.(p, $('#placeJournal'));
   window.MVInfo?.fillPlace($('#placeInfo'), p);
 }
 
-function editPlace(p) {
+function editPlace(p, back = false) {
   openModal(`<h2>${esc(p.name)}</h2>
     <label>Nom<input type="text" name="name" value="${esc(p.name)}" required></label>
     <label>Jour de visite<select name="dayId">${dayOptions(p.dayId)}</select></label>
@@ -1050,16 +1069,7 @@ function editPlace(p) {
       <button class="btn light" value="cancel" formnovalidate>Annuler</button>
       <button class="btn" value="ok">Enregistrer</button>
     </div>`, (v, fd) => {
-    if (v === 'delete') {
-      setTimeout(async () => {
-        if (await ask('Supprimer ce lieu ?', p.name, 'Supprimer', true)) {
-          const t = trip(); t.places = t.places.filter((x) => x !== p);
-          window.mvKeepPhotos?.(t, p);   // ses photos restent dans l'album (carnet.js)
-          if (p.dayId) renumber(p.dayId); save(); renderAll();
-        }
-      }, 50);
-      return;
-    }
+    if (v === 'delete') return deletePlace(p);
     // nouvelle adresse écrite mais pas choisie dans la liste : on cherche d'abord où planter la punaise
     const addr = (fd.address || '').trim();
     if (!picked && addr && addr !== (p.address || '').trim() && !keepText) { findAddr(true); return false; }
@@ -1083,6 +1093,7 @@ function editPlace(p) {
     } else if (addr) p.address = addr;
     save(); renderAll();
     if (picked) { setTimeout(() => focusPlace(p, false), 80); toast('Punaise replantée à la nouvelle adresse'); }
+    else if (back) setTimeout(() => showPlace(p), 50);   // ouvert depuis la fiche : on y revient
   });
   /* ---- changer l'adresse : on cherche, on choisit, et la punaise est replantée en enregistrant ---- */
   let picked = null, keepText = false;
@@ -1314,7 +1325,7 @@ function renderPlaces() {
   t.places.forEach((p) => { const k = p.country || 'Autre'; (byCountry[k] ||= { cc: p.cc, list: [] }).list.push(p); });
   const countries = Object.keys(byCountry).sort((a, b) => a.localeCompare(b, 'fr'));
   const visited = t.places.filter((p) => p.done).length;
-  el.innerHTML = `<div class="summary">${countries.length} pays, ${t.places.length} lieux${visited ? ', ' + visited + ' déjà visités' : ''}</div>
+  el.innerHTML = `<div class="summary">${countries.length} pays, ${t.places.length} lieu${t.places.length > 1 ? 'x' : ''}${visited ? ', ' + visited + ' déjà visité' + (visited > 1 ? 's' : '') : ''}</div>
 ` + countries.map((c) => `<button class="country-head" data-country="${esc(c)}" title="Voir ce pays sur la carte">${flag(byCountry[c].cc)} ${esc(c)} <span class="count">${byCountry[c].list.length} ${byCountry[c].list.length > 1 ? 'lieux' : 'lieu'}</span></button>` +
       byCountry[c].list.map((p) => placeRow(p)).join('')).join('');
   bindRows(el);

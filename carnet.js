@@ -142,6 +142,10 @@ async function unvisitIfEmpty(placeId) {
 
 /** Un lieu est supprimé : ses photos ne le sont pas. Elles restent sur l'appareil et dans l'album, avec le nom du lieu,
  *  et leurs liens Drive passent dans trip.loosePhotos pour que les autres appareils les gardent aussi. */
+/** « Remettre » un lieu supprimé : ses photos lui reviennent. */
+window.mvUnkeepPhotos = async function (p) {
+  try { for (const rec of await PhotoDB.byPlace(p.id)) if (rec.placeGone) { delete rec.placeGone; await PhotoDB.add(rec); } } catch (e) { /* IndexedDB indisponible */ }
+};
 window.mvKeepPhotos = async function (t, p) {
   if (p.photos?.length) t.loosePhotos = [...(t.loosePhotos || []), ...p.photos.map((x) => ({ ...x, place: p.name }))];
   try {
