@@ -312,13 +312,16 @@ function renderBudget(el) {
           <div class="rc-total"><span>Total</span><b>${money(total, 'EUR')}</b></div>
           <div class="rc-foot" aria-hidden="true"><span>${n} article${n > 1 ? 's' : ''}</span><span class="rc-bars"></span></div>
         </div></div>`;
+    // payé d'avance (billet d'avion aller-retour…) : son propre ticket, en tête
+    const before = items('avant');
+    if (before.length) html += receipt('Avant le voyage', '', before.map(expRow).join(''), before.reduce((a, e) => a + expEUR(e), 0), before.length, 'var(--ink-faint)');
     html += rows.map(({ d, m }) => {
       const list = items(d.id); const s = d.date && stayForNight(d.date);
       if (!list.length && !m.hotel) return '';
       const lines = list.map(expRow).join('') + (m.hotel ? line(`data-stay="${s.id}"`, 'Nuit à ' + s.name, 'une nuit sur ' + nightsOf(s), money(m.hotel, 'EUR')) : '');
       return receipt(dayTitle(d), d.date ? fmtDate(d.date) : '', lines, m.total, list.length + (m.hotel ? 1 : 0), dayColor(d.id));
     }).join('');
-    const loose = items(null).concat((t.expenses || []).filter((e) => { const d = expDay(e); return d && !dayById(d); }));
+    const loose = items(null).concat((t.expenses || []).filter((e) => { const d = expDay(e); return d && d !== 'avant' && !dayById(d); }));
     // nuits d'hôtel qui ne tombent sur aucun jour du planning (veille du premier jour, jour sans date…)
     const restStays = (t.stays || []).map((s) => {
       const n = nightsOf(s); const shown = t.days.filter((d) => d.date && stayForNight(d.date) === s).length;
@@ -380,7 +383,7 @@ function bindChips(form) {
   }));
 }
 function dayChoices(selected) {
-  return `<option value="">Sans jour précis</option>` + trip().days.map((d) =>
+  return `<option value="">Sans jour précis</option><option value="avant" ${selected === 'avant' ? 'selected' : ''}>Avant le voyage (billets, réservations…)</option>` + trip().days.map((d) =>
     `<option value="${d.id}" ${d.id === selected ? 'selected' : ''}>${esc(dayTitle(d))}${d.date ? ' (' + esc(fmtDate(d.date)) + ')' : ''}</option>`).join('');
 }
 function editExpense(e = null, preset = {}) {
