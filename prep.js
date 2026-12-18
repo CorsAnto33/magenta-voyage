@@ -78,6 +78,9 @@ function tripCurrency(t = trip()) {
 /* ================= voyageurs ================= */
 const people = (t = trip()) => (t.people && t.people.length ? t.people : [{ id: 'me', name: 'Moi' }]);
 const personName = (id) => people().find((p) => p.id === id)?.name || 'Quelqu\'un';
+// « Je dois 20 € à Magenta », « Magenta m'a remboursé 20 € » plutôt que « Moi doit… »
+const tell = (from, to, amt, [I, toMe, other]) => { const f = esc(personName(from)), t = esc(personName(to));
+  return f === 'Moi' ? `${I} ${amt} à <b>${t}</b>` : t === 'Moi' ? `<b>${f}</b> ${toMe} ${amt}` : `<b>${f}</b> ${other} ${amt} à <b>${t}</b>`; };
 const group = () => people().length > 1;
 const forOf = (x) => { const ids = people().map((p) => p.id); const f = (x.forIds || []).filter((id) => ids.includes(id)); return f.length ? f : ids; };
 const payerOf = (x) => (people().some((p) => p.id === x.paidBy) ? x.paidBy : people()[0].id);
@@ -107,7 +110,7 @@ function fmtRange(s) {
 
 /* ================= coûts ================= */
 const CATS = {
-  transport: 'Trains, avions et transports',
+  transport: 'Transports',
   hotel: 'Logement',
   entree: 'Entrées et visites',
   repas: 'Repas',
@@ -281,12 +284,12 @@ function renderBudget(el) {
         .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
       html += `<h3>Par personne</h3>${ppl.map((p) => `<div class="per-row"><span class="grow">${esc(p.name)}</span><b>${both(per[p.id])}</b></div>`).join('')}
         <h3>Qui doit quoi</h3>${moves.length
-          ? moves.map((m) => `<div class="per-row"><span class="grow"><b>${esc(personName(m.from))}</b> doit <b>${money(m.eur, 'EUR')}</b> à <b>${esc(personName(m.to))}</b></span>
+          ? moves.map((m) => `<div class="per-row"><span class="grow">${tell(m.from, m.to, `<b>${money(m.eur, 'EUR')}</b>`, ['Je dois', 'me doit', 'doit'])}</span>
               <button class="text-link repay-btn" data-repay="${m.from}|${m.to}|${m.eur.toFixed(2)}">C'est remboursé</button></div>`).join('')
           : `<p class="muted">${repays.length ? 'Tout le monde est quitte.' : 'Personne ne doit rien à personne pour l\'instant. Seules les dépenses marquées « déjà payé » comptent ici.'}</p>`}
         ${repays.length ? `<div class="repaid">${repays.map((r) => `<button class="repaid-row" data-repaid="${r.id}">
             <span class="pen-box" aria-hidden="true">${penTick()}</span>
-            <span class="grow">${esc(personName(r.from))} a remboursé ${money(r.amount, r.cur)} à ${esc(personName(r.to))}</span>
+            <span class="grow">${tell(r.from, r.to, money(r.amount, r.cur), ['J\'ai remboursé', 'm\'a remboursé', 'a remboursé'])}</span>
             <small>${r.date ? esc(fmtDate(r.date)) : ''}</small></button>`).join('')}</div>` : ''}`;
     }
     // jour par jour
@@ -395,7 +398,7 @@ function delExpense(e) {
   // sur un ticket de caisse, on raye la ligne au stylo (pas de boule froissée), puis elle s'en va
   $(`[data-exp="${e.id}"]`)?.classList.add('struck');
   setTimeout(() => {
-    binIt(null, '');
+    binIt(null, '', null, 'Dépense rayée');
     trip().expenses = (trip().expenses || []).filter((x) => x.id !== e.id); save(); renderAll();
     setTimeout(() => { if (!trip().expenses?.some((x) => x.id === e.id)) photoDB.del(e.id).catch(() => {}); }, 10000);
   }, 650);
@@ -502,7 +505,7 @@ function editExpense(e = null, preset = {}) {
 /** Un remboursement entre voyageurs : « Untel a rendu tant à Untel ». Il règle « Qui doit quoi », pas le budget. */
 function editRepay(r = null, preset = {}) {
   const t = trip(); const isNew = !r;
-  r ||= { id: uid(), from: preset.from, to: preset.to, amount: preset.eur ? Math.round(preset.eur * 100) / 100 : '', cur: 'EUR', date: localISO() };  // ce qu'on doit est compté en euros
+  r ||= { id: uid(), from: preset.from, to: preset.to, amount: preset.eur ? (+preset.eur).toFixed(2) : '', cur: 'EUR', date: localISO() };  // ce qu'on doit est compté en euros
   const ppl = people().map((p) => [p.id, p.name]);
   const form = openModal(`<h2>${isNew ? 'C\'est remboursé' : 'Remboursement'}</h2>
     <div class="amount-line"><input type="text" inputmode="decimal" name="amount" class="amount" value="${esc(r.amount === '' ? '' : String(r.amount).replace('.', ','))}" placeholder="0" required autocomplete="off" aria-label="Montant rendu">

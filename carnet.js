@@ -978,7 +978,7 @@ function bindShare(el, t) {
   $('#shareOn', el)?.addEventListener('click', async () => {
     t.shareCode = newSyncCode(); save();
     toast('Création du lien…', 1500);
-    await publishShare(t); renderCarnet();
+    await publishShare(t, true); renderCarnet();   // hors réseau : le dire, pas un lien vide en silence
   });
   $('#shareSend', el)?.addEventListener('click', async () => {
     playEnvelope(t.name, 'Le planning, jour par jour');

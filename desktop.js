@@ -351,7 +351,7 @@
         const r = w.getBoundingClientRect();
         if (r.left + r.width / 2 < W / 2) left = Math.max(left, r.right); else right = Math.max(right, W - r.left);
       });
-      if (W - left - right < 320) left = right = 0;   // trop serré : tant pis, on prend toute la carte
+      if (W - left - right < 200) left = right = 0;   // trop serré : tant pis, on prend toute la carte
       const pad = o.padding || [40, 40];
       return fit(b, { ...o, padding: undefined, paddingTopLeft: [left + pad[0], pad[1]], paddingBottomRight: [right + pad[0], pad[1] + 70] });
     };
