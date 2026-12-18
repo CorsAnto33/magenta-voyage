@@ -1352,6 +1352,7 @@ function swipeRow(row, o) {
     if (x0 == null) return;
     dx = e.clientX - x0;
     if (!o.right) dx = Math.min(dx, 0);
+    if (!o.left) dx = Math.max(dx, 0);
     if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) {
       clearTimeout(hold);
       if (!swipe || Math.abs(e.clientY - y0) > Math.abs(e.clientX - x0)) { x0 = null; return; }   // défilement vertical : on laisse faire
