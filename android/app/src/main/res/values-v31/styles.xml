@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ : l'écran de démarrage du système reste papier uni, puis la punaise de lancement.xml (sinon deux icônes à la suite) -->
+    <style name="Lancement" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/lancement</item>
+        <item name="android:windowSplashScreenBackground">@color/papier</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:statusBarColor">#f7d6e3</item>
+        <item name="android:navigationBarColor">#fdfbf9</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>
