@@ -213,15 +213,15 @@ function liftAway(img) {
   (img.closest('dialog') || document.body).append(c);
   img.style.visibility = 'hidden'; img.closest('.al-frame')?.classList.add('emptied');  // dans l'album, seuls les coins restent
   const dx = innerWidth - r.left + 60;
-  // lent exprès : on doit voir la photo se décoller, rester un instant en main, puis partir sur le côté
-  const k = (transform, sh, offset) => ({ transform, boxShadow: `${sh}px ${sh * 2}px ${sh * 3}px rgb(var(--ink-rgb) / .28)`, offset, easing: 'ease-in-out' });
+  // lent exprès : on doit voir la photo se décoller, rester un instant en main, puis partir sur le côté.
+  // Seul transform bouge (ombre fixe en CSS) : l'animation reste sur la carte graphique, fluide même si l'app travaille.
   return c.animate([
-    k('none', 1, 0),
-    k('translateY(-16px) scale(1.06) rotate(-4deg)', 8, .25),
-    k('translate(-8px, -22px) scale(1.07) rotate(-6deg)', 9, .42),
-    k(`translate(${dx * .4}px, -14px) scale(1.03) rotate(3deg)`, 9, .7),
-    k(`translate(${dx}px, 50px) scale(.92) rotate(16deg)`, 7, 1),
-  ], { duration: 2400, fill: 'forwards' }).finished.catch(() => {}).then(() => c.remove());
+    { transform: 'none' },
+    { transform: 'translateY(-16px) scale(1.06) rotate(-4deg)', offset: .25 },
+    { transform: 'translate(-8px, -22px) scale(1.07) rotate(-6deg)', offset: .42 },
+    { transform: `translate(${dx * .4}px, -14px) scale(1.03) rotate(3deg)`, offset: .7 },
+    { transform: `translate(${dx}px, 50px) scale(.92) rotate(16deg)` },
+  ].map((f) => ({ ...f, easing: 'ease-in-out' })), { duration: 2400, fill: 'forwards' }).finished.catch(() => {}).then(() => c.remove());
 }
 /** Photo en grand : la mettre dans un lieu (d'office si elle est en vrac), ou la ranger. */
 async function viewPhoto(id, after) {
