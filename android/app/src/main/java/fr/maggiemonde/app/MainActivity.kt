@@ -185,7 +185,7 @@ class MainActivity : ComponentActivity() {
 
     private fun makeWeb(): WebView {
         val w = WebView(this)
-        w.setBackgroundColor(Color.TRANSPARENT)   // l'écran du lancement (punaise) reste visible jusqu'au premier dessin de la page
+        w.setBackgroundColor(Color.TRANSPARENT)   // le fond papier du lancement reste visible jusqu'au premier dessin de la page
         w.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false
             setGeolocationEnabled(true); userAgentString += " MaggieMonde/$version"
@@ -321,8 +321,7 @@ class MainActivity : ComponentActivity() {
         }
     } catch (e: Exception) { false }   // pas de réseau… : on ouvre l'app, on réessaiera au prochain lancement
 
-    // texte sous la punaise du fond de lancement (avant : écrit par-dessus)
-    private fun screen(msg: String) = setContentView(TextView(this).apply { text = msg; gravity = Gravity.CENTER; textSize = 18f; setPadding(48, (320 * resources.displayMetrics.density).toInt(), 48, 0); setTextColor(0xFF3E2A3F.toInt()) })
+    private fun screen(msg: String) = setContentView(TextView(this).apply { text = msg; gravity = Gravity.CENTER; textSize = 18f; setPadding(48, 0, 48, 0); setTextColor(0xFF3E2A3F.toInt()) })
 
     /** Installeur du téléphone (celui d'un APK téléchargé à la main) : marche aussi là où l'install silencieuse est bloquée. */
     private fun viewInstall() {

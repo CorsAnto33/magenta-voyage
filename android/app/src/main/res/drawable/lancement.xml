@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- écran du lancement : le papier de l'app et sa punaise, visibles tant que la page se charge (plus d'écran blanc) -->
+<!-- écran du lancement : papier uni crème tant que la page se charge (l'icône carrée au milieu faisait bizarre, avis d'Anthony 18/12) -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/papier" />
-    <item android:width="120dp" android:height="120dp" android:gravity="center" android:drawable="@mipmap/ic_launcher" />
 </layer-list>
