@@ -472,7 +472,7 @@ window.mvGeo = (() => {
     if (me && target && !arrived && haversine(me, target) < Math.max(25, Math.min(me.acc, 50))) return showArrived();
     const top = q('.nav-top');
     if (!route) {
-      q('.nav-arrow').innerHTML = ''; q('.nav-dist').textContent = '';
+      q('.nav-arrow').innerHTML = ''; q('.nav-arrow').dataset.k = ''; q('.nav-dist').textContent = '';   // sinon la flèche ne revenait plus au 2e « Y aller »
       q('.nav-text').textContent = me ? 'Calcul de l\'itinéraire…' : 'Recherche de votre position…';
       q('.nav-sub').textContent = me ? '' : 'Autorisez la position si le téléphone la demande.';
       q('.nav-then').hidden = true;
