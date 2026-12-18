@@ -213,11 +213,15 @@ function liftAway(img) {
   (img.closest('dialog') || document.body).append(c);
   img.style.visibility = 'hidden'; img.closest('.al-frame')?.classList.add('emptied');  // dans l'album, seuls les coins restent
   const dx = innerWidth - r.left + 60;
+  // lent exprès : on doit voir la photo se décoller, rester un instant en main, puis partir sur le côté
+  const k = (transform, sh, offset) => ({ transform, boxShadow: `${sh}px ${sh * 2}px ${sh * 3}px rgb(var(--ink-rgb) / .28)`, offset, easing: 'ease-in-out' });
   return c.animate([
-    { transform: 'none', boxShadow: '1px 1px 2px rgb(var(--ink-rgb) / .25)' },
-    { transform: 'translateY(-14px) scale(1.05) rotate(-4deg)', boxShadow: '8px 18px 26px rgb(var(--ink-rgb) / .3)', offset: .35 },
-    { transform: `translate(${dx}px, 40px) rotate(16deg) scale(.92)`, boxShadow: '8px 18px 26px rgb(var(--ink-rgb) / .2)' },
-  ], { duration: 1000, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' }).finished.catch(() => {}).then(() => c.remove());
+    k('none', 1, 0),
+    k('translateY(-16px) scale(1.06) rotate(-4deg)', 8, .25),
+    k('translate(-8px, -22px) scale(1.07) rotate(-6deg)', 9, .42),
+    k(`translate(${dx * .4}px, -14px) scale(1.03) rotate(3deg)`, 9, .7),
+    k(`translate(${dx}px, 50px) scale(.92) rotate(16deg)`, 7, 1),
+  ], { duration: 2400, fill: 'forwards' }).finished.catch(() => {}).then(() => c.remove());
 }
 /** Photo en grand : la mettre dans un lieu (d'office si elle est en vrac), ou la ranger. */
 async function viewPhoto(id, after) {
