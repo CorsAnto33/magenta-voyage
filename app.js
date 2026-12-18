@@ -1314,6 +1314,11 @@ function bindRows(root) {
   $$('[data-focus]', root).forEach((el) => el.addEventListener('click', () => { const p = placeById(el.dataset.focus); if (p) { focusPlace(p, false); showPlace(p); } }));
   $$('[data-edit]', root).forEach((el) => el.addEventListener('click', () => { const p = placeById(el.dataset.edit); if (p) editPlace(p); }));
   $$('.place[data-pid]', root).forEach(rowGestures);
+  // les 3 premières fois, une ligne se pousse d'elle-même : on voit qu'elle se glisse
+  const first = $('.place.swipe', root), seen = +localStorage.getItem('mv.swipe.tip') || 0;
+  if (first && seen < 3 && !bindRows.peeked && $('#sheet').dataset.state !== 'min' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    bindRows.peeked = true; localStorage.setItem('mv.swipe.tip', seen + 1); first.dataset.hint = 'Visité'; first.classList.add('peek');
+  }
 }
 /* ---- gestes sur une ligne de lieu ----
    Glisser vers la droite = visité (ou plus), vers la gauche = à la corbeille. Pas dans l'agenda : là, glisser tourne les pages.

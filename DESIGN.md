@@ -363,3 +363,4 @@ Demandé par Anthony le 9/12 : pouvoir modifier une adresse après coup.
 - « Modifier » ouvert depuis la fiche y revient après « Enregistrer ».
 - Gestes sur une ligne de lieu (`rowGestures`) : glisser à droite = visité (ou plus), à gauche = corbeille ; le mot de l'action s'écrit à la main dans la marge découverte (stylo bleu ou brique), plein quand on a assez glissé (35 % de la ligne). Pas dans l'agenda du planning : là, glisser tourne les pages.
 - Appui long (ou clic droit) sur une ligne ou une punaise = petit menu du lieu (`placeMenu`) : jour, visité, Supprimer, Voir la fiche, Modifier, Y aller.
+- Les 3 premiers lancements, la 1re ligne de l'onglet Lieux se pousse d'elle-même (« Visité » dans la marge) pour montrer qu'elle se glisse (`mv.swipe.tip`).

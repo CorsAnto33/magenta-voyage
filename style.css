@@ -158,6 +158,8 @@ select.day-pick { border: 0; border-bottom: var(--border) dashed var(--ink-faint
 .place.swipe[style*="translateX(-"]::before { left: 100%; justify-content: flex-start; color: var(--brick); }
 .place.swipe:not([style*="translateX(-"])::before { right: 100%; justify-content: flex-end; color: var(--pen-ink); }
 .place.swipe.far::before { opacity: 1; }
+.place.swipe.peek { animation: row-peek 1.4s .8s ease-in-out; }
+@keyframes row-peek { 40%, 60% { transform: translateX(96px); } }
 .tab-panel { overflow-x: clip; }
 .place .dot.none { background: transparent; box-shadow: none; border: var(--border) dashed var(--ink-faint); }
 .place .dot { width: 32px; height: 32px; flex: none; border-radius: var(--radius-drop); color: var(--ink); font-family: var(--font-hand); font-size: var(--hand-sm); font-weight: var(--weight-bold); display: grid; place-items: center; box-shadow: inset 0 0 0 2px rgb(var(--ink-rgb) / .07), inset -3px -4px 6px rgb(var(--ink-rgb) / .08); }
