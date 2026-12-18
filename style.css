@@ -142,6 +142,7 @@ select.assign { border: 0; border-bottom: var(--border) dashed var(--ink-faint);
 select.day-pick { border: 0; border-bottom: var(--border) dashed var(--ink-faint); border-radius: 0; background: transparent; padding: var(--space-1) 0; font: inherit; font-weight: var(--weight-semi); color: var(--ink-soft); max-width: 100%; cursor: pointer; }
 .pop-visit { margin-top: var(--space-3); }
 .text-link.danger { color: var(--brick); }
+.fiche-close { position: absolute; top: var(--space-3); right: var(--space-3); }
 .note { line-height: 1.55; margin-top: var(--space-9); }
 .empty-state { text-align: center; color: var(--ink-soft); padding: var(--space-10) var(--space-6); font-size: var(--text-base); line-height: 1.6; }
 .empty-state .hand { display: block; font-family: var(--font-hand); font-weight: var(--weight-bold); font-size: var(--hand-xl); color: var(--ink); margin-bottom: var(--space-3); }

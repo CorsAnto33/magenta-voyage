@@ -260,7 +260,7 @@
       html += `<div class="hours"><span class="lbl">Horaires</span>
         ${dayLine ? `<p>${dayLine}</p>` : ''}
         <p class="muted">${rules ? esc(weekText(rules, ref)) : esc(oh)}</p>
-        <p class="src">D'après OpenStreetMap. À vérifier sur le site officiel avant d'y aller${tags.website || tags['contact:website'] ? ` : <a href="${esc(tags.website || tags['contact:website'])}" target="_blank" rel="noopener">site du lieu</a>` : ''}.</p></div>`;
+        <p class="src">D'après OpenStreetMap, à vérifier${tags.website || tags['contact:website'] ? ` sur le <a href="${esc(tags.website || tags['contact:website'])}" target="_blank" rel="noopener">site du lieu</a>` : ''}.</p></div>`;
     } else if (info) {
       html += `<div class="hours"><span class="lbl">Horaires</span><p class="muted">Pas d'horaires connus pour ce lieu.${tags.website || tags['contact:website'] ? ` Voir le <a href="${esc(tags.website || tags['contact:website'])}" target="_blank" rel="noopener">site du lieu</a>.` : ''}</p></div>`;
     }

@@ -359,8 +359,9 @@ Demandé par Anthony le 9/12 : pouvoir modifier une adresse après coup.
 - Le jour d'un lieu se change sur place, dans la bulle de la punaise et en tête de la fiche : un `select.day-pick` qui a l'air d'une ligne de texte soulignée en pointillé, pas d'une case de formulaire.
 - « Visité » se coche dans la bulle (même case au stylo bleu que « Mon carnet »).
 - La fiche met « Mon carnet » en haut (case visité + texte + photos), puis la note, puis les infos et photos du lieu.
-- Supprimer un lieu ne demande plus « Êtes-vous sûr ? » : la feuille part à la corbeille et « Remettre » la rend pendant 7 s (`binIt`). Lien « Supprimer » en brique dans la fiche.
+- Supprimer un lieu ne demande plus « Êtes-vous sûr ? » : la feuille part à la corbeille et « Remettre » la rend pendant 7 s (`binIt`). Supprimer se fait par un geste, le petit menu ou « Modifier ».
 - « Modifier » ouvert depuis la fiche y revient après « Enregistrer ».
 - Gestes sur une ligne de lieu (`rowGestures`) : glisser à droite = visité (ou plus), à gauche = corbeille ; le mot de l'action s'écrit à la main dans la marge découverte (stylo bleu ou brique), plein quand on a assez glissé (35 % de la ligne). Pas dans l'agenda du planning : là, glisser tourne les pages.
 - Appui long (ou clic droit) sur une ligne ou une punaise = petit menu du lieu (`placeMenu`) : jour, visité, Supprimer, Voir la fiche, Modifier, Y aller.
 - Les 3 premiers lancements, la 1re ligne de l'onglet Lieux se pousse d'elle-même (« Visité » dans la marge) pour montrer qu'elle se glisse (`mv.swipe.tip`).
+- Bulle de la punaise épurée : photo, nom, jour, case visité, « Y aller » et « Voir la fiche », rien d'autre. Fiche : croix en haut à droite, en bas seulement « Temps depuis ici », « Modifier », « Y aller » ; « Déplacer la punaise » est dans « Modifier », sous l'adresse. Crédits photo en une seule ligne.
