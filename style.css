@@ -159,6 +159,8 @@ select.day-pick { border: 0; border-bottom: var(--border) dashed var(--ink-faint
 .swipe[style*="translateX(-"]::before { left: 100%; justify-content: flex-start; color: var(--brick); }
 .swipe:not([style*="translateX(-"])::before { right: 100%; justify-content: flex-end; color: var(--pen-ink); }
 .swipe.far::before { opacity: 1; }
+/* le mot n'existe que pendant que la ligne est poussée : jamais de bout de mot qui reste dans la marge */
+.swipe:not(.peek):not([style*="translateX"])::before, .swipe[style*="translateX(0px)"]::before { content: none; }
 .place.swipe.peek { animation: row-peek 1.4s .8s ease-in-out; }
 @keyframes row-peek { 40%, 60% { transform: translateX(96px); } }
 .tab-panel { overflow-x: clip; }
