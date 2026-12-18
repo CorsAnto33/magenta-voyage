@@ -203,10 +203,26 @@ window.mvJournalBox = async function (p, el) {
   draw();
 };
 
+/** Ranger une photo pour de vrai : on la décolle (elle se soulève, son ombre grandit), puis on la pose de côté, hors de la page.
+ *  Un double part (la page peut couper ce qui dépasse) ; l'original s'efface sur place, les coins collés restent. */
+function liftAway(img) {
+  if (!img || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const r = img.getBoundingClientRect(), c = img.cloneNode();
+  c.className = 'lift-away';
+  Object.assign(c.style, { left: r.left - 4 + 'px', top: r.top - 4 + 'px', width: r.width + 'px', height: r.height + 'px', objectFit: getComputedStyle(img).objectFit });
+  (img.closest('dialog') || document.body).append(c);
+  img.style.visibility = 'hidden'; img.closest('.al-frame')?.classList.add('emptied');  // dans l'album, seuls les coins restent
+  const dx = innerWidth - r.left + 60;
+  return c.animate([
+    { transform: 'none', boxShadow: '1px 1px 2px rgb(var(--ink-rgb) / .25)' },
+    { transform: 'translateY(-14px) scale(1.05) rotate(-4deg)', boxShadow: '8px 18px 26px rgb(var(--ink-rgb) / .3)', offset: .35 },
+    { transform: `translate(${dx}px, 40px) rotate(16deg) scale(.92)`, boxShadow: '8px 18px 26px rgb(var(--ink-rgb) / .2)' },
+  ], { duration: 1000, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' }).finished.catch(() => {}).then(() => c.remove());
+}
 /** Photo en grand : la mettre dans un lieu (d'office si elle est en vrac), ou la ranger. */
 async function viewPhoto(id, after) {
   const rec = await PhotoDB.get(id); if (!rec) return;
-  const t = trip(), loose = !rec.placeId || rec.placeGone;
+  const t = trip(), loose = !rec.placeId || !!rec.placeGone;
   let dlg = $('#photoView');
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'photoView'; dlg.className = 'photo-view'; document.body.append(dlg); }
   dlg.classList.toggle('choosing', loose);
@@ -243,6 +259,7 @@ async function viewPhoto(id, after) {
   del.onclick = async () => {
     // deux appuis : la fiche du lieu est déjà une fenêtre, on confirme sur place
     if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Vraiment la ranger ?'; return; }
+    del.disabled = true; await liftAway($('img', dlg));
     dlg.close(); await PhotoDB.del(id); window.mvDrive?.removed(rec); await unvisitIfEmpty(rec.placeId); after?.(); if (currentTab === 'carnet') renderCarnet();
     toast('Photo rangée. L\'original reste dans la galerie du téléphone.');
   };

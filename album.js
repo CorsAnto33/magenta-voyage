@@ -210,9 +210,10 @@ window.mvBook = function makeBook(opts) {
       const b = e.target.closest('[data-al-store]'); if (!b) return;
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'la ranger ?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'ranger'; } }, 4000); return; }
       const rec = await PhotoDB.get(b.dataset.alStore); if (!rec) return;
-      b.closest('.al-photo').classList.add('stored');
-      await PhotoDB.del(rec.id); window.mvDrive?.removed(rec); await unvisitIfEmpty(rec.placeId);
-      setTimeout(refresh, 450);
+      b.hidden = true;
+      await Promise.all([liftAway($('img', b.closest('.al-photo'))), PhotoDB.del(rec.id)]);
+      window.mvDrive?.removed(rec); await unvisitIfEmpty(rec.placeId);
+      refresh();
       toast('Photo rangée', 2500);
     });
   }
