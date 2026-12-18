@@ -82,6 +82,7 @@
 .photo-view.choosing img { max-height: 44vh; }
 .photo-where-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 6px; border: 0; border-bottom: 1px dashed var(--c-rule); background: none; text-align: left; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
 .photo-where-row small { margin-left: auto; font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.photo-where-row .ic { width: 14px; height: 14px; flex: none; color: var(--magenta); }
 .photo-where-row .swatch { width: 12px; height: 12px; flex: none; border-radius: 50% 40% 55% 45%; }
 .photo-where-row:hover, .photo-where-row:focus-visible { background: rgb(var(--magenta-rgb) / .06); }
 /* en haut du Carnet : ajouter des photos, puis la pile de tirages à coller */

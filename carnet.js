@@ -201,21 +201,33 @@ async function viewPhoto(id, after) {
   dlg.classList.toggle('choosing', loose);
   dlg.innerHTML = `<img src="${urlOf(rec, 'big')}" alt="">
     <div class="photo-view-bar"><span class="muted">${esc(new Date(rec.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}</span>
-      <span class="grow"></span><button class="btn danger" data-del>Ranger</button><button class="btn" data-close>Fermer</button></div>
-    ${t.places.length ? `<button class="text-link photo-where-btn" data-move>${loose ? 'Où était-ce ?' : 'Changer de lieu'}</button>` : ''}
-    <div class="photo-where">${guessPlaces(rec, t).filter((x) => x.p.id !== rec.placeId).map((x) => `<button type="button" class="photo-where-row" data-to="${x.p.id}">
+      <span class="grow"></span><button class="btn danger" data-del>Ranger</button><button class="btn" data-close autofocus>Fermer</button></div>
+    <button class="text-link photo-where-btn" data-move>${loose ? 'Où était-ce ?' : 'Changer de lieu'}</button>
+    <div class="photo-where">${navigator.geolocation ? `<button type="button" class="photo-where-row" data-here>${icon('locate')}Ma position<small>là où je suis</small></button>` : ''}${guessPlaces(rec, t).filter((x) => x.p.id !== rec.placeId).map((x) => `<button type="button" class="photo-where-row" data-to="${x.p.id}">
       <span class="swatch" style="background:${dayColor(x.p.dayId)}"></span>${esc(x.p.name)}${x.txt ? `<small>${esc(x.txt)}</small>` : ''}</button>`).join('')}</div>`;
   $('[data-close]', dlg).onclick = () => dlg.close();
   $('img', dlg).onclick = () => dlg.close();
   $('[data-move]', dlg)?.addEventListener('click', () => dlg.classList.add('choosing'));
-  $$('[data-to]', dlg).forEach((b) => b.addEventListener('click', async () => {
-    const p = placeById(b.dataset.to); if (!p) return;
+  const put = async (p) => {
     await placePhoto(rec, p); toast('Photo mise dans ' + p.name, 2000);
     after?.(); if (currentTab === 'carnet') renderCarnet();
     // la suivante en vrac s'ouvre aussitôt : on trie tout d'un coup
     const next = loose && await firstLoose();
     if (next) viewPhoto(next.id, after); else dlg.close();
-  }));
+  };
+  $$('[data-to]', dlg).forEach((b) => b.addEventListener('click', () => { const p = placeById(b.dataset.to); if (p) put(p); }));
+  // « Ma position » : le lieu du voyage où je suis (< 150 m), sinon un nouveau lieu ici, au jour de la photo
+  $('[data-here]', dlg)?.addEventListener('click', (e) => {
+    const b = e.currentTarget; $('small', b).textContent = 'je cherche…';
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const here = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      const near = t.places.filter((p) => p.lat != null).map((p) => [haversine(here, p), p]).sort((a, b) => a[0] - b[0])[0];
+      if (near && near[0] < 150) return put(near[1]);
+      let info = { name: 'Ma position', address: '' };
+      try { info = await reverse(here.lat, here.lon); } catch (err) { /* hors ligne : le point suffit */ }
+      put(addPlace({ ...info, ...here }, t.days.find((d) => d.date === rec.day)?.id || null));
+    }, () => { $('small', b).textContent = 'position non disponible'; }, { enableHighAccuracy: true, timeout: 15000 });
+  });
   const del = $('[data-del]', dlg);
   del.onclick = async () => {
     // deux appuis : la fiche du lieu est déjà une fenêtre, on confirme sur place
