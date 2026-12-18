@@ -153,12 +153,12 @@ select.day-pick { border: 0; border-bottom: var(--border) dashed var(--ink-faint
 .place:last-child { border-bottom: 0; }
 /* glisser une ligne : le mot de l'action apparaît dans la marge qu'elle découvre (encre bleue = visité, brique = corbeille) */
 .place { position: relative; -webkit-touch-callout: none; }
-.place.swipe { touch-action: pan-y; transition: transform .2s ease-out; }
-.place.swipe[style*="translateX"] { transition: none; }
-.place.swipe::before { content: attr(data-hint); position: absolute; top: 0; bottom: 0; width: 60vw; display: flex; align-items: center; padding: 0 var(--space-5); font-family: var(--font-hand); font-size: var(--hand-md); font-weight: var(--weight-bold); opacity: .45; pointer-events: none; }
-.place.swipe[style*="translateX(-"]::before { left: 100%; justify-content: flex-start; color: var(--brick); }
-.place.swipe:not([style*="translateX(-"])::before { right: 100%; justify-content: flex-end; color: var(--pen-ink); }
-.place.swipe.far::before { opacity: 1; }
+.swipe { position: relative; -webkit-touch-callout: none; touch-action: pan-y; transition: transform .2s ease-out; }
+.swipe[style*="translateX"] { transition: none; }
+.swipe::before { content: attr(data-hint); position: absolute; top: 0; bottom: 0; width: 60vw; display: flex; align-items: center; padding: 0 var(--space-5); font-family: var(--font-hand); font-size: var(--hand-md); font-weight: var(--weight-bold); opacity: .45; pointer-events: none; }
+.swipe[style*="translateX(-"]::before { left: 100%; justify-content: flex-start; color: var(--brick); }
+.swipe:not([style*="translateX(-"])::before { right: 100%; justify-content: flex-end; color: var(--pen-ink); }
+.swipe.far::before { opacity: 1; }
 .place.swipe.peek { animation: row-peek 1.4s .8s ease-in-out; }
 @keyframes row-peek { 40%, 60% { transform: translateX(96px); } }
 .tab-panel { overflow-x: clip; }
