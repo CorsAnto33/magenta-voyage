@@ -354,8 +354,8 @@ function renderBudget(el) {
   $$('[data-repay]', el).forEach((b) => b.addEventListener('click', () => { const [from, to, eur] = b.dataset.repay.split('|'); editRepay(null, { from, to, eur: +eur }); }));
   $$('[data-repaid]', el).forEach((b) => b.addEventListener('click', () => editRepay((trip().repays || []).find((r) => r.id === b.dataset.repaid))));
   $$('[data-exp]', el).forEach((b) => b.addEventListener('click', () => editExpense((trip().expenses || []).find((e) => e.id === b.dataset.exp))));
-  // glisser une dépense vers la gauche = la rayer ; un toucher la modifie
-  $$('[data-exp]', el).forEach((b) => { const e = (trip().expenses || []).find((x) => x.id === b.dataset.exp); if (e) swipeRow(b, { hint: () => 'Rayer', left: () => delExpense(e) }); });
+  // glisser une dépense vers la droite = la rayer (dans le sens du trait de stylo) ; un toucher la modifie
+  $$('[data-exp]', el).forEach((b) => { const e = (trip().expenses || []).find((x) => x.id === b.dataset.exp); if (e) swipeRow(b, { hint: () => 'Rayer', right: () => delExpense(e) }); });
   $$('[data-stay]', el).forEach((b) => b.addEventListener('click', () => editStay((trip().stays || []).find((s) => s.id === b.dataset.stay))));
   const doConv = () => {
     const v = parseFloat($('#convV', el).value.replace(',', '.')) || 0, cur = $('#convC', el).value;
