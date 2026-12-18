@@ -79,7 +79,7 @@ function toast(msg, ms = 2600, undo = null) {
   // une fenêtre ouverte passe par-dessus tout : le message s'affiche alors dans une copie posée dedans
   const dlg = [...document.querySelectorAll('dialog[open]')].pop();
   const t = dlg ? dlg.querySelector('.toast') || dlg.appendChild(Object.assign($('#toast').cloneNode(), { id: '' })) : $('#toast');
-  if (dlg) $('#toast').hidden = true;
+  document.querySelectorAll('.toast').forEach((x) => { x.hidden = true; });   // un seul message à la fois : l'ancien perdait sa minuterie et restait affiché
   t.textContent = msg; t.hidden = false;
   if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-undo'; b.textContent = 'Remettre'; b.onclick = () => { t.hidden = true; undo(); }; t.append(' ', b); }
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), ms);
@@ -569,6 +569,7 @@ function renderMarkers() {
       const box = document.querySelector(`.pop-photo[data-pp="${p.id}"]`);
       if (img && box) { box.innerHTML = `<img src="${esc(img)}" alt="" loading="lazy">`; m.getPopup().update(); }
     });
+    m.on('contextmenu', (e) => { L.DomEvent.stop(e); placeMenu(p); });   // appui long sur la punaise : le petit menu, pas « ajouter un point »
     m.addTo(markersLayer); markerById[p.id] = m;
   }
   renderYarn();
@@ -992,8 +993,8 @@ function binIt(fromEl, label, onUndo) {
   }), 1300);
 }
 /** Supprimer un lieu tout de suite, sans « Êtes-vous sûr ? » : on se rattrape avec « Remettre ». */
-function deletePlace(p) {
-  binIt($('#modal'), p.name, () => window.mvUnkeepPhotos?.(p));
+function deletePlace(p, fromEl = $('#modal')) {
+  binIt(fromEl, p.name, () => window.mvUnkeepPhotos?.(p));
   const t = trip(); t.places = t.places.filter((x) => x !== p);
   window.mvKeepPhotos?.(t, p);   // ses photos restent dans l'album (carnet.js)
   if (p.dayId) renumber(p.dayId); save(); renderAll();
@@ -1312,6 +1313,69 @@ function placeRow(p, extraRight = '', showDay = true) {
 function bindRows(root) {
   $$('[data-focus]', root).forEach((el) => el.addEventListener('click', () => { const p = placeById(el.dataset.focus); if (p) { focusPlace(p, false); showPlace(p); } }));
   $$('[data-edit]', root).forEach((el) => el.addEventListener('click', () => { const p = placeById(el.dataset.edit); if (p) editPlace(p); }));
+  $$('.place[data-pid]', root).forEach(rowGestures);
+}
+/* ---- gestes sur une ligne de lieu ----
+   Glisser vers la droite = visité (ou plus), vers la gauche = à la corbeille. Pas dans l'agenda : là, glisser tourne les pages.
+   Appui long (ou clic droit) = petit menu du lieu, partout. */
+function rowGestures(row) {
+  const p = placeById(row.dataset.pid); if (!p) return;
+  const swipe = !row.closest('.agenda');
+  if (swipe) row.classList.add('swipe');
+  let x0 = null, y0 = 0, dx = 0, moved = false, hold;
+  row.addEventListener('pointerdown', (e) => {
+    if (e.button || e.target.closest('button, select')) return;
+    x0 = e.clientX; y0 = e.clientY; dx = 0; moved = false;
+    clearTimeout(hold); hold = setTimeout(() => { x0 = null; placeMenu(p); }, 550);
+  });
+  row.addEventListener('pointermove', (e) => {
+    if (x0 == null) return;
+    dx = e.clientX - x0;
+    if (!moved && Math.hypot(dx, e.clientY - y0) > 8) {
+      clearTimeout(hold);
+      if (!swipe || Math.abs(e.clientY - y0) > Math.abs(dx)) { x0 = null; return; }   // défilement vertical : on laisse faire
+      moved = true; row.setPointerCapture(e.pointerId);
+    }
+    if (!moved) return;
+    row.dataset.hint = dx > 0 ? (p.done ? 'Pas encore visité' : 'Visité') : 'À la corbeille';
+    row.classList.toggle('far', Math.abs(dx) > row.offsetWidth * .35);
+    row.style.transform = `translateX(${dx}px)`;
+  });
+  const end = () => {
+    clearTimeout(hold); if (x0 == null) return; x0 = null;
+    const go = moved && Math.abs(dx) > row.offsetWidth * .35;
+    row.style.transform = ''; row.classList.remove('far');
+    if (moved) { row.dataset.swiped = '1'; setTimeout(() => delete row.dataset.swiped, 300); }   // pas de fiche ouverte à la fin du geste
+    if (!go) return;
+    if (dx < 0) return deletePlace(p, row);
+    setVisited(p, !p.done); save(); renderAll(); toast(p.name + (p.done ? ' : visité' : ' : pas encore visité'));
+  };
+  row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
+  row.addEventListener('click', (e) => { if (row.dataset.swiped) e.stopPropagation(); }, true);
+  row.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(hold); x0 = null; placeMenu(p); });
+}
+/** Petit menu d'un lieu (appui long sur sa ligne ou sa punaise) : les gestes de tous les jours, sans ouvrir la fiche. */
+function placeMenu(p) {
+  if ($('#modal').open) return;   // l'appui long et le clic droit arrivent parfois tous les deux
+  navigator.vibrate?.(12);
+  openModal(`<h2>${esc(p.name)}</h2>
+    <p class="muted" style="margin:calc(-1 * var(--space-2)) 0 0">${dayPick(p)}</p>
+    <label class="visit-check"><input type="checkbox" data-visit="${p.id}" ${p.done ? 'checked' : ''}><span class="box"></span>${p.done ? 'Visité' : 'Pas encore visité'}</label>
+    <div class="modal-actions">
+      <button class="text-link danger" value="delete" formnovalidate>Supprimer</button>
+      <button class="text-link" value="view" formnovalidate>Voir la fiche</button>
+      <span class="grow"></span>
+      <button class="btn light" value="edit" formnovalidate>Modifier</button>
+      <button class="btn" value="go" formnovalidate>Y aller</button>
+    </div>`, (v) => {
+    if (v === 'go') window.mvNav?.start(p);
+    if (v === 'edit') setTimeout(() => editPlace(p), 50);
+    if (v === 'view') setTimeout(() => showPlace(p), 50);
+    if (v === 'delete') deletePlace(p);
+  });
+  document.activeElement?.blur();
+  // cocher ici ferme le menu : c'est fait
+  $('#modalForm [data-visit]').addEventListener('change', () => setTimeout(() => $('#modal').close(), 350));
 }
 
 function renderPlaces() {
