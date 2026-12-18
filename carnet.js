@@ -93,6 +93,17 @@ function guessPlaces(rec, t) {
 }
 /** La plus ancienne photo en vrac du voyage ouvert. */
 const firstLoose = () => PhotoDB.all().then((l) => l.filter((x) => !x.audio && x.tripId === trip().id && !x.placeId).sort((a, b) => a.at - b.at)[0], () => null);
+/** Ajout depuis l'album : photos prises à < 150 m d'un lieu (GPS) collées d'office, puis le tri des autres s'ouvre aussitôt. */
+async function importPhotos(files, after) {
+  if (!files.length) return;
+  toast(files.length > 1 ? 'Ajout de ' + files.length + ' photos…' : 'Ajout de la photo…', 1500);
+  let recs = [], auto = 0;
+  try { recs = await addPhotos(files); } catch (err) { toast('La photo n\'a pas pu être enregistrée sur ce téléphone'); }
+  for (const r of recs) { const g = guessPlaces(r, trip())[0]; if (g && g.k < 150) { await placePhoto(r, g.p); auto++; } }
+  after?.();
+  if (auto) toast(auto > 1 ? auto + ' photos collées dans leur lieu grâce au GPS' : 'Une photo collée dans son lieu grâce au GPS', 2500);
+  const next = await firstLoose(); if (next) viewPhoto(next.id, after);
+}
 /** Met une photo dans un lieu (ou la change de lieu) ; son lien Drive suit, pour les autres appareils. */
 async function placePhoto(rec, p) {
   const t = trip();
@@ -566,10 +577,6 @@ async function renderCarnet() {
   for (const d of t.days) if (!byDay.some((g) => g.key === d.id) && (d.journal || sounds.has(d.id) || d === nd)) byDay.push({ key: d.id, d, list: [] });
   byDay.sort((a, b) => (a.d ? t.days.indexOf(a.d) : 1e9) - (b.d ? t.days.indexOf(b.d) : 1e9));
   el.innerHTML = `
-    <label class="album-card photos-add"><span class="photos-mini" aria-hidden="true">${icon('camera')}</span>
-      <span><b>Ajouter mes photos</b><br><span class="muted">Plusieurs d'un coup, depuis la galerie</span></span><input type="file" accept="image/*" multiple hidden></label>
-    ${loose.length ? `<button class="album-card" id="pileBtn"><span class="photo-pile" aria-hidden="true">${loose.slice(-3).map((ph) => `<img src="${urlOf(ph)}" alt="">`).join('')}</span>
-      <span><b>${loose.length > 1 ? loose.length + ' photos à coller' : 'Une photo à coller'}</b><br><span class="muted">Dire où ${loose.length > 1 ? 'elles ont été prises' : 'elle a été prise'}</span></span></button>` : ''}
     <h3>Mes voyages en chiffres</h3>
     <div class="stats">
       ${stat(s.countries, s.countries > 1 ? 'pays visités' : 'pays visité')}
@@ -583,7 +590,7 @@ async function renderCarnet() {
     </div>
     <p class="muted" style="margin:2px 0 0">Les kilomètres sont comptés à vol d'oiseau, d'un lieu visité au suivant.</p>
     <button class="album-card" id="albumBtn"><span class="album-mini"></span>
-      <span><b>Mon album photo</b><br><span class="muted">Feuilleter les photos de ce voyage</span></span></button>
+      <span><b>Mon album photo</b><br><span class="muted">${loose.length ? (loose.length > 1 ? loose.length + ' photos à coller' : 'Une photo à coller') : 'Ajouter et feuilleter mes photos'}</span></span></button>
     <button class="album-card" id="tapesBtn"><span class="tapes-mini" aria-hidden="true"></span>
       <span><b>Ma boîte à cassettes</b><br><span class="muted">Réécouter les sons de ce voyage</span></span></button>
     <button class="passport-card" id="passportBtn"><span class="passport-mini" aria-hidden="true"></span>
@@ -619,18 +626,6 @@ async function renderCarnet() {
     try { await navigator.clipboard.writeText(text); toast('Journée copiée : collez-la dans un message'); } catch (e) { toast('Impossible de copier ici'); }
   }));
   bindDicta(el);
-  $('.photos-add input', el).addEventListener('change', async (e) => {
-    const files = [...e.target.files]; if (!files.length) return;
-    toast(files.length > 1 ? 'Ajout de ' + files.length + ' photos…' : 'Ajout de la photo…', 1500);
-    let recs = [], auto = 0;
-    try { recs = await addPhotos(files); } catch (err) { toast('La photo n\'a pas pu être enregistrée sur ce téléphone'); }
-    // prise à moins de 150 m d'un lieu (GPS de la photo) : collée d'office, sans rien demander
-    for (const r of recs) { const g = guessPlaces(r, t)[0]; if (g && g.k < 150) { await placePhoto(r, g.p); auto++; } }
-    renderCarnet();
-    if (auto) toast(auto > 1 ? auto + ' photos collées dans leur lieu grâce au GPS' : 'Une photo collée dans son lieu grâce au GPS', 2500);
-    const next = await firstLoose(); if (next) viewPhoto(next.id);
-  });
-  $('#pileBtn', el)?.addEventListener('click', async () => { const next = await firstLoose(); if (next) viewPhoto(next.id); });
   $$('[data-jp]', el).forEach((x) => x.addEventListener('click', (e) => {
     if (e.target.closest('[data-ph]')) return;
     const p = placeById(x.dataset.jp); if (p) showPlace(p);

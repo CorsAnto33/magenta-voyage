@@ -85,14 +85,6 @@
 .photo-where-row .ic { width: 14px; height: 14px; flex: none; color: var(--magenta); }
 .photo-where-row .swatch { width: 12px; height: 12px; flex: none; border-radius: 50% 40% 55% 45%; }
 .photo-where-row:hover, .photo-where-row:focus-visible { background: rgb(var(--magenta-rgb) / .06); }
-/* en haut du Carnet : ajouter des photos, puis la pile de tirages à coller */
-.photos-add { cursor: pointer; margin-top: 2px; background: none; }
-.photos-mini { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border: 1.5px dashed var(--ink-faint); border-radius: var(--radius-thumb); color: var(--magenta); }
-.photos-mini .ic { width: 26px; height: 26px; }
-.photo-pile { flex: none; position: relative; width: 52px; height: 52px; }
-.photo-pile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 3px solid var(--paper); border-radius: 2px; box-shadow: 1px 2px 4px rgb(var(--ink-rgb) / .25); transform: rotate(-7deg); }
-.photo-pile img:nth-child(2) { transform: rotate(5deg) translate(3px, -2px); }
-.photo-pile img:nth-child(3) { transform: rotate(-1deg) translate(-1px, 1px); }
 
 /* ---------- carte du monde à colorier ---------- */
 .world-dlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; display: flex; flex-direction: column; }
