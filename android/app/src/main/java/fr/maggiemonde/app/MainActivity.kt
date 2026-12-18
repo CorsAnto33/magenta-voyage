@@ -9,8 +9,15 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
 import android.util.Base64
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
@@ -48,6 +55,7 @@ import java.io.File
 import java.net.URL
 import java.time.LocalDate
 import java.time.Period
+import java.util.Locale
 
 /* L'app = le site maggiemonde.fr dans son propre moteur (WebView), bord à bord comme Google Maps : la carte passe sous l'heure,
    les boutons du bas sont cachés. Le site se met à jour tout seul ; l'APK seulement quand ce fichier change.
@@ -61,6 +69,10 @@ class MainActivity : ComponentActivity() {
     private val ask = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { open() }
     private var web: WebView? = null
     private var safeTop = 0
+    private var tts: TextToSpeech? = null
+    private var loaded = false   // la page a fini de charger : on peut lui passer les pas
+    private var pending: String? = null   // pas lus, en attente de la page
+    @Volatile private var updating = false   // écran « Mise à jour… » affiché : la carte ne passe pas par-dessus
     private val version get() = packageManager.getPackageInfo(packageName, 0).longVersionCode
 
     // permissions Android demandées par la page (GPS, micro)
@@ -69,11 +81,13 @@ class MainActivity : ComponentActivity() {
     private fun need(p: Array<String>, then: (Boolean) -> Unit) =
         if (p.any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }) then(true) else { onPerms = then; askPerms.launch(p) }
 
-    // <input type="file"> de la page (photos, billets, sauvegarde)
+    // <input type="file"> de la page (photos, billets, sauvegarde) ; pour une image, l'appareil photo est proposé aussi (comme dans Chrome)
     private var onFiles: ValueCallback<Array<Uri>>? = null
+    private val shot get() = File(cacheDir, "partage").apply { mkdirs() }.resolve("photo.jpg")
     private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val d = r.data
         val uris = d?.clipData?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } } ?: d?.data?.let { arrayOf(it) }
+            ?: shot.takeIf { it.length() > 0 }?.let { arrayOf(FileProvider.getUriForFile(this, "$packageName.apk", it)) }   // photo prise à l'instant
         onFiles?.onReceiveValue(if (r.resultCode == RESULT_OK) uris else null); onFiles = null
     }
 
@@ -81,17 +95,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         hideNav()
-        onBackPressedDispatcher.addCallback(this) { if (web?.canGoBack() == true) web?.goBack() else moveTaskToBack(true) }
+        // retour : la page ferme d'abord sa fenêtre ouverte ou baisse le volet (mvBack), sinon page d'avant, sinon l'app passe derrière
+        onBackPressedDispatcher.addCallback(this) {
+            val w = web
+            if (w == null) { moveTaskToBack(true); return@addCallback }
+            w.evaluateJavascript("window.mvBack?mvBack():0") { if (it != "1" && it != "true") { if (w.canGoBack()) w.goBack() else moveTaskToBack(true) } }
+        }
         if (intent.action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" || intent.action == Intent.ACTION_VIEW_PERMISSION_USAGE) {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site + "confidentialite.html"))); finish(); return
         }
         if (intent.action == INSTALL) { installed(intent); return }
-        lifecycleScope.launch {
-            // la mise à jour passe AVANT la carte : l'app est alors au premier plan, seul moment où Android accepte de demander « Installer ? »
-            if (withContext(Dispatchers.IO) { update(true) }) return@launch
-            start()
-        }
+        // la carte se charge tout de suite ; la mise à jour se cherche en même temps (l'app est au premier plan, Android accepte « Installer ? »)
+        start()
+        lifecycleScope.launch(Dispatchers.IO) { update(true) }
     }
+
+    override fun onDestroy() { tts?.shutdown(); super.onDestroy() }
 
     /** L'app tourne déjà (launchMode singleTask) : lien, partage, retour de Google ou du navigateur. */
     override fun onNewIntent(i: Intent) {
@@ -121,6 +140,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun start() {
+        updating = false
+        open()   // la page d'abord ; Santé Connect est demandé par-dessus et renvoie les pas ensuite
         val asked = intent.scheme == "maggiemonde"   // elle a touché « Mettre à jour mes pas »
         when (HealthConnectClient.getSdkStatus(this)) {
             HealthConnectClient.SDK_AVAILABLE -> lifecycleScope.launch {
@@ -129,13 +150,13 @@ class MainActivity : ComponentActivity() {
                 // on ne redemande tout seul qu'une fois : un refus est respecté jusqu'au prochain « Mettre à jour mes pas »
                 if (!granted && (asked || !prefs.getBoolean("demande-km", false))) {
                     prefs.edit().putBoolean("demande-km", true).apply(); ask.launch(perms)
-                } else open()
+                }
             }
             // Android 13 et avant sans l'app Santé Connect : on propose de l'installer
             HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> if (asked) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata")))
-            } else open()
-            else -> open()
+            }
+            else -> {}
         }
     }
 
@@ -147,14 +168,24 @@ class MainActivity : ComponentActivity() {
             intent.data?.host == "demenager" -> site + "?d=1#demenager=" + Uri.encode(intent.data?.lastPathSegment ?: "")
             else -> site
         }
-        // shortcut: les pas ne partent qu'avec une adresse sans # (la page ne lit qu'un # à la fois) ; lancement normal et « Mettre à jour mes pas » les envoient
-        val steps = if ('#' in target) "" else try { readSteps() } catch (e: Exception) { "" }   // pas d'accès ou pas de Santé Connect : le site garde son estimation
-        (web ?: makeWeb()).loadUrl(target + if ('#' in target) "" else "#pas=$steps&v=$version")
+        // la page se charge PENDANT la lecture des pas (avant : 1-2 s de blanc en plus) ; les pas suivent par un # dès qu'elle est prête
+        val w = web ?: makeWeb()
+        val box = w.parent as View
+        if (!updating && box.parent == null) setContentView(box)   // revient après un écran de mise à jour annulée
+        val cur = w.url?.substringBefore('#')
+        if (cur != target.substringBefore('#')) loaded = false
+        if (target != site || cur != site) w.loadUrl(target)
+        // shortcut: les pas ne partent qu'au lancement normal et à « Mettre à jour mes pas » (la page ne lit qu'un # à la fois)
+        if (target != site) return@launch
+        pending = "#pas=" + (try { readSteps() } catch (e: Exception) { "" }) + "&v=$version"   // pas d'accès ou pas de Santé Connect : le site garde son estimation
+        sendSteps()
     }
+
+    private fun sendSteps() { val p = pending ?: return; if (loaded) { pending = null; js("location.hash=" + q(p)) } }
 
     private fun makeWeb(): WebView {
         val w = WebView(this)
-        w.setBackgroundColor(0xFFFDFBF9.toInt())
+        w.setBackgroundColor(Color.TRANSPARENT)   // l'écran du lancement (punaise) reste visible jusqu'au premier dessin de la page
         w.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false
             setGeolocationEnabled(true); userAgentString += " MaggieMonde/$version"
@@ -174,7 +205,16 @@ class MainActivity : ComponentActivity() {
                 try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) {}   // Google Maps, Wikipédia, mail… : leur app ou le navigateur
                 return true
             }
-            override fun onPageFinished(view: WebView, url: String) = insetsToPage()
+            override fun onPageFinished(view: WebView, url: String) { insetsToPage(); loaded = true; sendSteps() }
+            // tout premier lancement sans réseau (ensuite le site est gardé dans le téléphone) : un mot plutôt que la page d'erreur d'Android
+            override fun onReceivedError(view: WebView, r: WebResourceRequest, e: WebResourceError) {
+                if (r.isForMainFrame && e.errorCode in listOf(ERROR_HOST_LOOKUP, ERROR_CONNECT, ERROR_TIMEOUT)) view.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='margin:0;height:100vh;display:grid;place-content:center;text-align:center;font:18px sans-serif;color:#3e2a3f;background:#fdfbf9'>" +
+                    "<p>Pas de réseau pour l'instant.<br>Maggie Monde en a besoin la première fois.</p><p><a href='$site' style='color:#3e2a3f'>Réessayer</a></p>", "text/html", "utf-8", null)
+            }
+            // le moteur de la page s'est arrêté (mémoire pleine…) : on le relance au lieu de fermer l'app
+            override fun onRenderProcessGone(view: WebView, d: RenderProcessGoneDetail): Boolean {
+                (view.parent as? ViewGroup)?.removeView(view); view.destroy(); web = null; open(); return true
+            }
         }
         w.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(origin: String, cb: GeolocationPermissions.Callback) =
@@ -186,7 +226,17 @@ class MainActivity : ComponentActivity() {
             }
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 onFiles?.onReceiveValue(null); onFiles = cb
-                return try { pick.launch(p.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == FileChooserParams.MODE_OPEN_MULTIPLE)); true }
+                val files = p.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                // le moteur ne garde que le 1er type : « image/*,application/pdf » cachait les billets PDF, « .json » les sauvegardes
+                val types = p.acceptTypes.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
+                if (types.size > 1 || types.any { '/' !in it }) {
+                    files.type = "*/*"
+                    if (types.all { '/' in it }) files.putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+                }
+                val cam = if (types.none { it.startsWith("image") }) null else Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                    .putExtra(MediaStore.EXTRA_OUTPUT, FileProvider.getUriForFile(this@MainActivity, "$packageName.apk", shot.apply { delete() }))
+                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                return try { pick.launch(if (cam == null) files else Intent.createChooser(files, null).putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cam))); true }
                 catch (e: Exception) { onFiles = null; false }
             }
         }
@@ -197,7 +247,6 @@ class MainActivity : ComponentActivity() {
             v.setPadding(0, 0, 0, ins.getInsets(WindowInsetsCompat.Type.ime()).bottom)
             insetsToPage(); ins
         }
-        setContentView(box)
         web = w
         return w
     }
@@ -217,6 +266,17 @@ class MainActivity : ComponentActivity() {
     inner class Bridge {
         /** Page à part dans le navigateur : connexion Google, récupérer ses affaires du navigateur. */
         @JavascriptInterface fun open(url: String) { if (url.startsWith("https://")) runOnUiThread { CustomTabsIntent.Builder().build().launchUrl(this@MainActivity, Uri.parse(url)) } }
+        /** Lire à voix haute (guidage) : remplace speechSynthesis, absent du moteur. Texte vide = se taire. */
+        @JavascriptInterface fun say(t: String) = runOnUiThread {
+            val s = tts
+            when {
+                t.isEmpty() -> { s?.stop() }
+                s != null -> { s.speak(t, TextToSpeech.QUEUE_FLUSH, null, "mv") }
+                else -> { tts = TextToSpeech(this@MainActivity) { if (it == TextToSpeech.SUCCESS) tts?.run { setLanguage(Locale.FRANCE); speak(t, TextToSpeech.QUEUE_FLUSH, null, "mv") } } }
+            }
+        }
+        /** Garder l'écran allumé (guidage, billet à montrer) : remplace navigator.wakeLock, absent du moteur. */
+        @JavascriptInterface fun awake(on: Boolean) = runOnUiThread { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         /** Partager un texte (remplace navigator.share, absent du moteur). */
         @JavascriptInterface fun text(t: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null))
         /** Fichier fait par la page (sauvegarde, agenda .ics) : partagé, ou ouvert avec l'app qui va bien. */
@@ -246,6 +306,7 @@ class MainActivity : ComponentActivity() {
         val latest = (URL(base + "version.txt").openConnection().apply { connectTimeout = 3000; readTimeout = 3000 }).getInputStream().use { it.reader().readText() }.trim().toLong()
         if (latest <= packageManager.getPackageInfo(packageName, 0).longVersionCode) false else {
             // écran écrit plutôt qu'une page blanche : à la fin, Android ferme l'app (on ne peut pas la rouvrir pour l'utilisateur)
+            updating = true
             runOnUiThread { screen("Mise à jour de Maggie Monde…\n\nL'app va se fermer toute seule.\nRouvre-la ensuite.") }
             val installer = packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
@@ -260,7 +321,8 @@ class MainActivity : ComponentActivity() {
         }
     } catch (e: Exception) { false }   // pas de réseau… : on ouvre l'app, on réessaiera au prochain lancement
 
-    private fun screen(msg: String) = setContentView(TextView(this).apply { text = msg; gravity = Gravity.CENTER; textSize = 18f; setPadding(48, 0, 48, 0); setTextColor(0xFF3E2A3F.toInt()) })
+    // texte sous la punaise du fond de lancement (avant : écrit par-dessus)
+    private fun screen(msg: String) = setContentView(TextView(this).apply { text = msg; gravity = Gravity.CENTER; textSize = 18f; setPadding(48, (320 * resources.displayMetrics.density).toInt(), 48, 0); setTextColor(0xFF3E2A3F.toInt()) })
 
     /** Installeur du téléphone (celui d'un APK téléchargé à la main) : marche aussi là où l'install silencieuse est bloquée. */
     private fun viewInstall() {

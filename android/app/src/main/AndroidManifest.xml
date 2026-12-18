@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- la page fait vibrer le téléphone (punaise plantée, billet sorti) : sans ce droit, le moteur ne vibre pas -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- l'app se met à jour elle-même (nouvel APK sur maggiemonde.fr/apk) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.health.READ_STEPS" />
@@ -13,6 +15,8 @@
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
         <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>
+        <!-- la voix du guidage (synthèse vocale du téléphone) -->
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
     <application android:label="Maggie Monde" android:roundIcon="@mipmap/ic_launcher" android:icon="@mipmap/ic_launcher"
         android:theme="@style/Lancement">

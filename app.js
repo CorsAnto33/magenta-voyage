@@ -2262,7 +2262,32 @@ if (window.MaggieApp) {
   const b64 = (f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(f); });
   navigator.canShare = () => true;
   navigator.share = async (d) => { const f = d.files?.[0]; f ? MaggieApp.file(f.name, f.type || 'application/octet-stream', await b64(f), false) : MaggieApp.text([d.text, d.url].filter(Boolean).join('\n')); };
+  // voix du guidage : le moteur de l'app n'a pas speechSynthesis, l'app lit avec la voix du téléphone
+  if (MaggieApp.say && !window.speechSynthesis) {
+    window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+    window.speechSynthesis = { speak: (u) => MaggieApp.say(String(u.text || '')), cancel: () => MaggieApp.say('') };
+  }
+  // écran allumé (guidage, billet montré au contrôleur) : le moteur de l'app n'a pas navigator.wakeLock, l'app garde l'écran allumé elle-même
+  if (MaggieApp.awake) {
+    const locks = new Set(); const sync = () => MaggieApp.awake(locks.size > 0);
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => {
+      const s = { released: false, release: async () => { s.released = true; locks.delete(s); sync(); }, addEventListener() {} };
+      locks.add(s); sync(); return s;
+    } } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { locks.clear(); sync(); } });   // comme le vrai : lâché quand l'app passe derrière
+  }
 }   // ouvert par l'app Android, même sans Santé Connect
+// bouton retour de l'app Android : ferme la fenêtre ouverte (sauf si on y a écrit : elle frémit), sinon baisse le volet ; 0 = rien à fermer
+window.mvBack = () => {
+  const d = [...document.querySelectorAll('dialog[open]')].pop();
+  if (d) {
+    if (!d.dispatchEvent(new Event('cancel', { cancelable: true }))) return 1;
+    if (d.dataset.dirty) { d.classList.remove('nudge'); void d.offsetWidth; d.classList.add('nudge'); return 1; }
+    d.close(); return 1;
+  }
+  if ($('#sheet').dataset.state === 'full' && innerWidth < 900) { setSheet('half'); return 1; }
+  return 0;
+};
 window.addEventListener('hashchange', () => { stepsFromHash(); appHash(); });
 renderAll();
 stepsFromHash();
