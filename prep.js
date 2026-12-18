@@ -299,9 +299,11 @@ function renderBudget(el) {
         <span class="exp-amt">${amt}${amtSub ? `<small>${amtSub}</small>` : ''}</span></button>`;
     const expRow = (e) => {
       const p = e.placeId && placeById(e.placeId);
-      const who = group() ? [personName(payerOf(e)) + ' a payé', forOf(e).length < people().length ? 'pour ' + forOf(e).map(personName).join(', ') : ''].filter(Boolean).join(' ') : '';
+      // « payé par moi, perso » plutôt que « Moi a payé pour Moi »
+      const low = (id) => personName(id).replace(/^Moi$/, 'moi'), f = forOf(e), by = payerOf(e);
+      const who = group() ? (e.paid ? 'payé par ' : 'à payer par ') + low(by) + (f.length === 1 && f[0] === by ? ', perso' : f.length < people().length ? ' pour ' + f.map(low).join(', ') : '') : '';
       return line(`data-exp="${e.id}"`, e.label || CATS[e.cat] || 'Dépense',
-        [CAT_SHORT[e.cat] || '', e.tfl && !+e.amount ? (e.fare ? 'gratuit, plafond atteint' : 'gratuit, bus dans l\'heure') : '', p && p.name !== e.label ? p.name : '', who, e.paid ? 'payé' : 'prévu', e.photo ? 'photo' : ''].filter(Boolean).join(' · '),
+        [CAT_SHORT[e.cat] || '', e.tfl && !+e.amount ? (e.fare ? 'gratuit, plafond atteint' : 'gratuit, bus dans l\'heure') : '', p && p.name !== e.label ? p.name : '', who || (e.paid ? 'payé' : 'prévu'), e.photo ? 'photo' : ''].filter(Boolean).join(' · '),
         money(e.amount, e.cur), e.cur !== 'EUR' ? money(expEUR(e), 'EUR') : '');
     };
     const receipt = (title, date, lines, total, n, color) => `<div class="receipts ${n > 1 ? 'stapled' : ''}" style="--day:${color}">
