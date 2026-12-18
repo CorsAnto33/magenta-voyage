@@ -464,6 +464,12 @@ dialog.nudge { animation: dlg-nudge .35s ease; }
 .rc-line.exp-row { padding: 5px 0; border-bottom: 0; color: var(--receipt-ink); font-family: var(--font-receipt); align-items: flex-start; }
 .rc-line .exp-label { font-weight: 700; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .02em; }
 .rc-line small { font-size: var(--text-2xs); color: rgb(var(--ink-rgb) / .6); }
+/* rayer une dépense : un trait de stylo bleu se tire sur la ligne, puis elle pâlit */
+.rc-line.struck::after { content: ''; position: absolute; left: -4px; right: -4px; top: 46%; height: 2.5px; border-radius: 2px; background: var(--pen-ink);
+  transform: rotate(-1.2deg) scaleX(0); transform-origin: left; animation: rc-strike .3s ease-out forwards; }
+.rc-line.struck > * { transition: opacity .25s .3s; opacity: .4; }   /* le texte pâlit, pas le trait */
+@keyframes rc-strike { to { transform: rotate(-1.2deg) scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .rc-line.struck::after { animation: none; transform: rotate(-1.2deg); } }
 .rc-line .exp-amt { font-family: var(--font-receipt); font-weight: 700; font-size: var(--text-sm); }
 .rc-line .exp-amt small { font-family: var(--font-receipt); font-weight: 400; }
 .rc-line:hover .exp-label { color: var(--magenta); }
