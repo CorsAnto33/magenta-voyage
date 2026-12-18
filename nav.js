@@ -285,7 +285,7 @@ window.mvGeo = (() => {
   let me = null, meMarker = null, accCircle = null, route = null, target = null, dayId = null, modeWanted = 'auto', modeUsed = null;
   let follow = true, active = false, lastS = 0, offCount = 0, routing = false, lastRouteAt = 0, wake = null, spoken = new Set(), arrived = false;
   let rot = 0, rotShown = 0, rotRaf = 0, lastInstr = null;
-  let manualRot = null, tilt = 0;   // tournée à deux doigts (null = suit le sens de la marche), inclinaison en degrés
+  let manualRot = null, tilt = 0, big = false, zk = 1;   // tournée à deux doigts (null = suit le sens de la marche), inclinaison, carte agrandie pour l'inclinaison, loupe du double-toucher-glisser
 
   /* ---------- la carte : plus grande que l'écran pour pouvoir tourner, centrée sur le point bleu ---------- */
   const mapEl = map.getContainer();
@@ -293,7 +293,7 @@ window.mvGeo = (() => {
     const vw = innerWidth, vh = (window.visualViewport?.height || innerHeight);
     const ux = vw / 2, uy = vh * (parseFloat(tok('nav-follow-y')) || 0.66);
     let R = Math.ceil(Math.hypot(Math.max(ux, vw - ux), Math.max(uy, vh - uy))) + 8;
-    if (tilt) R = Math.max(R, Math.ceil(Math.hypot(ux, uy) * 2.2));   // inclinée, le loin rétrécit : il faut plus de carte pour remplir le haut
+    if (big) R = Math.max(R, Math.ceil(Math.hypot(ux, uy) * 2.2));   // inclinée, le loin rétrécit : il faut plus de carte pour remplir le haut
     Object.assign(mapEl.style, { left: ux - R + 'px', top: uy - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px', right: 'auto', bottom: 'auto' });
     map.invalidateSize({ pan: false });
   }
@@ -320,8 +320,10 @@ window.mvGeo = (() => {
   function stepRot() {
     const diff = ((rot - rotShown + 540) % 360) - 180;
     rotShown = (rotShown + diff * 0.2 + 360) % 360;
-    mapEl.style.transform = (tilt ? `perspective(1000px) rotateX(${tilt.toFixed(1)}deg) ` : '') + (rotShown > 0.05 && rotShown < 359.95 ? `rotate(${(-rotShown).toFixed(2)}deg)` : '');
-    document.documentElement.style.setProperty('--map-rot', (-rotShown).toFixed(2) + 'deg');
+    // une seule transformation (carte de la GPU) par image ; la variable ne touche que la carte, pas toute la page
+    mapEl.style.transform = (tilt ? `perspective(1000px) rotateX(${tilt.toFixed(1)}deg) ` : '') + (rotShown > 0.05 && rotShown < 359.95 ? `rotate(${(-rotShown).toFixed(2)}deg)` : '') + (zk !== 1 ? ` scale(${zk.toFixed(3)})` : '');
+    mapEl.style.setProperty('--map-rot', (-rotShown).toFixed(2) + 'deg');
+    q('.nav-compass svg').style.transform = `rotate(${(-rotShown).toFixed(2)}deg)`;
     rotRaf = Math.abs(diff) > 0.1 ? requestAnimationFrame(stepRot) : 0;
   }
   function setFollow(on) {
@@ -346,10 +348,12 @@ window.mvGeo = (() => {
   // la boussole : nord en haut et carte à plat ; touchée encore, la carte retourne dans le sens de la marche
   q('.nav-compass').addEventListener('click', () => { manualRot = manualRot === 0 && follow ? null : 0; setTilt(0); applyRotation(); });
 
+  const frame = () => { if (!rotRaf) rotRaf = requestAnimationFrame(stepRot); };   // au plus un dessin par image, quel que soit le nombre d'événements
   function setTilt(v) {
-    const was = tilt; tilt = Math.max(0, Math.min(45, v));
-    if (!was !== !tilt) { layoutMap(); if (follow && me) map.setView([me.lat, me.lon], map.getZoom(), { animate: false }); }
-    stepRot();
+    tilt = Math.max(0, Math.min(45, v));
+    // agrandie une seule fois (pas à chaque passage par 0) : la carte ne recharge pas ses tuiles en plein geste
+    if (tilt && !big) { big = true; layoutMap(); if (follow && me) map.setView([me.lat, me.lon], map.getZoom(), { animate: false }); }
+    frame();
   }
   /* ---------- souris (PC) : Ctrl + glisser ou clic droit glissé = tourner (gauche-droite) et incliner (haut-bas), comme Google Maps ---------- */
   let ms = null;
@@ -360,7 +364,7 @@ window.mvGeo = (() => {
   }, true);
   addEventListener('mousemove', (e) => {
     if (!ms) return;
-    manualRot = (ms.r - (e.clientX - ms.x) * 0.4 + 720) % 360; rot = rotShown = manualRot;
+    manualRot = (ms.r - (e.clientX - ms.x) * 0.4 + 720) % 360; rot = manualRot;
     setTilt(ms.t - (e.clientY - ms.y) * 0.3);
   });
   addEventListener('mouseup', () => { ms = null; });
@@ -375,9 +379,12 @@ window.mvGeo = (() => {
     if (!g2 || e.touches.length !== 2) return;
     const n = two(e.touches), da = ((n.a - g2.a + 540) % 360) - 180, dy = n.y - g2.y;
     g2.mode ||= Math.abs(da) > 12 ? 'rot' : Math.abs(dy) > 30 && Math.abs(n.d - g2.d) < 30 ? 'tilt' : null;
-    if (g2.mode === 'rot') { manualRot = (g2.r - da + 360) % 360; rot = rotShown = manualRot; stepRot(); }
+    if (g2.mode === 'rot') { manualRot = (g2.r - da + 360) % 360; rot = manualRot; frame(); }
     if (g2.mode === 'tilt') setTilt(g2.t - dy * 0.3);
-  }, { passive: true });
+    // Leaflet mesure l'écart des doigts sur la carte tournée/inclinée, qui change à chaque image : il croyait à un pincement
+    // et zoomait tout seul (la carte « sautait »). Pendant qu'on tourne ou incline, il ne voit plus les doigts.
+    if (g2.mode) e.stopPropagation();
+  }, { passive: true, capture: true });
   mapEl.addEventListener('touchend', (e) => { if (e.touches.length < 2) g2 = null; }, { passive: true });
 
   /* ---------- un doigt : toucher deux fois et glisser pour zoomer (vers le bas = plus près) ---------- */
@@ -391,12 +398,12 @@ window.mvGeo = (() => {
     if (Math.abs(e.clientY - dz.y) > 8) dz.moved = true;
     if (!dz.moved) return;
     e.stopPropagation();   // ni glissement de la carte, ni « Recentrer »
-    map.options.zoomSnap = 0;
-    map.setZoom(Math.max(3, Math.min(19, dz.z + (e.clientY - dz.y) / 120)), { animate: false });
+    // pendant le geste : une loupe (simple agrandissement) ; la carte ne se redessine qu'au lâcher
+    zk = 2 ** (Math.max(3, Math.min(19, dz.z + (e.clientY - dz.y) / 120)) - dz.z); frame();
   }, true);
   mapEl.addEventListener('touchmove', (e) => { if (dz?.moved) e.stopPropagation(); }, true);   // Leaflet écoute aussi les touchmove
   const dzEnd = (e) => {
-    if (dz?.moved) { map.options.zoomSnap = 1; map.setZoom(Math.round(map.getZoom())); lastTap = null; }
+    if (dz?.moved) { const z = Math.round(dz.z + Math.log2(zk)); zk = 1; stepRot(); map.setZoom(z, { animate: false }); lastTap = null; }
     else if (e.isPrimary) lastTap = { t: Date.now(), x: e.clientX, y: e.clientY };
     dz = null;
   };
@@ -675,7 +682,7 @@ window.mvGeo = (() => {
     navLayer.clearLayers(); navLayer.remove(); meMarker = null; accCircle = null;
     ui.hidden = true; q('.nav-arrived').hidden = true; q('.nav-more').hidden = true; q('.nav-sum').setAttribute('aria-expanded', 'false');
     document.body.classList.remove('navigating');
-    rot = 0; rotShown = 0; manualRot = null; tilt = 0; map.options.doubleClickZoom = true; cancelAnimationFrame(rotRaf); rotRaf = 0; document.documentElement.style.removeProperty('--map-rot');
+    rot = 0; rotShown = 0; manualRot = null; tilt = 0; map.options.doubleClickZoom = true; cancelAnimationFrame(rotRaf); rotRaf = 0; mapEl.style.removeProperty('--map-rot'); big = false; zk = 1;
     map.dragging.enable();
     map.touchZoom.disable(); map.options.touchZoom = true; map.touchZoom.enable();
     map.scrollWheelZoom.disable(); map.options.scrollWheelZoom = true; map.scrollWheelZoom.enable();
