@@ -75,7 +75,7 @@ window.mvBook = function makeBook(opts) {
     let start = null;
     book.addEventListener('pointerdown', (e) => {
       if (busy || e.button > 0 || e.target.closest('button, label')) return;
-      start = { x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, w: leaves[0]?.getBoundingClientRect().width || 300 };
+      start = { el: e.target, x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, w: leaves[0]?.getBoundingClientRect().width || 300 };
       book.setPointerCapture(e.pointerId);
     });
     book.addEventListener('pointermove', (e) => {
@@ -96,7 +96,8 @@ window.mvBook = function makeBook(opts) {
     const end = (e) => {
       if (!start) return;
       const s = start; start = null;
-      if (!s.dir) {   // simple toucher : bord droit = page suivante, bord gauche = page précédente
+      if (!s.dir) {   // simple toucher : sur une photo, elle s'ouvre ; bord droit = page suivante, bord gauche = page précédente
+        if (s.el.closest('[data-tap]')) return s.el.closest('[data-tap]').dispatchEvent(new CustomEvent('mv:tap', { bubbles: true }));
         const r = book.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width;
         if (x > 0.55) turn(1); else if (x < 0.45) turn(-1);
         return;
@@ -195,9 +196,9 @@ window.mvBook = function makeBook(opts) {
         const chunk = list.slice(i, i + PER_PAGE);
         const note = i === 0 && p.journal ? `<p class="al-note">${esc(p.journal.length > 140 ? p.journal.slice(0, 137) + '…' : p.journal)}</p>` : '';
         faces.push({ kind: 'page', html: `<div class="al-photos al-n${chunk.length}">${chunk.map((ph, k) => `<figure class="al-photo" style="--r:${((ph.id.charCodeAt(0) + k * 7) % 7 - 3) * 0.6}deg">
-            <span class="al-frame"><img src="${urlOf(ph, 'big')}" alt="" decoding="async" draggable="false"><i></i><i></i><i></i><i></i></span>
+            <span class="al-frame" data-tap="${esc(ph.id)}" role="button" tabindex="0" aria-label="Voir la photo et sa date"><img src="${urlOf(ph, 'big')}" alt="" decoding="async" draggable="false"><i></i><i></i><i></i><i></i></span>
             <button type="button" class="al-store" data-al-store="${esc(ph.id)}">ranger</button></figure>`).join('')}</div>
-          <div class="al-caption">${esc(p.name)}${p.visitedAt ? `<small>${esc(fmtDate(p.visitedAt))}</small>` : p.gone ? '<small>lieu retiré du voyage</small>' : ''}</div>${note}` });
+          <div class="al-caption">${esc(p.name)}<small>${p.gone ? 'lieu retiré du voyage' : esc(fmtVisit(chunk[0].day || localISO(new Date(chunk[0].at))))}</small></div>${note}` });
       }
     }
     return faces;
@@ -225,6 +226,9 @@ window.mvBook = function makeBook(opts) {
       const after = () => { refresh(); if (currentTab === 'carnet') renderCarnet(); };
       const bk = $('.al-book', dlg);
       bk.addEventListener('change', (e) => { if (e.target.closest('.al-slot')) { importPhotos([...e.target.files], after); e.target.value = ''; } });
+      // toucher une photo : en grand, avec sa date qu'on peut changer
+      bk.addEventListener('mv:tap', (e) => viewPhoto(e.target.dataset.tap, after));
+      bk.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.tap) { e.preventDefault(); viewPhoto(e.target.dataset.tap, after); } });
       bk.addEventListener('click', async (e) => { if (!e.target.closest('.al-pile')) return; const n = await firstLoose(); if (n) viewPhoto(n.id, after); });
     } });
   window.mvAlbum = { open: book.open };

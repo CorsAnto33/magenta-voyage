@@ -179,6 +179,8 @@ fieldset.flight legend { padding: 0; margin-bottom: var(--space-2); font-family:
 .al-frame img { display: block; max-width: 100%; max-height: calc(var(--pw) * var(--album-ratio) * .28); object-fit: contain; pointer-events: none; }
 .al-n1 .al-frame img { max-height: calc(var(--pw) * var(--album-ratio) * .56); }
 .al-photo { max-width: 100%; }
+.al-frame[data-tap] { cursor: zoom-in; }
+.al-frame[data-tap]:focus-visible { outline: 2.5px dashed var(--magenta); outline-offset: 3px; }
 .al-frame i { position: absolute; width: 18px; height: 18px; background: linear-gradient(135deg, var(--album-corner) 50%, transparent 50%); filter: drop-shadow(1px 1px 1px rgb(var(--ink-rgb) / .3)); }
 .al-frame i:nth-child(2) { left: -3px; top: -3px; }
 .al-frame i:nth-child(3) { right: -3px; top: -3px; transform: rotate(90deg); }

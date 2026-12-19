@@ -53,12 +53,9 @@ async function photoInfo(f) {
       const ifd = (x) => { const m = {}; for (let i = 0, n = u16(x); i < n; i++) m[u16(x + 2 + i * 12)] = x + 2 + i * 12; return m; };
       const str = (e) => { const n = u32(e + 4), x = n > 4 ? u32(e + 8) : e + 8; let r = ''; for (let i = 0; i < n - 1; i++) r += String.fromCharCode(v.getUint8(b + x + i)); return r; };
       const deg = (e) => { const x = u32(e + 8), r = (k) => u32(x + k * 8) / u32(x + k * 8 + 4); return r(0) + r(1) / 60 + r(2) / 3600; };
-      const i0 = ifd(u32(4));
-      if (i0[0x8769]) {
-        const ex = ifd(u32(i0[0x8769] + 8)), e = ex[0x9003] || ex[0x9004];
-        const m = e && str(e).match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/);
-        if (m) { out.at = new Date(m[1], m[2] - 1, m[3], m[4], m[5]).getTime(); out.day = m[1] + '-' + m[2] + '-' + m[3]; }
-      }
+      const i0 = ifd(u32(4)), ex = i0[0x8769] ? ifd(u32(i0[0x8769] + 8)) : {}, e = ex[0x9003] || ex[0x9004] || i0[0x0132];  // prise de vue, sinon date de la retouche
+      const m = e && str(e).match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/);
+      if (m && +m[1] > 1990) { out.at = new Date(m[1], m[2] - 1, m[3], m[4], m[5]).getTime(); out.day = m[1] + '-' + m[2] + '-' + m[3]; }
       if (i0[0x8825]) {
         const g = ifd(u32(i0[0x8825] + 8));
         const lat = g[2] && deg(g[2]) * (str(g[1]) === 'S' ? -1 : 1), lon = g[4] && deg(g[4]) * (str(g[3]) === 'W' ? -1 : 1);
@@ -114,8 +111,15 @@ async function placePhoto(rec, p) {
   Object.assign(rec, { placeId: p.id, placeName: p.name, tripId: t.id, placeGone: false });
   await PhotoDB.add(rec);
   if (old && old !== p.id) await unvisitIfEmpty(old);
-  if (!p.done) { setVisited(p, true, true); if (rec.day && rec.day <= localISO()) p.visitedAt = rec.day; }
+  await visitByPhotos(p);
   save(); renderAll();
+}
+/** Les photos d'un lieu le cochent « visité », au jour de la plus ancienne (pas aujourd'hui : elle peut dater d'avant).
+ *  Un lieu coché à la main garde sa date. */
+async function visitByPhotos(p) {
+  if (p.done && !p.byPhoto) return;
+  const day = (await PhotoDB.byPlace(p.id).catch(() => [])).filter((r) => !r.audio).map((r) => r.day || localISO(new Date(r.at))).filter((d) => d <= localISO()).sort()[0];
+  setVisited(p, true, true); if (day) p.visitedAt = day;
 }
 const blobUrls = new Map();  // évite de recréer une URL à chaque affichage
 // les sons sont rangés en octets bruts (rec.type dit leur format), les photos en Blob
@@ -174,8 +178,7 @@ window.mvJournalBox = async function (p, el) {
       const files = [...e.target.files]; if (!files.length) return;
       toast(files.length > 1 ? 'Ajout de ' + files.length + ' photos…' : 'Ajout de la photo…', 1500);
       try {
-        await addPhotos(files, p);
-        if (!p.done) { setVisited(p, true, true); save(); renderAll(); }
+        await addPhotos(files, p); await visitByPhotos(p); save(); renderAll();
       } catch (err) { toast('La photo n\'a pas pu être enregistrée sur ce téléphone'); }
       draw();
     });
@@ -207,12 +210,13 @@ function liftAway(img) {
 /** Photo en grand : la mettre dans un lieu (d'office si elle est en vrac), ou la ranger. */
 async function viewPhoto(id, after) {
   const rec = await PhotoDB.get(id); if (!rec) return;
-  const t = trip(), loose = !rec.placeId || !!rec.placeGone;
+  const t = trip(), loose = !rec.placeId || !!rec.placeGone, day = rec.day || localISO(new Date(rec.at));
   let dlg = $('#photoView');
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'photoView'; dlg.className = 'photo-view'; document.body.append(dlg); }
   dlg.classList.toggle('choosing', loose);
   dlg.innerHTML = `<img src="${urlOf(rec, 'big')}" alt="">
-    <div class="photo-view-bar"><span class="muted">${esc(new Date(rec.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}</span>
+    <div class="photo-view-bar"><label class="visit-date" title="Changer la date"><span class="visit-date-ink">${esc(fmtVisit(day))}</span>
+      <input type="date" value="${day}" max="${localISO()}" aria-label="Date de la photo"></label><small class="muted">${clockOf(rec.at)}</small>
       <span class="grow"></span><button class="btn danger" data-del>Ranger</button><button class="btn" data-close autofocus>Fermer</button></div>
     <button class="text-link photo-where-btn" data-move>${loose ? 'Où était-ce ?' : 'Changer de lieu'}</button>
     <div class="photo-where">${navigator.geolocation ? `<button type="button" class="photo-where-row" data-here>${icon('locate')}Ma position<small>là où je suis</small></button>` : ''}${guessPlaces(rec, t).filter((x) => x.p.id !== rec.placeId).map((x) => `<button type="button" class="photo-where-row" data-to="${x.p.id}">
@@ -220,6 +224,18 @@ async function viewPhoto(id, after) {
   $('[data-close]', dlg).onclick = () => dlg.close();
   $('img', dlg).onclick = () => dlg.close();
   $('[data-move]', dlg)?.addEventListener('click', () => dlg.classList.add('choosing'));
+  // la date se corrige à la main (photo reçue par message, capture…) : on garde l'heure, l'album se remet dans l'ordre
+  $('.visit-date input', dlg).addEventListener('change', async (e) => {
+    const v = e.target.value; if (!v) return;
+    const [y, m, d] = v.split('-'), was = new Date(rec.at);
+    Object.assign(rec, { at: new Date(y, m - 1, d, was.getHours(), was.getMinutes()).getTime(), day: v });
+    await PhotoDB.add(rec);
+    // shortcut: un autre appareil qui a déjà la photo garde l'ancienne date ; seuls les nouveaux la prennent du Drive
+    const p = placeById(rec.placeId), x = p?.photos?.find((ph) => ph.id === rec.id); if (x) x.at = rec.at;
+    if (p?.byPhoto) await visitByPhotos(p);
+    save(); renderAll(); after?.(); if (currentTab === 'carnet') renderCarnet();
+    toast('Photo datée du ' + fmtVisit(v), 2000); viewPhoto(rec.id, after);
+  });
   const put = async (p) => {
     await placePhoto(rec, p); toast('Photo mise dans ' + p.name, 2000);
     after?.(); if (currentTab === 'carnet') renderCarnet();
