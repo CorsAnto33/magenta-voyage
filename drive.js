@@ -93,7 +93,7 @@ const slug = (s) => String(s || 'photo').replace(/\s*\(.*\)\s*$/, '').replace(/[
 async function upload(rec) {
   let hit = findPlace(rec.placeId);
   const d = new Date(rec.at);
-  const name = slug(hit?.p.name || rec.placeName) + ' ' + d.toISOString().slice(0, 10) + ' ' + rec.id.slice(0, 4) + (rec.audio ? '.' + (/mp4/.test(rec.type || rec.big.type) ? 'm4a' : 'webm') : '.jpg');
+  const name = slug(hit?.p.name || rec.placeName) + ' ' + localISO(d) + ' ' + rec.id.slice(0, 4) + (rec.audio ? '.' + (/mp4/.test(rec.type || rec.big.type) ? 'm4a' : 'webm') : '.jpg');
   const meta = { name, parents: [await folderId()], description: [hit?.p.name, hit?.p.city, hit?.t.name].filter(Boolean).join(', '),
     appProperties: { mv: rec.id, place: rec.placeId } };
   const body = new FormData();
@@ -109,7 +109,7 @@ async function upload(rec) {
   if (hit) {
     const old = hit.p.photos?.find((x) => x.id === rec.id);  // garde la clé de synchro d'un son (k, f)
     hit.p.photos = (hit.p.photos || []).filter((x) => x.id !== rec.id);
-    hit.p.photos.push({ ...old, id: rec.id, d: j.id, at: rec.at, ...(rec.audio && { len: rec.len, s: rec.spot, h: rec.here }) });
+    hit.p.photos.push({ ...old, id: rec.id, d: j.id, at: cur.at, ...(rec.audio && { len: rec.len, s: rec.spot, h: rec.here }) });
     touch(hit.t);
   }
 }
