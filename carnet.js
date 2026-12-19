@@ -42,7 +42,11 @@ async function shrinkImage(file, maxSide, quality) {
 }
 /** Date (et lieu, si le téléphone l'a laissé) de la prise de vue, lus dans l'EXIF d'un JPEG ; sinon la date du fichier. */
 async function photoInfo(f) {
-  const out = { at: f.lastModified || Date.now() };
+  // sans EXIF (photo WhatsApp, capture…) : la date que donne l'app Android, sinon celle du nom (IMG-20261218-WA0002, PXL_20241218_090703…), sinon le fichier
+  const k = window.mvPicked?.find((x) => x._display_name === f.name), n = f.name.match(/(20\d\d)[-_]?(\d\d)[-_]?(\d\d)(?:[-_ ]?(\d\d)[-.]?(\d\d))?/);
+  const named = n && +n[2] >= 1 && +n[2] <= 12 && +n[3] >= 1 && +n[3] <= 31 && new Date(n[1], n[2] - 1, n[3], n[4] < 24 ? n[4] : 12, n[5] < 60 ? n[5] : 0).getTime();
+  const out = { at: k?.datetaken || named || k?.last_modified || k?.date_modified * 1000 || f.lastModified || Date.now() };
+  if (out.at > Date.now()) out.at = f.lastModified || Date.now();
   try {
     const v = new DataView(await f.slice(0, 196608).arrayBuffer());
     if (v.getUint16(0) !== 0xFFD8) return out;

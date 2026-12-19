@@ -88,7 +88,19 @@ class MainActivity : ComponentActivity() {
         val d = r.data
         val uris = d?.clipData?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } } ?: d?.data?.let { arrayOf(it) }
             ?: shot.takeIf { it.length() > 0 }?.let { arrayOf(FileProvider.getUriForFile(this, "$packageName.apk", it)) }   // photo prise à l'instant
+        // le moteur date chaque fichier d'aujourd'hui, et WhatsApp efface la date de prise de vue : on passe celle de la galerie (carnet.js photoInfo)
+        if (r.resultCode == RESULT_OK && uris != null) js("window.mvPicked=" + org.json.JSONArray(uris.map { pickedInfo(it) }))
         onFiles?.onReceiveValue(if (r.resultCode == RESULT_OK) uris else null); onFiles = null
+    }
+    private fun pickedInfo(u: Uri) = org.json.JSONObject().apply {
+        try {
+            contentResolver.query(u, null, null, null, null)?.use { c ->
+                if (c.moveToFirst()) for (k in listOf("_display_name", "datetaken", "date_modified", "last_modified")) {
+                    val i = c.getColumnIndex(k)
+                    if (i >= 0 && !c.isNull(i)) put(k, if (k == "_display_name") c.getString(i) else c.getLong(i))
+                }
+            }
+        } catch (e: Exception) {}   // fournisseur sans ces colonnes : la page se débrouille
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
