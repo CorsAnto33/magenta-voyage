@@ -1,4 +1,4 @@
-# Charte graphique de Magenta Voyage
+# Charte graphique de Maggie Monde
 
 Une table de voyage : une carte punaisée, de la ficelle de couleur, des billets, un agenda, un album, des post-it.
 Le papier est peint à l'aquarelle pastel et écrit à l'encre prune. C'est un cadeau pour Magenta : chaque écran doit avoir l'air
@@ -9,9 +9,17 @@ on composte un billet, on tourne une page, on froisse une feuille). On ne fait *
 « gribouillé » : les objets ont du volume, une ombre, une matière (laiton, cuir, papier thermique), et réagissent au doigt.
 Voir §12 et §13.
 
+**À retenir avant tout**
+1. Des objets réels avec volume, matière et ombre, jamais un look « dessiné à la main ».
+2. Aucune couleur, police ou taille en dur : tout vient de `tokens.css`.
+3. Pas d'emoji, de pilule, de pastille ni de texte en pastel (§1).
+4. Une seule lampe, en haut à gauche : les ombres tombent vers le bas et un peu à droite (§15).
+5. L'apparence du passeport ne change pas : Magenta l'adore.
+6. Un nouvel objet ou style s'ajoute ici et dans `design.html`, dans la même PR. Avant de pousser : checklist §11.
+
 - **Toutes les valeurs** vivent dans [`tokens.css`](tokens.css). On change une couleur, une police ou une taille là, et toute l'app suit.
 - **Les pictos** vivent dans `index.html`, dans le bloc `<svg>` caché du haut (`<symbol id="i-…">`).
-- **L'aperçu visuel** de tout ce qui suit : [`design.html`](design.html) (à ouvrir dans le navigateur, en ligne : `/magenta-voyage/design.html`).
+- **L'aperçu visuel** de tout ce qui suit : [`design.html`](design.html) (à ouvrir dans le navigateur, en ligne : https://maggiemonde.fr/design.html).
 
 ## 1. Ce qu'on fait, ce qu'on ne fait pas
 
@@ -140,7 +148,7 @@ Contours : `--border` (1,5 px). Pointillés entre lignes : `--border-dashed`.
 Ombres : `--shadow-sm` (bouton flottant), `--shadow-md` (popup, résultat, toast), `--shadow-lg` (fenêtre), `--shadow-sheet` et `--shadow-tape` (à mettre dans `filter:`).
 
 Textures : `--grain` (papier, à superposer : `background: var(--paper) var(--grain)`), `--deckle` (bord déchiré du haut de la feuille), `--brush` (coup de pinceau sous l'élément choisi), `--tape-edge` (bords dentelés du ruban, dans `clip-path`), `--map-tiles-filter` (carte OSM passée à l'aquarelle).
-Fonds de carte (sélecteur en haut à droite) : **Normal** (OSM adoucie à l'aquarelle par `--map-tiles-filter`, par défaut ; s'appelait « Aquarelle ») et **Satellite** (photos Esri, sans filtre, noms de rues et quartiers par-dessus ; classe `.map-sat` sur la carte). Pas d'autre fond : la carte OSM brute « Détaillée » a été retirée le 9/12.
+Fonds de carte (sélecteur en haut à droite) : **Normal** (OSM adoucie à l'aquarelle par `--map-tiles-filter`, par défaut) et **Satellite** (photos Esri, sans filtre, noms de rues et quartiers par-dessus ; classe `.map-sat` sur la carte). Pas d'autre fond.
 Filtres SVG dans index.html : `#wc-edge` (bords baveux des gouttes) et `#wc-stroke` (trait de pinceau des itinéraires).
 
 Les couleurs à l'intérieur des textures ne peuvent pas lire les variables : si on change `--magenta-brush`, remplacer aussi `%23e58fb4` dans `--brush`.
@@ -149,7 +157,7 @@ Les couleurs à l'intérieur des textures ne peuvent pas lire les variables : si
 
 Trait fin, sans remplissage, bouts arrondis, dessinés sur une grille de 24. Taille `--icon-size` (20 px, 15 px pour `--icon-size-sm`), épaisseur `--icon-stroke` (1,6), couleur = celle du texte.
 
-Disponibles : `pencil` (modifier), `trash` (supprimer), `map` (voir sur la carte), `route` (ordre le plus court), `up`, `down`, `search`, `locate` (ma position), `fit` (tout voir), `swap` (inverser), `camera` (photo), `widen` (agrandir la feuille), `close` (fermer).
+Disponibles : `pencil` (modifier), `trash` (supprimer), `map` (voir sur la carte), `route` (ordre le plus court), `up`, `down`, `search`, `locate` (ma position), `fit` (tout voir), `swap` (inverser), `camera` (photo), `widen` (agrandir la feuille), `close` (fermer), `meal` (repas), `go` (y aller), `voice` (voix), et dans prep.js `bed` (logement), `people` (voyageurs).
 
 - Utiliser : `icon('pencil')` dans app.js, ou `<svg class="ic"><use href="#i-pencil"/></svg>` en HTML.
 - Changer un picto : remplacer le `<path>` de son `<symbol>` dans index.html. Tous les écrans suivent.
@@ -186,7 +194,7 @@ Un nouvel écran réutilise ces classes avant d'en inventer. S'il faut un nouvea
 
 ## 9. Mouvement, plans, écrans
 
-- Durées : `--dur-fast` (.25 s), `--dur-sheet` (.3 s), courbe `--ease-paper`. Appui : `scale(var(--press-scale))`. Tout est coupé si le téléphone demande moins d'animations.
+- Durées : `--dur-fast` (.25 s), `--dur-sheet` (.3 s), courbe `--ease-paper`. Appui : `scale(var(--press-scale))`. Tout est coupé si l'appareil demande moins d'animations, sauf la cassette du dictaphone (§22), qui bouge toujours.
 - Superposition : `--z-map` < `--z-fab` < `--z-sheet` < `--z-topbar` < `--z-toast`.
 - Téléphone d'abord : la feuille monte du bas. Baissée au plus bas, il ne reste que la poignée et les onglets (`--sheet-min` mesuré en JS), plus rien ne dépasse dessous.
 - Toucher à côté d'une fenêtre ou d'une feuille la ferme.
@@ -245,9 +253,9 @@ Chaque objet a été choisi par Anthony. Ses couleurs et tailles sont dans token
 | **Avion en papier** | Ficelle d'un trajet en avion | La ficelle d'un vol est bien tendue et un avion en papier plié y est accroché au milieu, tourné dans le sens du vol, avec son ombre (lampe en haut à gauche) | `--plane-paper`, `--plane-fold`, `--plane-keel`, `--plane-crease`, `--plane-drop` |
 | **Petit train en bois** | Ficelle d'un trajet en train (« Pied + train » dès 1,5 km, ou train choisi) | Une locomotive jouet en bois laqué magenta, roues posées sur la ficelle au milieu, roulant vers la punaise suivante, même ombre que l'avion. Seulement si le fil fait plus de 90 px à l'écran | `--train-paint`, `--train-wood`, `--train-wheel`, `--train-glass`, `--train-edge` |
 | **Agenda à spirale** | Planning | Une page par jour, on feuillette ; onglets intercalaires aux couleurs des jours ; lignes et spirale de métal | `--agenda-spiral`, `--agenda-line`, `--agenda-step`, `--agenda-paper` |
-| **Signet** | Planning | Ruban de satin cousu dans la reliure sur la page d'aujourd'hui, un bout dépasse de son onglet ; pendant le voyage l'agenda s'ouvre sur cette page (10/12) | `--signet`, `--signet-w`, `--signet-h`, `--signet-notch` |
-| **Fiche du jour** | Planning | Fiche bristol tenue par un trombone en haut du planning, le jour même et la veille : départ, prochain lieu, prochain billet pas encore composté (voie, voiture, place), météo, hôtel du soir. Rien à saisir en plus (10/12) | `--bristol`, `--bristol-rule`, `--clip-w`, `--clip-h` |
-| **Pochette à billets** | Préparer › Billets, fiche du jour | Pochette en papier kraft, les billets (captures d'écran) dépassent du haut aux couleurs de leur jour ; toucher = billet en plein écran sur fond blanc, écran allumé, glisser pour le suivant. Image sur l'appareil seulement (10/12) | `--kraft`, `--kraft-dark`, `--kraft-ink` |
+| **Signet** | Planning | Ruban de satin cousu dans la reliure sur la page d'aujourd'hui, un bout dépasse de son onglet ; pendant le voyage l'agenda s'ouvre sur cette page | `--signet`, `--signet-w`, `--signet-h`, `--signet-notch` |
+| **Fiche du jour** | Planning | Fiche bristol tenue par un trombone en haut du planning, le jour même et la veille : départ, prochain lieu, prochain billet pas encore composté (voie, voiture, place), météo, hôtel du soir. Rien à saisir en plus | `--bristol`, `--bristol-rule`, `--clip-w`, `--clip-h` |
+| **Pochette à billets** | Préparer › Billets, fiche du jour | Pochette en papier kraft, les billets (captures d'écran) dépassent du haut aux couleurs de leur jour ; toucher = billet en plein écran sur fond blanc, écran allumé, glisser pour le suivant. L'image se synchronise avec les autres appareils du voyage | `--kraft`, `--kraft-dark`, `--kraft-ink` |
 | **Fiche « En cas de souci »** | Préparer › Billets, sous la pochette | Bristol (`--bristol`) avec un filet brique à gauche : numéros d'urgence et ambassade des pays du voyage, la France en dernier, opposition carte bancaire. Numéros en `--font-receipt`, touchables (appel). Vérifiés le 11/12/2026 : les revoir s'ils changent (table `SOS` de pochette.js) | `--bristol`, `--bristol-rule`, `--brick` |
 | **Post-it** | Agenda (jour de pluie), note « hors ligne » scotchée | Papier jaune collé de travers, bande de colle en haut | `--postit`, `--postit-glue`, `--postit-tilt`, `--note-tape` |
 | **Album photo** | Carnet | Couverture en toile, pages crème, coins photo collés ; on tourne les pages au doigt ou à la souris (double page dès 900 px) | `--album-cloth`, `--album-cloth-weave`, `--album-page`, `--album-corner`, `--album-mat`, `--album-turn`, `--album-ratio` |
@@ -255,7 +263,7 @@ Chaque objet a été choisi par Anthony. Ses couleurs et tailles sont dans token
 | **Enveloppe scellée** | Partage du voyage | La carte glisse dans l'enveloppe, cachet de cire, elle s'envole | `--env-paper`, `--env-inside`, `--env-seal`, `--env-w` |
 | **Corbeille** | Tout ce qu'on supprime (lieu, jour, ligne de liste…) | La feuille est froissée en boule et jetée dans une corbeille (`crumple` dans app.js) | `--day-8` (osier), ombres prune |
 | **Coche au stylo bleu** | « Avant de partir » | Liste simple écrite à la main ; la case est imprimée, la coche est un vrai trait de stylo bille qui déborde un peu | `--pen-ink` |
-| **« Visité le » au stylo** | Fiche d'un lieu, bloc « Mon carnet » | Comme un formulaire papier : « Visité le » imprimé, la date écrite à la main au stylo bille bleu sur une ligne pointillée, un peu penchée. Cocher écrit la date du jour ; toucher la date ouvre le calendrier du téléphone pour en mettre une autre (visite notée après coup). Aussi dans « Modifier » (« Déjà visité, le … ») | `--pen-ink`, `--ink-quiet`, `--font-hand` |
+| **Date au stylo** | Photo en grand, fiche d'un pays (§20) | Comme un formulaire papier : la date écrite à la main au stylo bille bleu sur une ligne pointillée, un peu penchée. La toucher ouvre le calendrier. La date de visite d'un lieu se change dans « Modifier » (« Déjà visité, le … ») | `--pen-ink`, `--ink-quiet`, `--font-hand` |
 | **Tickets de caisse agrafés** | Budget, jour par jour | Papier thermique, bas déchiré en dents de scie, plusieurs tickets agrafés en liasse, code-barres au liseré du jour | `--font-receipt`, `--receipt-paper`, `--receipt-ink`, `--staple` |
 | **Bloc-notes ligné** | « Coller un programme » | Lignes bleues et marge rose ; on y colle la liste, puis on la relit sur la même feuille, coche au stylo bleu, petite punaise à la couleur du jour (§17) | `--notepad-line`, `--notepad-margin`, `--notepad-step`, `--pen-ink` |
 | **Notes au crayon** | Agenda : repas, trajets, lignes sans lieu | Écrites à la mine de crayon entre deux lieux, sans punaise ; heure prévue non tenue soulignée en brique | `--pencil`, `--late` |
@@ -279,74 +287,73 @@ Une seule lampe, en haut à gauche, pour toute l'app. Toute nouvelle ombre tombe
 - --gloss : reflet en diagonale sur les tirages de l'album ; la toile de la couverture prend aussi la lumière.
 
 ## 16. Se déplacer avec l'app (nav.js, nav.css, tokens §15)
-Demandé par Anthony le 9/12 : que Magenta puisse se déplacer directement avec l'app. Elle utilise Google Maps, on reprend donc ses codes, en version papier.
-- **Où démarrer** : « Y aller » dans la popup d'une punaise et dans la fiche d'un lieu ; flèche « Démarrer la journée » dans l'en-tête d'un jour de l'agenda (1er lieu pas encore visité).
-- **Pendant le trajet** il ne reste que la carte : fiche d'indication scotchée en haut (grosse flèche au trait, distance en Caveat magenta, « Ensuite » si deux indications se suivent), temps restant en bas (gros chiffres magenta, distance, heure d'arrivée, « vers … »), « À pied / Transports » soulignés au pinceau, voix, « Arrêter » en brique. Toucher le bas déplie la liste des étapes, « nord en haut », la limite écran éteint et « Ouvrir ce trajet dans Google Maps ».
-- **Codes Google Maps gardés** : point bleu `--nav-route` avec faisceau `--nav-cone`, trajet à pied en points bleus, métro/bus à la couleur de sa ligne (donnée par Transitous) bordée d'encre, carte qui tourne dans le sens de la marche avec le point bleu aux 2/3 de l'écran (`--nav-follow-y`), « Recentrer » dès qu'on fait glisser la carte (elle se remet alors nord en haut).
-- **Métro, train, bus** (demande du 17/12 : Magenta n'utilisait pas le guidage à Londres, on ne voyait pas assez les lignes) : chaque ligne a son **étiquette à sa couleur** (`.nav-tag`, couleur Transitous ; métro de Londres = couleurs des plans, table `TUBE` de nav.js), texte encre ou blanc selon le fond. En bas, le trajet d'un coup d'œil (`.nav-legs`) : « 4 min à pied › Jubilee › 2 min à pied › Elizabeth line ». La fiche du haut prend un liseré à la couleur de la ligne pour monter et descendre : « Prenez le métro [Jubilee] direction Stanmore », « à Westminster, quai A, départ à 20 h 34 · 2 arrêts, descendre à Bond Street », puis dans la rame « Encore 2 arrêts · prochain arrêt : Green Park ». Sur la carte, les arrêts sont des ronds blancs bordés de la couleur de la ligne (gros là où l'on monte et descend). Noms sans « Underground Station ». Les « tout droit » répétés dans les gares sont retirés de la liste.
-- **Gestes de Google Maps** (demande du 18/12) : deux doigts qui tournent = la carte tourne ; deux doigts qui glissent vers le haut = la carte s'incline (jusqu'à 45°) ; toucher deux fois = zoom, toucher deux fois et glisser vers le bas = zoom progressif ; un doigt glisse la carte tout de suite (elle garde son angle, « Recentrer » revient au suivi). Sur PC : Ctrl + glisser ou clic droit glissé (gauche-droite tourne, haut-bas incline), molette et double-clic zooment. La **boussole** (galet en bas à droite, aiguille nord brique) remet le nord en haut et la carte à plat ; touchée encore, la carte retourne dans le sens de la marche. Les punaises et la maison restent debout quand la carte tourne.
+
+Magenta utilise Google Maps : on reprend ses codes et ses gestes, en version papier.
+- **Où démarrer** : « Y aller » dans la bulle d'une punaise et dans la fiche d'un lieu ; flèche « Démarrer la journée » dans l'en-tête d'un jour de l'agenda (1er lieu pas encore visité).
+- **Pendant le trajet**, il ne reste que la carte. En haut, une fiche scotchée : grosse flèche au trait, distance en Caveat magenta, « Ensuite » si deux indications se suivent. En bas : temps restant en gros chiffres magenta, distance, heure d'arrivée, « vers … », « À pied / Transports » soulignés au pinceau, voix, « Arrêter » en brique. Toucher le bas déplie les étapes, « nord en haut », la limite écran éteint et « Ouvrir ce trajet dans Google Maps ».
+- **Carte** : point bleu `--nav-route` avec faisceau `--nav-cone`, trajet à pied en points bleus. Elle tourne dans le sens de la marche, le point aux 2/3 de l'écran (`--nav-follow-y`).
+- **Métro, train, bus** : chaque ligne a son étiquette à sa couleur (`.nav-tag`, couleur Transitous ; métro de Londres : table `TUBE` de nav.js), texte encre ou blanc selon le fond. En bas, le résumé `.nav-legs` : « 4 min à pied › Jubilee › 2 min à pied › Elizabeth line ». En haut, un liseré à la couleur de la ligne pour monter et descendre, avec la direction, le quai, l'heure de départ et l'arrêt où descendre ; dans la rame, « Encore 2 arrêts · prochain arrêt : Green Park ». Sur la carte, les arrêts sont des ronds blancs bordés de la couleur de la ligne, gros là où l'on monte et descend. Noms sans « Underground Station », pas de « tout droit » répétés dans les gares.
+- **Gestes** : deux doigts qui tournent = tourner ; deux doigts vers le haut = incliner (jusqu'à 45°) ; toucher deux fois = zoom ; toucher deux fois et glisser vers le bas = zoom progressif ; un doigt glisse la carte, qui garde son angle, et « Recentrer » revient au suivi. Sur PC : Ctrl + glisser ou clic droit glissé (gauche-droite tourne, haut-bas incline), molette et double-clic zooment. Les punaises et la maison restent debout quand la carte tourne.
+- **Boussole du guidage** (galet en bas à droite, aiguille nord brique) : nord en haut et carte à plat ; touchée encore, la carte retourne dans le sens de la marche. Hors du guidage, pas de boussole : Magenta l'a trouvée de trop.
 - **Arrivée** : « Vous y êtes », « C'est visité » (coche le carnet), « La suite : … » (lieu suivant de la journée), « Terminer ».
-- **Mots** : « Y aller », « Démarrer la journée », « Recentrer », « Arrêter », « Vous y êtes ». Indications à l'impératif poli : « Tournez à droite sur … », « Prenez le métro District direction Upminster », « Descendez à Tower Hill ».
-- **Limite** : un site installé ne guide pas écran éteint. L'écran reste allumé (Wake Lock) ; pour un long trajet, Google Maps (bloqué en Chine).
+- **Mots** : indications à l'impératif poli : « Tournez à droite sur … », « Prenez le métro District direction Upminster », « Descendez à Tower Hill ».
+- **Limite** : un site installé ne guide pas écran éteint. L'écran reste allumé ; pour un long trajet, Google Maps (bloqué en Chine).
 
 ## 17. Coller un programme (importer.js, importer.css, tokens §16)
-Demandé par Anthony le 9/12 : coller une liste en vrac (« 7 h 30 Arrivée à Gatwick », « 8 h – 9 h 15 | Train vers… », plusieurs heures sur une ligne, « Mardi 15 décembre ») et que tout s'ajoute seul.
+
+On colle une liste en vrac et tout s'ajoute seul.
 - **Où** : « + coller un programme » à côté de « + ajouter un jour », sous l'agenda.
-- **Lecture** : heures « 7 h 30 », « 7h30 », « 07:30 », créneaux « 8 h – 9 h 15 » ; `|`, tabulations, puces et espaces ignorés ; « (à confirmer) » devient une précision. Un titre de jour (« Mardi 15 décembre », « Jour 3 : Greenwich », « 15/12 ») ouvre un jour ; les lignes avant le premier titre vont au jour d'avant. Un jour déjà dans le voyage à la même date reçoit les lignes à la suite.
+- **Lecture** : heures « 7 h 30 », « 7h30 », « 07:30 », créneaux « 8 h – 9 h 15 », plusieurs heures sur une ligne ; `|`, tabulations, puces et espaces ignorés ; « (à confirmer) » devient une précision. Un titre de jour (« Mardi 15 décembre », « Jour 3 : Greenwich », « 15/12 ») ouvre un jour ; les lignes avant le premier titre vont au jour d'avant. Un jour déjà présent à la même date reçoit les lignes à la suite.
 - **Relecture** : feuille de bloc-notes (`--notepad-*`), coche au stylo bleu (`--pen-ink`), petite punaise à la couleur du jour ou « note dans l'agenda » au crayon. Toucher un lieu = chercher un autre endroit ou « Pas de punaise ». Rien n'est ajouté avant « Ajouter au voyage ».
 - **Notes au crayon** (`.slot`, `day.slots`) : repas, trajets et lignes introuvables, écrits à la mine `--pencil` entre deux lieux, sans punaise ; on les touche pour les modifier.
-- **Heure prévue** (`p.at`) : l'agenda n'affiche jamais un lieu plus tôt ; si le trajet fait arriver plus tard, l'heure est soulignée d'une vague `--late`. Monter/descendre un lieu efface les heures prévues de la journée ; on en remet une dans « Modifier ».
+- **Heure prévue** (`p.at`) : l'agenda n'affiche jamais un lieu plus tôt ; si le trajet fait arriver plus tard, l'heure est soulignée d'une vague `--late`. Monter ou descendre un lieu efface les heures prévues de la journée ; on en remet une dans « Modifier ».
+- **La bonne ville** : jamais prise sur la carte, la position du téléphone ou les lieux déjà là. Les premiers lieux de la liste sont cherchés dans le monde entier, et la ville est là où ils se regroupent ; rien n'est accepté à plus de 120 km. Si une journée importée a des punaises loin de là, un post-it propose « Les remettre au bon endroit » (retente aussi les notes sans lieu) ou « C'est voulu ».
 - **Mots** : « Coller un programme », « Lire la liste », « Vérifier avant d'ajouter », « Ajouter au voyage », « pas trouvé sur la carte : ce sera une note ».
-- **La bonne ville** (correctif du 9/12, punaises de Londres tombées près de Paris) : la ville n'est jamais prise sur la carte, la position du téléphone ou les lieux déjà là. Les premiers lieux de la liste sont cherchés dans le monde entier et la ville est là où ils se regroupent ; rien n'est accepté à plus de 120 km. Si une journée importée a des punaises loin de cette ville, un **post-it** propose « Les remettre au bon endroit » (les notes restées faute de lieu sont aussi retentées) ou « C'est voulu ».
 
 ## 18. Changer l'adresse d'un lieu (app.js editPlace, style.css « changer l'adresse »)
-Demandé par Anthony le 9/12 : pouvoir modifier une adresse après coup.
-- **Où** : dans « Modifier » d'un lieu, champ « Adresse » (prérempli) + « Chercher ». Les hôtels se changent déjà par la recherche « Hôtel ou adresse » de leur fiche.
+
+- **Où** : dans « Modifier », champ « Adresse » (prérempli) + « Chercher ». Les hôtels passent par la recherche « Hôtel ou adresse » de leur fiche.
 - **Recherche** : IGN + Nominatim (`geocodeAll(q, près de)`), les résultats proches du lieu passent devant.
-- **Choisir** un résultat : « La punaise sera replantée ici en enregistrant » (+ la distance si plus d'1 km). En enregistrant, la punaise est replantée (animation `.plant`), la carte va dessus, toast « Punaise replantée à la nouvelle adresse ». Ville, pays, infos et horaires suivent la nouvelle place.
-- **Sans choisir** : enregistrer avec une adresse changée lance la recherche (« Où est cette adresse ? ») ; lien pointillé « Garder ce texte, sans déplacer la punaise » pour juste corriger le texte (n° d'appartement, code…).
+- **Choisir** un résultat : « La punaise sera replantée ici en enregistrant » (+ la distance si plus d'1 km). En enregistrant : animation `.plant`, la carte va dessus, toast « Punaise replantée à la nouvelle adresse ». Ville, pays, infos et horaires suivent.
+- **Sans choisir** : enregistrer une adresse changée lance la recherche (« Où est cette adresse ? ») ; lien pointillé « Garder ce texte, sans déplacer la punaise » pour corriger seulement le texte.
 - Liste de résultats = même dessin que celle des hôtels : lignes en pointillés `--c-field-border`, nom en gras, adresse en `--ink-soft`.
 
-## 19. L'avion (app.js legsFor / editLeg / legTicket, tokens §14)
+## 19. Le moyen de transport et les billets (app.js legsFor / editLeg / legTicket, tokens §14)
 
-- Chaque trajet entre deux lieux a son propre moyen de transport (demande d'Anthony : « de tel lieu à tel lieu avion, de tel à tel train, à pied »). Dans l'agenda et dans Trajets, le mot du trajet se touche (« à pied ▾ » souligné en pointillé, ou « TRAIN ▾ » / « AVION ▾ » sur le billet) et ouvre la liste du téléphone : À pied, Train, Avion, Voiture, Vélo. Les boutons du haut ne règlent plus que le moyen « Par défaut » (sans l'avion).
-- Le crayon d'un trajet ouvre « Ce trajet » : Comment, durée, et pour l'avion les cases du billet. Le choix est rangé dans `trip.legModes["idA>idB"]`, les cases du billet dans `trip.flights["idA>idB"]` (synchronisés avec le voyage).
-- En « Pied + train », l'app prend d'elle-même l'avion au-delà de 1 000 km (`AUTO_PLANE_M`). Durée estimée : vol à 750 km/h + 2 h d'aéroport, modifiable.
-- « Coller un programme » : une ligne « vol / avion » entre deux lieux, ou deux aéroports qui se suivent, met l'avion sur ce trajet.
-- Le mot « avion » reste simple dans l'interface : « Avion », « en avion », « carte d'embarquement », « embarquer ». Pas de picto d'avion générique : l'avion est un objet (en papier), sur la ficelle.
-- Décalage horaire (`tzShift` dans app.js) : les heures de l'agenda sont toujours l'heure locale du lieu. Fuseau d'après le pays du lieu (table `TZ_OF`, heure d'été comprise), sinon d'après la longitude ; sans pays connu, on ne décale pas. Si l'heure de décollage est recopiée, le vol part à cette heure-là. Le billet d'un trajet qui change de fuseau (avion ou Eurostar) porte « Décalage −1 h : reculez votre montre ».
-- Billet de train aussi (demande d'Anthony, 10/12) : « Ce trajet » montre « Recopié du billet de train » (train, départ, voie, voiture, place, réservation, note). Même rangement que l'avion : `trip.flights["idA>idB"]` = {no, dep, gate, car, seat, ref, note}. Sur le billet : valeurs imprimées en `--font-receipt`, la note écrite au stylo bleu (`--pen-ink`). L'heure de départ recopiée fait partir le train à cette heure-là dans l'agenda.
+- Chaque trajet entre deux lieux a son propre moyen. Dans l'agenda et dans Trajets, son mot se touche (« à pied ▾ » souligné en pointillé, « TRAIN ▾ » ou « AVION ▾ » sur le billet) et ouvre la liste du téléphone : À pied, Train, Avion, Voiture, Vélo. Les boutons du haut ne règlent que le moyen « Par défaut » (sans l'avion).
+- Le crayon d'un trajet ouvre « Ce trajet » : moyen, durée et cases du billet. Choix dans `trip.legModes["idA>idB"]`, billet dans `trip.flights["idA>idB"]` = {no, dep, gate, car, seat, ref, note}, train et avion pareil, synchronisés avec le voyage.
+- En « Pied + train », l'app prend d'elle-même l'avion au-delà de 1 000 km (`AUTO_PLANE_M`). Durée estimée : vol à 750 km/h + 2 h d'aéroport, modifiable. Dans « Coller un programme », une ligne « vol / avion » entre deux lieux, ou deux aéroports qui se suivent, met l'avion.
+- Sur le billet : valeurs imprimées en `--font-receipt`, note au stylo bleu (`--pen-ink`). L'heure de départ recopiée fait partir le train ou le vol à cette heure-là.
+- Mots simples : « Avion », « en avion », « carte d'embarquement », « embarquer ». Pas de picto d'avion : l'avion est un objet en papier, sur la ficelle.
+- Décalage horaire (`tzShift`) : l'agenda est toujours à l'heure locale du lieu. Fuseau d'après le pays (table `TZ_OF`, heure d'été comprise), sinon d'après la longitude ; sans pays connu, pas de décalage. Le billet d'un trajet qui change de fuseau porte « Décalage −1 h : reculez votre montre ».
 
 ## 20. La carte de mes pays (carnet.js openWorldMap, data/pays.json, tokens §17)
 
-- Demande d'Anthony (10/12) : colorier la France ne doit pas colorier la Corse ni la Guyane ; les dates des tampons étaient fausses (c'était le jour du clic).
-- Carte : Natural Earth 1:10m « map units », simplifiée (data/LISEZMOI.txt). Un morceau = un pays, un territoire d'outre-mer (Guyane, Martinique, La Réunion, Hong Kong…) ou une grande île / région qu'on visite à part (Corse, Sicile, Sardaigne, Baléares, Canaries, Hokkaidō, Shikoku, Kyūshū, Okinawa, Hainan, Jeju, Crète, Alaska, Hawaï…). Le Royaume-Uni est en 4 nations : un voyage à Londres colorie l'Angleterre.
-- Chaque morceau : `id`, `n` (nom), `s` (le pays du tampon : la Corse tamponne « France », la Martinique a son propre tampon), `p` (le pays dont dépend un territoire, écrit sous son nom), `c` (centre des tout petits : un rond `--world-dot`, comme dans un atlas).
-- Un lieu coché « visité » colorie le morceau où il se trouve (point dans le polygone, `placeRegion`), pas tout le pays.
-- Toucher un morceau = la fiche « quand ? » scotchée en bas (`.world-slip`, papier `--slip-paper`, scotch `--slip-tape`, un peu de travers `--slip-tilt`) : « Arrivée le » et « Départ le » (facultatif) au stylo bleu sur ligne pointillée (même dessin que « Visité le »), ou « Je ne me souviens que de l'année » (liste d'années). Boutons « Colorier » / « Enregistrer », « Annuler », et « Effacer la couleur » en brique. Sans date, le tampon n'en porte pas : jamais de date inventée.
+- Carte Natural Earth 1:10m « map units », simplifiée (data/LISEZMOI.txt). Un morceau = un pays, un territoire d'outre-mer (Guyane, Martinique, Hong Kong…) ou une grande île ou région visitée à part (Corse, Sicile, Hokkaidō, Alaska…). Le Royaume-Uni est en 4 nations : Londres colorie l'Angleterre.
+- Chaque morceau : `id`, `n` (nom), `s` (pays du tampon : la Corse tamponne « France », la Martinique a le sien), `p` (pays dont dépend un territoire, écrit sous son nom), `c` (centre des tout petits : un rond `--world-dot`, comme dans un atlas).
+- Un lieu coché « visité » colorie le morceau où il se trouve (`placeRegion`), pas tout le pays.
+- Toucher un morceau = la fiche « quand ? » scotchée en bas (`.world-slip`, `--slip-paper`, `--slip-tape`, `--slip-tilt`) : « Arrivée le » et « Départ le » (facultatif) au stylo bleu, ou « Je ne me souviens que de l'année ». Boutons « Colorier » / « Enregistrer », « Annuler », et « Effacer la couleur » en brique.
 - Rangement : `state.countries[id] = {v, at, d, d2}` (d = '2024-08-02' ou '2024'). Les anciennes clés « pays » valent pour le morceau principal (`stamps[pays].m`).
-- Date d'un tampon = la plus ancienne arrivée parmi les morceaux du pays (date écrite à la main, sinon jour du premier lieu visité). Toucher un tampon dans le passeport ouvre la même fiche (sans départ).
+- Date d'un tampon = la plus ancienne arrivée parmi les morceaux du pays (écrite à la main, sinon jour du premier lieu visité). Sans date, le tampon n'en porte pas : jamais de date inventée. Toucher un tampon ouvre la même fiche (sans départ).
 
-## 21. Petits gestes du 11/12 (Chine, taxi, corbeille, soirée)
+## 21. Taxi, corbeille, soirée, Chine
 
 - « Montrer au taxi » (Hôtels, et le nom de l'hôtel sur la fiche du jour) : l'hôtel en très grand, dans l'écriture du pays si on la trouve (même écran que « Montrer en grand »). Un nom latin long passe en `.long` pour ne pas couper les mots.
-- Après « Supprimer » ou « Retirer » : le message « Jeté à la corbeille » porte « Remettre » (souligné magenta, pas de bouton plein) pendant 7 s ; tout redevient comme avant. Les images (billet, ticket) ne sont effacées de l'appareil qu'après 10 s.
+- Après « Supprimer » ou « Retirer », le message « Jeté à la corbeille » porte « Remettre » (souligné magenta, pas de bouton plein) pendant 7 s ; tout redevient comme avant. Les images (billet, ticket) ne sont effacées de l'appareil qu'après 10 s.
 - « Partager », sous chaque jour du journal : l'enveloppe se ferme, puis la journée (lieux visités et ce qu'on en a écrit) part par message (partage du téléphone, sinon copiée).
-- En Chine, « Y aller » ouvre Amap au lieu de Google Maps (Google y est bloqué), avec les coordonnées converties en GCJ-02 (sinon ~300 m d'écart). La liste « Avant de partir » de la Chine rappelle le VPN.
+- En Chine, « Y aller » ouvre Amap (Google y est bloqué), avec les coordonnées converties en GCJ-02 (sinon ~300 m d'écart). La liste « Avant de partir » rappelle le VPN.
 
 ## 22. Le dictaphone du journal (carnet.js dictate / recordSound / drawTapes, tokens §18)
 
-- Sous chaque jour du « Journal de ce voyage » : un petit dictaphone à mini-cassette années 60 en bakélite crème (haut-parleur rond rose cerclé de chrome, fenêtre magenta autour des bobines, mini-cassettes des sons du même rose que le haut-parleur, touches piano, « son / écrire » à la main), posé un peu de travers, et le champ « ma journée » (d.journal, synchronisé, repris par « Partager »).
-- Dans la poche : sur la carte, un bouton rond crème à grille rose (#dictaBtn, .fab-dicta, au-dessus de « voir tous les lieux ») ouvre le même dictaphone n'importe quand, rangé au jour d'aujourd'hui (sinon le jour daté le plus proche ; nowDay). Le Journal montre aussi les jours sans lieu visité qui ont un mot, un son, ou qui sont aujourd'hui. Fermer la fenêtre arrête ce qui tourne (le son est gardé).
-- En haut de cette fenêtre, le titre est le choix « Où suis-je ? » (écrit à la main, souligné en pointillés) : « Journal du jour » ou un lieu du voyage (ceux du jour d'abord) ; dessous en petit, « Rangé dans le journal : Jour 1 – …, aujourd'hui ». Lieu choisi : le bloc-notes devient celui du lieu (p.journal) et le son porte son nom sur la cassette (spot, s dans d.photos pour le Drive). GPS déjà autorisé : le lieu à moins d'un kilomètre est choisi tout seul, sans jamais demander l'autorisation.
-- « Ma position » (dans « Où suis-je ? ») : pour un endroit hors planning, le son garde les coordonnées GPS et le nom de la rue (here, h dans d.photos pour le Drive) ; le texte va au journal du jour.
-- Chaque son est une vraie mini-cassette, sans aucun symbole de lecture : coque translucide qui alterne rose du haut-parleur, crème du dictaphone et violet de la fenêtre (choix d'Anthony), quatre vis, étiquette papier (heure à la main, durée, lieu), fenêtre où l'on voit la bande marron enroulée sur deux bobines à moyeux dentés, trapèze en bas avec les trous de guidage et la bande. Toucher = la trappe fumée du dictaphone s'ouvre, la cassette monte en arc et entre dans la fenêtre, la trappe se ferme (Web Animations, sauf mouvement réduit). Sa place reste en creux pointillé. Fin du son, touche lecture ou autre cassette : celle en place ressort d'abord et retourne à sa place (animation inversée), puis la nouvelle entre.
-- « Ça joue » se voit comme sur un vrai appareil : bande marron dans la fenêtre, bobines qui tournent, touche lecture enfoncée, petit voyant rouge allumé. Toucher la touche arrête.
-- La boîte à cassettes (Carnet, sous l'album) : tous les sons du voyage rangés par jour, un petit dictaphone en haut (voyant, fenêtre, touche lecture).
-- Retour visible : entre les bobines, un vumètre de cinq barres suit le vrai son du micro en mode « son » (plat dans le silence, plus haut quand on parle fort). En « écrire », pas de vumètre : Android ne partage pas le micro avec la dictée ; les bobines tournent quand une voix est entendue. « écrire » s'arrête tout seul 3,5 s après la dernière parole ; sous le dictaphone, la phrase en cours s'écrit en direct (« Blablabla… » tant que rien n'est compris), ou « Ça enregistre 0:05 ». Une seule touche à la fois. Le texte va sur un bloc-notes ligné (classe .paste-pad du collage de programme).
-- Deux touches : la rouge « son » enregistre le bruit pour de vrai (train, mouettes) ; le stylo « écrire » dicte et le texte s'écrit (Web Speech fr-FR). Pendant l'un ou l'autre, les bobines tournent et la touche luit.
-- Sans dictée possible (iPhone en app installée, micro refusé) : le champ s'ouvre et un mot propose le micro du clavier.
-- Chaque son = une mini-cassette, l'heure écrite à la main sur l'étiquette, la durée à côté ; toucher = écouter, poubelle = effacer en deux appuis. Les sons vivent avec les photos (PhotoDB, audio: true) et partent sur le Drive ; ils suivent aussi la synchro entre appareils sans Drive (morceaux Firestore à clé secrète, fiche k/f dans d.photos) ; jamais dans l'album ni le compte des photos.
+- **L'objet** : un petit dictaphone à mini-cassette années 60 en bakélite crème, un peu de travers : haut-parleur rond rose cerclé de chrome, fenêtre magenta autour des bobines, touches piano. Dessous, le champ « ma journée » (d.journal, synchronisé, repris par « Partager ») sur un bloc-notes ligné (`.paste-pad`).
+- **Où** : sous chaque jour du « Journal de ce voyage », et sur la carte par un bouton rond crème à grille rose (#dictaBtn, .fab-dicta, au-dessus de « voir tous les lieux »), rangé au jour d'aujourd'hui (sinon le jour daté le plus proche, nowDay). Le Journal montre aussi les jours sans lieu visité qui ont un mot, un son, ou qui sont aujourd'hui. Fermer la fenêtre arrête ce qui tourne ; le son est gardé.
+- **« Où suis-je ? »** : le titre de cette fenêtre est le choix lui-même (à la main, souligné en pointillés) : « Journal du jour » ou un lieu du voyage (ceux du jour d'abord) ; dessous en petit, « Rangé dans le journal : Jour 1 – …, aujourd'hui ». Lieu choisi : le bloc-notes devient celui du lieu (p.journal) et le son porte son nom (spot ; s dans d.photos pour le Drive). « Ma position » : le son garde les coordonnées et la rue (here ; h dans d.photos), le texte va au journal du jour. GPS déjà autorisé : le lieu à moins d'un kilomètre est choisi tout seul, sans jamais demander l'autorisation.
+- **Deux touches, une à la fois** : la rouge « son » enregistre le bruit ; le stylo « écrire » dicte (Web Speech fr-FR) et s'arrête 3,5 s après la dernière parole. Sans dictée possible (iPhone en app installée, micro refusé), le champ s'ouvre et un mot propose le micro du clavier.
+- **Retour visible** : en « son », un vumètre de cinq barres suit le vrai son (plat dans le silence) et « Ça enregistre 0:05 ». En « écrire », pas de vumètre, car Android ne partage pas le micro avec la dictée : les bobines tournent quand une voix est entendue et la phrase s'écrit en direct (« Blablabla… » tant que rien n'est compris).
+- **Les cassettes** : chaque son est une vraie mini-cassette, sans aucun symbole de lecture. Coque translucide qui alterne rose, crème et violet, quatre vis, étiquette papier (heure à la main, durée, lieu), bande marron sur deux bobines à moyeux dentés, trapèze avec les trous de guidage. Poubelle = effacer en deux appuis.
+- **Écouter** : toucher une cassette ouvre la trappe fumée, la cassette monte en arc et entre, la trappe se ferme ; sa place reste en creux pointillé. L'animation joue même si l'appareil demande moins de mouvement (choix d'Anthony). Pendant la lecture : bobines qui tournent, touche enfoncée, petit voyant rouge. Fin du son, touche lecture ou autre cassette : celle en place ressort d'abord et retourne à sa place.
+- **La boîte à cassettes** (Carnet, sous l'album) : tous les sons du voyage rangés par jour, un petit dictaphone en haut.
+- **Rangement** : avec les photos (PhotoDB, audio: true), jamais dans l'album ni le compte des photos. Ils partent sur le Drive et se synchronisent aussi sans lui (morceaux Firestore à clé secrète, fiche k/f dans d.photos).
 
 ## 23. Métro et bus à Londres (prep.js tflCard, prep.css « métro et bus »)
 
@@ -356,14 +363,13 @@ Demandé par Anthony le 9/12 : pouvoir modifier une adresse après coup.
 
 ## 24. Agir sur un lieu en peu de gestes (app.js popupHtml / showPlace / deletePlace, style.css « day-pick »)
 
-- Le jour d'un lieu se change sur place, dans la bulle de la punaise et en tête de la fiche : un `select.day-pick` qui a l'air d'une ligne de texte soulignée en pointillé, pas d'une case de formulaire.
-- « Visité » se coche dans la bulle (même case au stylo bleu que « Mon carnet »).
-- La fiche met « Mon carnet » en haut (case visité + texte + photos), puis la note, puis les infos et photos du lieu.
-- Supprimer un lieu ne demande plus « Êtes-vous sûr ? » : la feuille part à la corbeille et « Remettre » la rend pendant 7 s (`binIt`). Supprimer se fait par un geste, le petit menu ou « Modifier ».
-- « Modifier » ouvert depuis la fiche y revient après « Enregistrer ».
-- Gestes sur une ligne de lieu (`rowGestures`) : glisser à droite = visité (ou plus), à gauche = corbeille ; le mot de l'action s'écrit à la main dans la marge découverte (stylo bleu ou brique), plein quand on a assez glissé (35 % de la ligne). Pas dans l'agenda du planning : là, glisser tourne les pages.
-- Appui long (ou clic droit) sur une ligne ou une punaise = petit menu du lieu (`placeMenu`) : jour, visité, Supprimer, Voir la fiche, Modifier, Y aller.
-- Les 3 premiers lancements, la 1re ligne de l'onglet Lieux se pousse d'elle-même (« Visité » dans la marge) pour montrer qu'elle se glisse (`mv.swipe.tip`).
-- Bulle de la punaise épurée : photo, nom, jour, case visité, « Y aller » et « Voir la fiche », rien d'autre. Fiche : croix en haut à droite, en bas seulement « Temps depuis ici », « Modifier », « Y aller » ; « Déplacer la punaise » est dans « Modifier », sous l'adresse. Crédits photo en une seule ligne.
-- « Mon carnet » de la fiche = post-it jaune scotché et penché (`.journal`, carnet.css) : on écrit au stylo bleu (Caveat, --pen-ink), « + Mes photos » dessous. Plus de case visité dedans (choix d'Anthony 18/12) : elle est dans la bulle, le glisser et l'appui long ; la date de visite se change dans « Modifier ». Ligne du jour courte : « lun. 14 déc. · Jour 1 · 1 h de visite ».
-- Les lignes du ticket de caisse (dépenses) se glissent vers la droite = « Rayer », dans le sens du trait (`swipeRow`) : un trait de stylo bleu se tire sur la ligne (`.rc-line.struck`, objets.css), le texte pâlit puis la ligne s'en va. Pas de boule froissée pour un ticket (choix d'Anthony). Un toucher la modifie ; « Remettre » la rend.
+Garder ces écrans épurés : Anthony les a trouvés trop chargés avant.
+- **Bulle de la punaise** : photo, nom, jour, case « Visité » (au stylo bleu), « Y aller » et « Voir la fiche », rien d'autre.
+- **Fiche** : croix en haut à droite, jour en tête, « Mon carnet », la note, puis les infos et photos du lieu ; en bas seulement « Temps depuis ici », « Modifier », « Y aller ». Ligne du jour courte : « lun. 14 déc. · Jour 1 · 1 h de visite ». Crédits photo en une seule ligne.
+- **« Mon carnet »** : post-it jaune scotché et penché (`.journal`, carnet.css), écrit au stylo bleu (Caveat, `--pen-ink`), « + Mes photos » dessous. Pas de case « visité » dedans.
+- **Jour** : il se change sur place, dans la bulle et la fiche, par un `select.day-pick` qui a l'air d'une ligne de texte soulignée en pointillé.
+- **« Modifier »** : adresse et « Déplacer la punaise », date de visite. Ouvert depuis la fiche, il y revient après « Enregistrer ».
+- **Supprimer** un lieu ne demande pas « Êtes-vous sûr ? » : la feuille part à la corbeille et « Remettre » la rend pendant 7 s (`binIt`).
+- **Glisser une ligne de lieu** (`rowGestures`) : à droite = visité (ou plus), à gauche = corbeille ; le mot de l'action s'écrit à la main dans la marge (stylo bleu ou brique), plein quand on a assez glissé (35 % de la ligne). Pas dans l'agenda : là, glisser tourne les pages. Les 3 premiers lancements, la 1re ligne de l'onglet Lieux se pousse d'elle-même pour le montrer (`mv.swipe.tip`).
+- **Appui long** (ou clic droit) sur une ligne ou une punaise = petit menu (`placeMenu`) : jour, visité, Supprimer, Voir la fiche, Modifier, Y aller.
+- **Dépense** : la glisser vers la droite = « Rayer », dans le sens du trait (`swipeRow`) : un trait de stylo bleu se tire sur la ligne (`.rc-line.struck`, objets.css), le texte pâlit puis la ligne s'en va, sans boule froissée. Un toucher la modifie ; « Remettre » la rend.

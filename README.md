@@ -1,9 +1,11 @@
-# Maggie Monde (Magenta Voyage)
+# Maggie Monde
 
 Application mobile (PWA) pour préparer ses voyages : carte des pays et lieux, temps de trajet (train, à pied, voiture, vélo, avion) et planning des visites jour par jour.
 
-- 100 % gratuite, sans compte, sans serveur : les données restent sur le téléphone (sauvegarde par fichier dans « Plus »).
+- 100 % gratuite, sans compte obligatoire. Les données sont sur l'appareil, avec une sauvegarde par fichier dans « Plus ».
+- En option : synchro entre appareils et partage par code (Firebase Firestore), photos sur Google Drive (`worker.js` garde l'accès Google).
 - Installation : ouvrir le lien dans Chrome (Android) ou Safari (iPhone) puis « Installer l'application » / « Sur l'écran d'accueil ».
+- App Android : https://maggiemonde.fr/android (code dans `android/`).
 - Fonctionne hors ligne une fois installée ; les zones de carte déjà consultées restent disponibles.
 
 Services gratuits utilisés : carte © contributeurs OpenStreetMap (et CARTO), recherche Nominatim, itinéraires OSRM (routing.openstreetmap.de), horaires de train Transitous (https://transitous.org/sources/). Leaflet sous licence BSD-2.
